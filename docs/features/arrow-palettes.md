@@ -14,9 +14,9 @@ deno run --allow-read --allow-write --allow-run scripts/export-arrow-masks.ts
 
 The exporter uses Aseprite batch mode and ImageMagick. It refuses colors outside
 the approved gold palette instead of guessing their shading role. It writes
-`public/assets/ui/arrow-cardinal-mask.png` and `arrow-diagonal-mask.png`, plus
-an importable gold GPL palette under `art/ui/`. It also exports the target
-corners from their native source.
+`public/assets/ui/arrow-cardinal-mask.json` and `arrow-diagonal-mask.json`, PNG
+previews of both masks, and an importable gold GPL palette under `art/ui/`. It
+also exports the target corners from their native source.
 
 Each opaque mask pixel has one of four grayscale values:
 
@@ -57,10 +57,15 @@ const diagonal = arrowCanvas(gold.diagonal);
 // Upload these canvases as textures once, then reuse them for every entity.
 ```
 
-PNG masks load once. Recolored buffers are shared by color values, including
-equivalent palette objects and files. The default bounded cache retains 64
-palettes and retries failed loads. Recoloring belongs at theme selection, not
-inside the frame loop. Call `clear()` to reload palette files after edits.
+JSON masks load once. Each file contains `width`, `height`, and a flat `data`
+array of RGBA bytes. The loader validates the dimensions and byte values before
+recoloring. Runtime decoding uses these exact bytes instead of reading PNGs
+through a canvas. Brave privacy protection can perturb canvas readback, which
+previously caused startup to fail with `Invalid arrow mask shade`. Recolored
+buffers are shared by color values, including equivalent palette objects and
+files. The default bounded cache retains 64 palettes and retries failed loads.
+Recoloring belongs at theme selection, not inside the frame loop. Call `clear()`
+to reload palette files after edits.
 
 The world renderer loads neutral movement and gold throwing palettes during
 startup, builds eight octants with exact quarter-turns, and uploads each atlas
@@ -79,6 +84,8 @@ uses its whole rectangle, and drag aiming uses world arrows without a second
 joystick well. Chat, sprint, and inventory controls take hit-test priority.
 
 Unit tests cover exact roles, alpha, invalid shades, source export, caching,
-mutation during loading, retries and eviction. `arrow-palettes.spec.ts` loads
-the actual two PNGs and three JSON palettes in the browser, checks identical
-silhouettes and exact recoloring, and captures the palette preview.
+mutation during loading, serialized mask validation, retries and eviction.
+`arrow-palettes.spec.ts` loads the actual two JSON masks and three JSON palettes
+in the browser, checks identical silhouettes and exact recoloring, and captures
+the palette preview. A startup regression also blocks canvas readback and checks
+that the world still renders.

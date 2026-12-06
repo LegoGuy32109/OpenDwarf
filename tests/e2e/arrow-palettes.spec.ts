@@ -3,11 +3,11 @@ import { openWorld, readWorld } from "./world.ts";
 import { ready } from "./ui.ts";
 import { evidenceShot } from "./evidence.ts";
 
-test("the same two PNG masks produce gold, movement and purple arrows from palette files", async ({ page }) => {
+test("the same two JSON masks produce gold, movement and purple arrows from palette files", async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 320 });
   const maskRequests: string[] = [];
   page.on("request", (request) => {
-    if (/arrow-(cardinal|diagonal)-mask\.png$/.test(request.url())) {
+    if (/arrow-(cardinal|diagonal)-mask\.json$/.test(request.url())) {
       maskRequests.push(request.url());
     }
   });
@@ -96,6 +96,20 @@ test("the same two PNG masks produce gold, movement and purple arrows from palet
     expect(octant.colors).toEqual(result.themes[0][i % 2].colors);
   }
   await evidenceShot(page, "arrow-palette-three-themes");
+});
+
+test("startup preserves arrow roles when canvas readback is unavailable", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    CanvasRenderingContext2D.prototype.getImageData = () => {
+      throw new Error("Canvas readback blocked for privacy");
+    };
+  });
+  await openWorld(page, "/?harness=1");
+  await ready(page);
+  expect(errors).toEqual([]);
+  await evidenceShot(page, "arrow-startup-without-canvas-readback");
 });
 
 test("world renderer uses both pixel arrows, throwing priority, custom palettes and target gradient", async ({ page }) => {

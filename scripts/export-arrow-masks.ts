@@ -61,6 +61,10 @@ try {
       );
     }
     const mask = encodeArrowMask({ width: 16, height: 16, data }, palette);
+    await Deno.writeTextFile(
+      `public/assets/ui/arrow-${name}-mask.json`,
+      JSON.stringify({ ...mask, data: Array.from(mask.data) }) + "\n",
+    );
     await run("magick", [
       "-size",
       "16x16",

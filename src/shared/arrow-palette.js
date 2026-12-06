@@ -41,6 +41,24 @@ function validatePixels(pixels) {
   ) throw new RangeError("Invalid arrow pixel dimensions");
 }
 
+/** Validate serialized mask bytes before converting them to a clamped array.
+ * @param {unknown} value @returns {ArrowPixels}
+ */
+export function parseArrowMask(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError("An arrow mask must contain dimensions and RGBA bytes");
+  }
+  const { width, height, data } = /** @type {Record<string,unknown>} */ (value);
+  if (
+    typeof width !== "number" || typeof height !== "number" ||
+    !Number.isSafeInteger(width) || width < 1 ||
+    !Number.isSafeInteger(height) || height < 1 ||
+    !Array.isArray(data) || data.length !== width * height * 4 ||
+    !data.every((byte) => Number.isInteger(byte) && byte >= 0 && byte <= 255)
+  ) throw new RangeError("Invalid arrow mask dimensions or RGBA bytes");
+  return { width, height, data: new Uint8ClampedArray(data) };
+}
+
 /** Decode grayscale role IDs without changing the mask or its coverage. */
 /** @param {ArrowPixels} mask @param {unknown} palette @returns {ArrowPixels} */
 export function recolorArrowMask(mask, palette) {

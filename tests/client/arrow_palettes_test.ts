@@ -40,7 +40,7 @@ Deno.test("arrow palettes share mask reads and cache by color values, not palett
   assertEquals([reads, files], [2, 1]);
   assertEquals(Array.from(a.cardinal.data), [245, 182, 48, 255]);
 });
-Deno.test("palette mutation during PNG loading cannot poison a cached color set", async () => {
+Deno.test("palette mutation during mask loading cannot poison a cached color set", async () => {
   let resolve!: () => void;
   const gate = new Promise<void>((done) => {
     resolve = done;
@@ -63,7 +63,7 @@ Deno.test("palette mutation during PNG loading cannot poison a cached color set"
     255,
   ]);
 });
-Deno.test("failed PNG or palette fetches can be retried", async () => {
+Deno.test("failed mask or palette fetches can be retried", async () => {
   let fail = true;
   const loader = createArrowPaletteLoader({
     readMask: () => {

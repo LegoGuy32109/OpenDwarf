@@ -1,6 +1,7 @@
 // @ts-check
 import {
   ARROW_ROLES,
+  parseArrowMask,
   parseArrowPalette,
   recolorArrowMask,
 } from "../shared/arrow-palette.js";
@@ -8,22 +9,11 @@ import {
 /** @typedef {import('../shared/arrow-palette.js').ArrowPixels} ArrowPixels */
 /** @typedef {{cardinal:ArrowPixels,diagonal:ArrowPixels}} ArrowSet */
 
-/** Read a CORS-enabled PNG once. Its grayscale bytes are palette-role IDs. @param {string} url @returns {Promise<ArrowPixels>} */
+/** Read exact mask bytes without privacy-sensitive canvas readback. @param {string} url @returns {Promise<ArrowPixels>} */
 async function loadMask(url) {
-  const image = new Image();
-  image.crossOrigin = "anonymous";
-  await new Promise((resolve, reject) => {
-    image.onload = resolve;
-    image.onerror = () => reject(new Error(`Cannot load arrow mask ${url}`));
-    image.src = url;
-  });
-  const canvas = document.createElement("canvas");
-  canvas.width = image.naturalWidth;
-  canvas.height = image.naturalHeight;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Arrow masks require a 2D canvas");
-  context.drawImage(image, 0, 0);
-  return context.getImageData(0, 0, canvas.width, canvas.height);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Cannot load arrow mask ${url}`);
+  return parseArrowMask(await response.json());
 }
 
 /** @param {string} url @returns {Promise<unknown>} */
@@ -43,8 +33,8 @@ export function createArrowPaletteLoader(options = {}) {
   const readMask = options.readMask ?? loadMask;
   const readPalette = options.readPalette ?? loadPalette;
   const urls = options.maskUrls ?? [
-    "assets/ui/arrow-cardinal-mask.png",
-    "assets/ui/arrow-diagonal-mask.png",
+    "assets/ui/arrow-cardinal-mask.json",
+    "assets/ui/arrow-diagonal-mask.json",
   ];
   const limit = options.maxPalettes ?? 64;
   if (!Number.isSafeInteger(limit) || limit < 1) {

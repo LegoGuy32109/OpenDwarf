@@ -1,6 +1,7 @@
 import { assertEquals, assertThrows } from "@std/assert";
 import {
   encodeArrowMask,
+  parseArrowMask,
   parseArrowPalette,
   recolorArrowMask,
 } from "../../src/shared/arrow-palette.js";
@@ -37,6 +38,28 @@ const mask = {
     0,
   ]),
 };
+
+Deno.test("serialized arrow masks preserve exact bytes and reject invalid input", () => {
+  assertEquals(parseArrowMask({ ...mask, data: Array.from(mask.data) }), mask);
+  for (
+    const data of [[256, 0, 0, 255], [-1, 0, 0, 255], [0.5, 0, 0, 255], [
+      "0",
+      0,
+      0,
+      255,
+    ], [0]]
+  ) {
+    assertThrows(
+      () => parseArrowMask({ width: 1, height: 1, data }),
+      RangeError,
+    );
+  }
+  assertThrows(() => parseArrowMask(null), TypeError);
+  assertThrows(
+    () => parseArrowMask({ width: 0, height: 1, data: [] }),
+    RangeError,
+  );
+});
 
 Deno.test("arrow mask roles recolor exactly and transparent pixels remain transparent", () => {
   const before = mask.data.slice();
