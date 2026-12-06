@@ -284,7 +284,7 @@ Deno.test("built-in recipes preserve terrain and build Ulgar as an NPC", () => {
     { name: "Ulgar", npc: true, role: "trader", free: true },
   );
   assertEquals({ x: ulgar.x, y: ulgar.y, z: ulgar.z }, { x: 16, y: 12, z: 1 });
-  assertEquals(room.world.players["npc-corner"].role, undefined);
+  assertEquals(Object.keys(room.world.players), ["npc-ulgar"]);
   assertEquals(readTile(room.world, 16, 15, 1), OPEN);
   const test = buildWorld(authoredRecipe());
   assertEquals(Object.keys(test.world.players), []);

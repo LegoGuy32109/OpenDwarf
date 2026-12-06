@@ -88,7 +88,7 @@ export function authoredRecipe(edge = 16, options = {}) {
   return b.definition();
 }
 /** The spawn room's local terrain and session contributions. @param {number} [seed] @param {{npc?:boolean}} [options] */
-export function roomRecipe(seed = WORLD_SEED, options = { npc: true }) {
+export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
   const b = worldBuilder().planar().bounds(bounds(32)).seed(seed).generator(
     "caves",
   ).pin(

@@ -165,7 +165,7 @@ Deno.test("natural palette contains only stone, andesite, diorite and granite wi
     );
   }
 });
-Deno.test("authored paving is confined to the spawn interior floor, retained exactly and shared by both paths", () => {
+Deno.test("fixed dark paving covers the spawn interior floor and is shared by both paths", () => {
   const { world } = buildWorld(roomRecipe());
   const visibility = createVisibility();
   const meshes = new Map<string, ReturnType<typeof buildTerrainMesh>>();
@@ -186,11 +186,8 @@ Deno.test("authored paving is confined to the spawn interior floor, retained exa
       const frame = Math.round(uv[1] * TERRAIN_FRAMES);
       if (roomFloor) {
         assertEquals(tile.z, FLOOR_Z);
-        // Same source tile and old four-way noise selection as the preview.
-        assertEquals(
-          frame,
-          4 + Math.min(3, Math.floor(terrainPatch(x, y) * 4)),
-        );
+        // Every spawn tile uses the dark square paving, independent of noise.
+        assertEquals(frame, 4);
       } else assert(frame < 4, `paving escaped to ${x},${y},${tile.z}`);
       const mesh = meshes.get(`${Math.floor(x / 16)},${Math.floor(y / 16)}`)!;
       const ore = materialInfo(tile.material)!.oreFrame;

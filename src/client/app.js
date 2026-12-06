@@ -54,7 +54,7 @@ export async function startApp(startup = {}) {
     ctx.simulation = createSimulation(
       setup ??
         (scene.layout === "room"
-          ? roomRecipe(seed, { npc: !params.has("harness") })
+          ? roomRecipe(seed)
           : authoredRecipe(params.get("world") === "32" ? 32 : 16, {
             npc: false,
             generator: true,

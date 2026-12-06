@@ -171,10 +171,11 @@ older peer must reload or join the matching historical build. Every initial
 entity is an NPC. A joining participant is a player.
 
 The spawn room's recipe places Ulgar at (16, 12) on level 1, against the north
-wall. It blocks movement like any entity, so a player reaches it from a
-neighboring tile. The host's sale check and the interact target both read
-Ulgar's position from `world.players` (`traderAt` and `nearTrader` in
-`shop.js`).
+wall. The standard room has no wandering NPC. Explicit fixtures can opt into the
+corner patrol with `roomRecipe(seed, { npc: true })`. Ulgar blocks movement like
+any entity, so a player reaches it from a neighboring tile. The host's sale
+check and the interact target both read Ulgar's position from `world.players`
+(`traderAt` and `nearTrader` in `shop.js`).
 
 Built-in recipes call `planar()`. The optional serializable `planeZ` field is
 validated as `PLAY_Z=1`. Their spawn points, entities and initial drops must use
@@ -184,9 +185,11 @@ to Z=1. Definitions without `planeZ` retain explicit 3D fixture behavior.
 
 The room recipe also sets the optional `floorStyle: "spawn-room"` field. This
 authored presentation opt-in requires `planeZ=1` and retains paving only within
-the room's interior supporting floor. Other recipes keep natural stone-family
-patches, including at those coordinates. The style travels in reliable world
-snapshots; it does not change materials, floor permanence, mining or ore rules.
+the room's interior supporting floor. Every interior tile uses the same dark
+square `smooth_stone` texture, with no noise-based paving variation. Other
+recipes keep natural stone-family patches, including at those coordinates. The
+style travels in reliable world snapshots; it does not change materials, floor
+permanence, mining or ore rules.
 
 Definitions carry `version: 1`. Loading checks JSON values, coordinates,
 materials, entity IDs, entity roles (an unknown role is refused), and generator

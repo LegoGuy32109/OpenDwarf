@@ -4,12 +4,34 @@ import { ready } from "./ui.ts";
 import { waitFrames, waitTicks } from "./time.ts";
 import { evidenceShot } from "./evidence.ts";
 
-test("actual spawn keeps authored paving while natural caves use the stone palette", async ({ page }) => {
+test("spawn uses fixed dark paving and only Ulgar while natural caves use the stone palette", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await openWorld(page, "/?harness=1&layout=room", { npc: true });
+  await openWorld(page, "/?harness=1&layout=room");
   await ready(page);
-  await evidenceShot(page, "140-actual-spawn-room");
+  const spawn = await readWorld(page, async (api) => {
+    const { surfaceAt, terrainUv, TERRAIN_FRAMES } = await import(
+      "../../src/shared/surface.js"
+    );
+    const { SPAWN_FLOOR } = await import("../../src/shared/single-plane.js");
+    const world = api.scene.world;
+    const frames: number[] = [];
+    for (let y = SPAWN_FLOOR.minY; y <= SPAWN_FLOOR.maxY; y++) {
+      for (let x = SPAWN_FLOOR.minX; x <= SPAWN_FLOOR.maxX; x++) {
+        const tile = surfaceAt(world, x, y, 1, "master", api.scene.visibility)!;
+        frames.push(Math.round(terrainUv(tile, x, y)[1] * TERRAIN_FRAMES));
+      }
+    }
+    return {
+      frames: [...new Set(frames)],
+      npcs: Object.values(world.players).filter((player) => player.npc).map((
+        player,
+      ) => player.id),
+    };
+  });
+  expect(spawn.frames).toEqual([4]);
+  expect(spawn.npcs).toEqual(["npc-ulgar"]);
+  await evidenceShot(page, "spawn-dark-paving-ulgar-only");
   const floorClip = { x: 520, y: 300, width: 32, height: 32 };
   const dynamicRoom = await page.screenshot({ clip: floorClip });
   await readWorld(page, (api) => {

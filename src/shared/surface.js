@@ -245,6 +245,8 @@ export const TERRAIN_TEXTURES = [
   "polished_granite",
 ];
 export const TERRAIN_FRAMES = TERRAIN_TEXTURES.length;
+/** Fixed dark square paving throughout the authored spawn-room floor. */
+const SPAWN_FLOOR_FRAME = TERRAIN_TEXTURES.indexOf("smooth_stone");
 
 /** Smooth coordinate noise makes coherent patches independent of chunks and load order. @param {number} x @param {number} y */
 export function terrainPatch(x, y) {
@@ -268,8 +270,7 @@ export function terrainFrame(x, y, _z) {
 /** @param {Surface} tile @param {number} x @param {number} y @returns {[number,number,number,number]} */
 export function terrainUv(tile, x, y) {
   const frame = tile.authoredFloor && tile.z === FLOOR_Z
-    ? NATURAL_TERRAIN_TEXTURES.length +
-      Math.min(3, Math.floor(terrainPatch(x, y) * 4))
+    ? SPAWN_FLOOR_FRAME
     : terrainFrame(x, y, tile.z);
   return [
     0,

@@ -6,8 +6,9 @@ a 9×7 room at Z=1 in the 2×2 spawn chunks, one doorway in its south wall that
 opens into solid stone, a flat east tunnel, and the shopkeeper NPC Ulgar against
 the north wall. The room and tunnel are carved into a solid stone shell on the
 playing plane, so generated caves cannot break into the room. The host and
-joining players spawn inside it. The optional corner NPC patrols its southwest
-corner.
+joining players spawn inside it. Its entire interior floor uses fixed dark
+square paving. Ulgar is the only NPC in the standard room. Explicit test
+fixtures can still request a corner patrol.
 
 All built-in playable recipes set `world.planeZ=PLAY_Z` (1). Z=0 is permanent,
 ore-free stone support. Z=2 through Z=7 are air. Chunk storage still allocates

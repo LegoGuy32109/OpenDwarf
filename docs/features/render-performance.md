@@ -56,12 +56,12 @@ mining times and drops do not change. Existing ore frames keep their material
 identity.
 
 Only the room recipe opts into `floorStyle: "spawn-room"`, which reliable
-snapshots carry to guests. Supporting floors within X=12–20, Y=12–18 retain
-exactly the preview's four paving textures and selection. Walls at those
-coordinates and every floor beyond the room use the natural palette. Custom or
-authored test worlds without that opt-in never receive paving by coordinate
-alone. The cache stamp includes the floor style. This supersedes the initial
-six-wall/four-floor palette following
+snapshots carry to guests. Supporting floors within X=12–20, Y=12–18 retain one
+fixed dark square paving texture (`smooth_stone`). Walls at those coordinates
+and every floor beyond the room use the natural palette. Custom or authored test
+worlds without that opt-in never receive paving by coordinate alone. The cache
+stamp includes the floor style. This supersedes the initial six-wall/four-floor
+palette following
 [preview issue 140](https://github.com/LegoGuy32109/OpenDwarf/issues/140). The
 [source-art notes](../../art/excalibur/README.md) record inspection, attribution
 and the Aseprite batch build.
