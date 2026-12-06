@@ -44,10 +44,13 @@ sample rate.
 
 ## Voices setting
 
-The settings page has a Voices row: Off, Low, Medium, and High, built like the
-text-size row and saved in `localStorage` under `open-dwarf-voices`. Medium is
-the default. Off plays nothing; the text still reveals. The setting scales the
-volume (Low 35%, Medium 70%, High 100%) on top of the distance gain.
+The settings page has a Voices row: Off, 25, 50, 75, 100, saved in
+`localStorage` under `open-dwarf-voices`. 50 is the default. Off plays nothing,
+and the text still reveals. Displayed 25/50/75/100 levels use gains of
+0.05/0.1/0.15/0.2 on top of the distance gain. The 50 setting is below the
+previous Low preset, which used a gain of 0.35. Saved Low, Medium, and High
+presets map to 25, 50, and 100. Existing saved choices in all three audio rows
+remain active with the reduced channel gains.
 
 ## Testing
 

@@ -48,9 +48,11 @@ the player matches that record to what the cache really holds. It asks
 ## Settings
 
 The settings page has a Music row: Off, 25, 50, 75, 100, saved in `localStorage`
-under `open-dwarf-music`. 50 is the default. Off stops the music and downloads
-nothing. `?music=0` turns music off. With `?harness=1` music is off unless
-`music=1`, so other specs stay silent and fast.
+under `open-dwarf-music`. 50 is the default. The channel gain is capped at 0.1,
+so displayed 25/50/75/100 levels use gains of 0.025/0.05/0.075/0.1. This keeps
+music quieter than Effects and Voices, whose channel gains are capped at 0.2.
+Off stops the music and downloads nothing. `?music=0` turns music off. With
+`?harness=1` music is off unless `music=1`, so other specs stay silent and fast.
 
 The F3 panel has a line with the current track, the mood, and the number and
 size of the cached tracks.

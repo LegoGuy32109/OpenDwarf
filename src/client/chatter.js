@@ -11,17 +11,24 @@ import { speechSchedule, voiceFromId } from "../shared/speech.js";
 import { synthesize } from "./voice.js";
 
 /** @typedef {import('../shared/chat.js').DisplayChatRecord} DisplayChatRecord */
-/** @typedef {"off"|"low"|"medium"|"high"} VoicesLevel */
+/** @typedef {"off"|"25"|"50"|"75"|"100"} VoicesLevel */
 /** @typedef {{speaker:string,length:number,syllables:number,gain:number,volume:number,murmur:boolean}} ChatterLogEntry */
 
 export const VOICES_LEVELS = /** @type {VoicesLevel[]} */ ([
   "off",
-  "low",
-  "medium",
-  "high",
+  "25",
+  "50",
+  "75",
+  "100",
 ]);
-/** The master volume of each Voices setting. Medium is the default. */
-export const VOICES_VOLUME = { off: 0, low: 0.35, medium: 0.7, high: 1 };
+/** Displayed percentages use 20% of the original full gain. Default: 50%. */
+export const VOICES_VOLUME = {
+  off: 0,
+  "25": 0.05,
+  "50": 0.1,
+  "75": 0.15,
+  "100": 0.2,
+};
 export const VOICES_KEY = "open-dwarf-voices";
 
 /** Full volume to this many blocks, then a fall to `FAR_GAIN` at the text radius. */
@@ -73,7 +80,11 @@ function messageKey(id, start) {
 
 /** @param {unknown} value @returns {VoicesLevel} */
 export function parseVoicesLevel(value) {
-  return VOICES_LEVELS.find((level) => level === value) ?? "medium";
+  // Retain saved choices from the former named voice presets.
+  if (value === "low") return "25";
+  if (value === "medium") return "50";
+  if (value === "high") return "100";
+  return VOICES_LEVELS.find((level) => level === value) ?? "50";
 }
 
 /** Distance gain of another speaker's text bubble. @param {number} blocks */
@@ -105,7 +116,7 @@ export function createChatter(options = {}) {
   const hidden = options.hidden ?? (() => globalThis.document?.hidden ?? false);
   /** @type {AudioContext|null} */
   let audio = null;
-  let level = options.level ?? "medium";
+  let level = options.level ?? "50";
   /** Keys of bubbles already played or skipped. */
   const heard = new Set();
   /** @type {{distance:number,end:number,source:AudioBufferSourceNode}[]} */

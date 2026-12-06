@@ -26,6 +26,9 @@ test("with Voices Off nothing is logged, and the Voices row saves its choice", a
   try {
     await host.keyboard.press("Escape");
     await clickUi(host, "btn:settings");
+    expect(await readWorld(host, (__world) => __world.chatter.level())).toBe(
+      "50",
+    );
     await evidenceShot(host, "voices-settings");
     await clickUi(host, "btn:voices:off");
     await expect.poll(() =>

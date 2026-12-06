@@ -138,6 +138,7 @@ function setup(
   const cache = createFakeCache();
   const requests: string[] = [];
   const elements: FakeElement[] = [];
+  const gains: ReturnType<typeof fakeParam>[] = [];
   const { preset, ...rest } = extra;
   const storage = new Map<string, string>(
     Object.entries((preset ?? {}) as Record<string, string>),
@@ -166,11 +167,11 @@ function setup(
       state: "running",
       currentTime: 0,
       destination: {},
-      createGain: () => ({
-        gain: fakeParam(),
-        connect() {},
-        disconnect() {},
-      }),
+      createGain: () => {
+        const gain = fakeParam();
+        gains.push(gain);
+        return { gain, connect() {}, disconnect() {} };
+      },
       createMediaElementSource: () => ({ connect() {}, disconnect() {} }),
     }),
     createElement: () => {
@@ -183,12 +184,27 @@ function setup(
     persist: () => Promise.resolve(true),
     ...rest,
   } as never);
-  return { music, cache, requests, elements, storage };
+  return { music, cache, requests, elements, storage, gains };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 const trackRequests = (requests: string[]) =>
   requests.filter((url) => url.includes("/media/music/"));
+
+Deno.test("music defaults to 50 with a quieter master gain than effects and voices", async () => {
+  const { music, gains } = setup([track("music/a.ogg", ["adventure"])]);
+  music.start(["adventure"]);
+  music.unlock();
+  await settle();
+  assertEquals(music.state().level, "50");
+  assertEquals(gains[0].value, 0.05);
+  music.setLevel("25");
+  assertEquals(gains[0].value, 0.025);
+  music.setLevel("100");
+  assertEquals(gains[0].value, 0.1);
+  music.setLevel("off");
+  assertEquals(gains[0].value, 0);
+});
 
 Deno.test("nothing plays before a gesture, and a gesture starts a track", async () => {
   const { music, elements } = setup([track("music/a.ogg", ["adventure"])]);

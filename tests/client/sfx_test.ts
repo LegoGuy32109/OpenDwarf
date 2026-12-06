@@ -143,10 +143,21 @@ Deno.test("the index keeps entries with a key, a hash and tags, and ignores the 
   assertEquals(parseSfxIndex({ samples: "no" }), []);
 });
 
-Deno.test("the effects level falls back to 75", () => {
+Deno.test("the effects level falls back to 50", () => {
   assertEquals(parseEffectsLevel("25"), "25");
-  assertEquals(parseEffectsLevel("loud"), "75");
-  assertEquals(parseEffectsLevel(null), "75");
+  assertEquals(parseEffectsLevel("loud"), "50");
+  assertEquals(parseEffectsLevel(null), "50");
+});
+
+Deno.test("effects scale displayed percentages through a 20% channel gain", async () => {
+  const { sfx, context } = await player({ level: "50" });
+  assertEquals(context.gains[0].gain.value, 0.1);
+  sfx.setLevel("25");
+  assertEquals(context.gains[0].gain.value, 0.05);
+  sfx.setLevel("100");
+  assertEquals(context.gains[0].gain.value, 0.2);
+  sfx.setLevel("off");
+  assertEquals(context.gains[0].gain.value, 0);
 });
 
 Deno.test("a sample matches with every tag, else the last tag drops", () => {

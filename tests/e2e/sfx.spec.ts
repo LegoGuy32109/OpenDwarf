@@ -43,15 +43,15 @@ test("the Effects setting persists, and F3 shows the effects line", async ({ pag
   await ready(page);
   await page.keyboard.press("Escape");
   await clickUi(page, "btn:settings");
-  expect((await state(page)).level).toBe("75");
+  expect((await state(page)).level).toBe("50");
   await evidenceShot(page, "effects-row-default");
-  await clickUi(page, "btn:effects:50");
+  await clickUi(page, "btn:effects:25");
   expect(await page.evaluate(() => localStorage.getItem("open-dwarf-effects")))
-    .toBe("50");
-  await evidenceShot(page, "effects-row-50");
+    .toBe("25");
+  await evidenceShot(page, "effects-row-25");
   await page.reload();
   await ready(page);
-  expect((await state(page)).level).toBe("50");
+  expect((await state(page)).level).toBe("25");
   await page.mouse.click(640, 400);
   await expect.poll(async () => (await state(page)).loaded).toBe(3);
   await page.keyboard.press("F3");

@@ -44,10 +44,12 @@ while the tab is hidden.
 
 ## Setting
 
-The settings page has an Effects row: Off, 25, 50, 75, 100. 75 is the default.
-The choice is saved in `localStorage` under `open-dwarf-effects`. Off plays and
-downloads nothing. `?sfx=0` turns effects off, and with `?harness=1` they are
-off unless `sfx=1`.
+The settings page has an Effects row: Off, 25, 50, 75, 100. 50 is the default.
+Displayed 25/50/75/100 levels use master gains of 0.05/0.1/0.15/0.2. The 50
+setting is below the previous 25 setting, which used a gain of 0.25. The choice
+is saved in `localStorage` under `open-dwarf-effects`. Off plays and downloads
+nothing. `?sfx=0` turns effects off, and with `?harness=1` they are off unless
+`sfx=1`.
 
 ## Local sounds
 

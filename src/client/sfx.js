@@ -28,13 +28,13 @@ export const EFFECTS_LEVELS = /** @type {EffectsLevel[]} */ ([
   "75",
   "100",
 ]);
-/** The master gain of each Effects setting. */
+/** Displayed percentages use 20% of the original full gain. Default: 50%. */
 const EFFECTS_VOLUME = {
   off: 0,
-  "25": 0.25,
-  "50": 0.5,
-  "75": 0.75,
-  "100": 1,
+  "25": 0.05,
+  "50": 0.1,
+  "75": 0.15,
+  "100": 0.2,
 };
 export const EFFECTS_KEY = "open-dwarf-effects";
 const SFX_INDEX_KEY = "index/sfx.v1.json";
@@ -59,7 +59,7 @@ const LOG_LIMIT = 200;
 export function parseEffectsLevel(value) {
   return EFFECTS_LEVELS.includes(/** @type {EffectsLevel} */ (value))
     ? /** @type {EffectsLevel} */ (value)
-    : "75";
+    : "50";
 }
 
 /**
@@ -116,7 +116,7 @@ export function effectsDistanceGain(distance) {
 /** @param {SfxOptions} [options] */
 export function createSfx(options = {}) {
   const enabled = options.enabled ?? true;
-  let level = options.level ?? "75";
+  let level = options.level ?? "50";
   const mediaUrl = options.mediaUrl ?? build.mediaUrl;
   const fetchMedia = options.fetch ?? ((...args) => globalThis.fetch(...args));
   const cacheStorage = options.caches ?? globalThis.caches;

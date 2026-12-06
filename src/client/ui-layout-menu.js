@@ -194,7 +194,6 @@ function settingsRows(frame) {
     "Voices",
     menu.voiceLevels,
     menu.voices,
-    true,
   );
   cursor = volumeRow(
     frame,
@@ -271,7 +270,7 @@ function rootRows(frame) {
   }
 }
 
-/** @param {MenuFrame} frame @param {number} cursor @param {string} id @param {string} label @param {readonly string[]|undefined} levels @param {string|undefined} selected @param {boolean} [capitalize] */
+/** @param {MenuFrame} frame @param {number} cursor @param {string} id @param {string} label @param {readonly string[]|undefined} levels @param {string|undefined} selected */
 function volumeRow(
   frame,
   cursor,
@@ -279,7 +278,6 @@ function volumeRow(
   label,
   levels,
   selected,
-  capitalize = false,
 ) {
   if (!levels) return cursor;
   const { ctx, x, w, inner, bx, rowH, menuButton, rowLabel } = frame;
@@ -294,14 +292,10 @@ function volumeRow(
   });
   cursor += pitch;
   const gap = 4 * s;
-  const count = id === "voices" ? 4 : 5;
+  const count = levels.length;
   const width = (inner - (count - 1) * gap) / count;
   for (const [index, level] of levels.entries()) {
-    const text = capitalize
-      ? level[0].toUpperCase() + level.slice(1)
-      : level === "off"
-      ? "Off"
-      : level;
+    const text = level === "off" ? "Off" : level;
     menuButton(
       `${id}:${level}`,
       text,

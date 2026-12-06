@@ -66,7 +66,7 @@ function fakeAudio() {
   return { context, started };
 }
 
-function player(level: "off" | "low" | "medium" | "high" = "medium") {
+function player(level: "off" | "25" | "50" | "75" | "100" = "50") {
   const audio = fakeAudio();
   const chatter = createChatter({
     createContext: () => audio.context as unknown as AudioContext,
@@ -120,7 +120,7 @@ Deno.test("gain at 0, 2, and 5 blocks, and for your own messages", () => {
     0.3,
     1,
   ]);
-  assertAlmostEquals(chatter.log[2].volume, 0.3 * VOICES_VOLUME.medium);
+  assertAlmostEquals(chatter.log[2].volume, 0.3 * VOICES_VOLUME["50"]);
   assertEquals(chatter.log.every((entry) => !entry.murmur), true);
   assertEquals(chatter.log[0].length, "Hello there".length);
 });
@@ -274,13 +274,25 @@ Deno.test("the Voices setting is saved and read back", () => {
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => stored.set(key, value),
   };
-  assertEquals(parseVoicesLevel(storage.getItem(VOICES_KEY)), "medium");
+  assertEquals(parseVoicesLevel(storage.getItem(VOICES_KEY)), "50");
   storage.setItem(VOICES_KEY, "high");
-  assertEquals(parseVoicesLevel(storage.getItem(VOICES_KEY)), "high");
-  assertEquals(parseVoicesLevel("loud"), "medium");
+  assertEquals(parseVoicesLevel(storage.getItem(VOICES_KEY)), "100");
+  assertEquals(parseVoicesLevel("loud"), "50");
+  assertEquals(parseVoicesLevel("low"), "25");
+  assertEquals(parseVoicesLevel("medium"), "50");
+  assertEquals(parseVoicesLevel("75"), "75");
   const { chatter } = player();
-  chatter.setLevel("low");
-  assertEquals(chatter.level, "low");
+  chatter.setLevel("25");
+  assertEquals(chatter.level, "25");
+});
+
+Deno.test("voices at 50 use a 10% gain, below the former low preset", () => {
+  const { chatter, audio } = player();
+  chatter.update([textRecord("me", 0)], "me", listener, performance.now());
+  assertEquals(audio.started[0].volume, 0.1);
+  chatter.setLevel("100");
+  chatter.update([textRecord("other", 0)], "me", listener, performance.now());
+  assertEquals(audio.started[1].volume, 0.2);
 });
 
 Deno.test("a voice's vowel tables are built once", () => {
