@@ -3,15 +3,15 @@
 `/entity` uses a 20-tile field of view on Z=1 in playable worlds.
 Supporting-floor visibility follows the playable cell. Unused levels do not cast
 rays or reveal caves through the floor. Explicit legacy 3D fixtures retain the
-three-axis sight rule. Terrain leaving view is remembered with a subtle
-near-neutral tint; unseen terrain is black. The remembered multiplier
-`[0.9, 0.9, 0.88, 1]` applies after surface shading, preserving the floor’s 0.62
-brightness relative to walls. The tile stays opaque, and the tint changes
-brightness by about 10% instead of replacing floor shading with yellow. Remote
-entities fade by their center's distance to the closest visible edge, and the
-fade persists when they stop. A sight change blends over 150 ms; the guest can
-briefly retain the last visible sprite position while it fades out. Entity view
-contains currently visible players and NPCs plus last observed terrain;
+three-axis sight rule. Terrain leaving view is remembered with a soft
+yellow-white parchment tint; unseen terrain is black. The remembered multiplier
+`[1, 0.95, 0.78, 1]` applies after surface shading, preserving the floor’s 0.62
+brightness relative to walls. The tile stays opaque. The warm tint is lighter
+and less saturated than the former yellow, and it preserves floor shading.
+Remote entities fade by their center's distance to the closest visible edge, and
+the fade persists when they stop. A sight change blends over 150 ms; the guest
+can briefly retain the last visible sprite position while it fades out. Entity
+view contains currently visible players and NPCs plus last observed terrain;
 undiscovered terrain is unknown.
 
 `/master` shows the full world and permits camera panning at every zoom. The

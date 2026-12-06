@@ -41,8 +41,8 @@ permanent supporting floor at `FLOOR_Z=0`. Both use playable-cell sight; unseen
 cells remain hidden. Planar surfaces have no depth tint, ledge bands, elevation
 shadows, or ceiling shadows. Supporting floors use a neutral 0.62 brightness
 multiplier so walls remain distinct. Remembered cells multiply their shaded
-color by `[0.9, 0.9, 0.88, 1]`. This faint near-neutral tint preserves the
-floor/wall brightness ratio and keeps tiles opaque. Remembered colors are
+color by `[1, 0.95, 0.78, 1]`. This soft yellow-white parchment tint preserves
+the floor/wall brightness ratio and keeps tiles opaque. Remembered colors are
 precomputed, avoiding per-tile color allocations. Explicit legacy worlds without
 `planeZ` retain their 3D passes.
 

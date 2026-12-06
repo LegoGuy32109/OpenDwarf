@@ -228,7 +228,7 @@ function cornerSurface(world, x, y, viewZ, mode, visibility, lookup, corner) {
 }
 
 /** Exact remembered multiplier, shared by both terrain paths. @type {[number,number,number,number]} */
-export const REMEMBERED_TINT = [0.9, 0.9, 0.88, 1];
+export const REMEMBERED_TINT = [1, 0.95, 0.78, 1];
 /** Atlas order shared with scripts/make-terrain-sheet.ts. */
 export const NATURAL_TERRAIN_TEXTURES = [
   "stone",

@@ -3,7 +3,7 @@ import { openWorld, readWorld } from "./world.ts";
 import { ready } from "./ui.ts";
 import { evidenceShot } from "./evidence.ts";
 
-test("remembered terrain preserves floor shading with a subtle neutral tint", async ({ page }) => {
+test("remembered terrain preserves floor shading with a soft parchment tint", async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 540 });
   await openWorld(page, "/?harness=1");
   await ready(page);
@@ -90,8 +90,16 @@ test("remembered terrain preserves floor shading with a subtle neutral tint", as
     expect(rememberedFloor[channel] / rememberedWall[channel]).toBeLessThan(
       0.66,
     );
-    expect(rememberedWall[channel] / wall[channel]).toBeGreaterThan(0.83);
-    expect(rememberedWall[channel] / wall[channel]).toBeLessThan(0.95);
+    const expected = [1, 0.95, 0.78][channel];
+    expect(rememberedWall[channel] / wall[channel]).toBeGreaterThan(
+      expected - 0.04,
+    );
+    expect(rememberedWall[channel] / wall[channel]).toBeLessThan(
+      expected + 0.04,
+    );
   }
+  // Memory must read as warm parchment, not only a darker neutral texture.
+  expect(rememberedWall[0] / wall[0] - rememberedWall[2] / wall[2])
+    .toBeGreaterThan(0.15);
   await evidenceShot(page, "remembered-floor-wall-shading");
 });
