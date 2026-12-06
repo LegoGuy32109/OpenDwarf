@@ -197,11 +197,11 @@ Deno.test("music defaults to 50 with a quieter master gain than effects and voic
   music.unlock();
   await settle();
   assertEquals(music.state().level, "50");
-  assertEquals(gains[0].value, 0.05);
+  assertEquals(gains[0].value, 0.0425);
   music.setLevel("25");
-  assertEquals(gains[0].value, 0.025);
+  assertEquals(gains[0].value, 0.02125);
   music.setLevel("100");
-  assertEquals(gains[0].value, 0.1);
+  assertEquals(gains[0].value, 0.085);
   music.setLevel("off");
   assertEquals(gains[0].value, 0);
 });

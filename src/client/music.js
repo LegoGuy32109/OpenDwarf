@@ -26,13 +26,13 @@ export const MUSIC_LEVELS = /** @type {MusicLevel[]} */ ([
   "75",
   "100",
 ]);
-/** Displayed percentages use 10% of the original full gain. Default: 50%. */
+/** Displayed percentages use 8.5% of the original full gain. Default: 50%. */
 const MUSIC_VOLUME = {
   off: 0,
-  "25": 0.025,
-  "50": 0.05,
-  "75": 0.075,
-  "100": 0.1,
+  "25": 0.02125,
+  "50": 0.0425,
+  "75": 0.06375,
+  "100": 0.085,
 };
 export const MUSIC_KEY = "open-dwarf-music";
 /** The localStorage key of the play times and sizes of the cached tracks. */
