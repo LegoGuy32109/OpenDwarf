@@ -228,7 +228,7 @@ function cornerSurface(world, x, y, viewZ, mode, visibility, lookup, corner) {
 }
 
 /** Exact remembered multiplier, shared by both terrain paths. @type {[number,number,number,number]} */
-export const REMEMBERED_TINT = [1, 0.86, 0.34, 0.95];
+export const REMEMBERED_TINT = [0.9, 0.9, 0.88, 1];
 /** Atlas order shared with scripts/make-terrain-sheet.ts. */
 export const NATURAL_TERRAIN_TEXTURES = [
   "stone",
@@ -281,8 +281,14 @@ export function terrainUv(tile, x, y) {
 }
 /** Floors use a neutral dark multiplier; walls retain the texture's full value. @param {Surface} tile @param {boolean} planar @returns {[number,number,number,number]} */
 export function surfaceColor(tile, planar) {
-  if (tile.seen === "remembered") return REMEMBERED_TINT;
-  if (planar) return tile.z === FLOOR_Z ? FLOOR_COLOR : WHITE_COLOR;
+  const remembered = tile.seen === "remembered";
+  if (planar) {
+    if (tile.z === FLOOR_Z) {
+      return remembered ? REMEMBERED_FLOOR_COLOR : FLOOR_COLOR;
+    }
+    return remembered ? REMEMBERED_TINT : WHITE_COLOR;
+  }
+  if (remembered) return REMEMBERED_DEPTH_COLORS[tile.depth];
   return DEPTH_COLORS[tile.depth];
 }
 
@@ -303,3 +309,17 @@ const FLOOR_COLOR = [0.62, 0.62, 0.62, 1];
 const WHITE_COLOR = [1, 1, 1, 1];
 /** @type {[number,number,number,number][]} */
 const DEPTH_COLORS = DEPTH_TINTS.map(([r, g, b]) => [r, g, b, 1]);
+
+/** Apply a subtle memory tint after the surface's own shading.
+ * @param {[number,number,number,number]} color @returns {[number,number,number,number]}
+ */
+function rememberedColor(color) {
+  return [
+    color[0] * REMEMBERED_TINT[0],
+    color[1] * REMEMBERED_TINT[1],
+    color[2] * REMEMBERED_TINT[2],
+    color[3] * REMEMBERED_TINT[3],
+  ];
+}
+const REMEMBERED_FLOOR_COLOR = rememberedColor(FLOOR_COLOR);
+const REMEMBERED_DEPTH_COLORS = DEPTH_COLORS.map(rememberedColor);

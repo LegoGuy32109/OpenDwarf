@@ -61,9 +61,17 @@ Deno.test("planar surfaces use play/support levels and play-cell sight, ignoring
   assertEquals(surfaceAt(world, 6, 5, 7, "entity", sight), null);
   sight.visible.clear();
   sight.memory.add("5,5,1");
+  sight.memory.add("4,4,1");
   const remembered = surfaceAt(world, 5, 5, 7, "entity", sight)!;
-  assertEquals(surfaceColor(remembered, true), [1, 0.86, 0.34, 0.95]);
-  assertEquals(REMEMBERED_TINT, [1, 0.86, 0.34, 0.95]);
+  assertEquals(surfaceColor(remembered, true), [
+    0.62 * 0.9,
+    0.62 * 0.9,
+    0.62 * 0.88,
+    1,
+  ]);
+  const rememberedWall = surfaceAt(world, 4, 4, 7, "entity", sight)!;
+  assertEquals(surfaceColor(rememberedWall, true), [0.9, 0.9, 0.88, 1]);
+  assertEquals(REMEMBERED_TINT, [0.9, 0.9, 0.88, 1]);
   assertEquals(ceilingMask(world, 4, 4, 1, "master", sight), 0);
 });
 Deno.test("cached planar mesh matches dynamic UV/colors and omits depth passes", () => {

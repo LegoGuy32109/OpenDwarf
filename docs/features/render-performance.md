@@ -40,9 +40,11 @@ For a world with `planeZ`, `surfaceAt` selects a solid wall at `PLAY_Z=1` or its
 permanent supporting floor at `FLOOR_Z=0`. Both use playable-cell sight; unseen
 cells remain hidden. Planar surfaces have no depth tint, ledge bands, elevation
 shadows, or ceiling shadows. Supporting floors use a neutral 0.62 brightness
-multiplier so walls remain distinct. Remembered cells keep exactly
-`[1, 0.86, 0.34, 0.95]`, without an extra floor multiplier. Explicit legacy
-worlds without `planeZ` retain their 3D passes.
+multiplier so walls remain distinct. Remembered cells multiply their shaded
+color by `[0.9, 0.9, 0.88, 1]`. This faint near-neutral tint preserves the
+floor/wall brightness ratio and keeps tiles opaque. Remembered colors are
+precomputed, avoiding per-tile color allocations. Explicit legacy worlds without
+`planeZ` retain their 3D passes.
 
 Both the dynamic path and cached mesh path use `terrainUv` and `surfaceColor`.
 Natural walls and floors use only stone, andesite, diorite and granite. Two

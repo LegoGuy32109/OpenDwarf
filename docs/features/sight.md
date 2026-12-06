@@ -3,12 +3,16 @@
 `/entity` uses a 20-tile field of view on Z=1 in playable worlds.
 Supporting-floor visibility follows the playable cell. Unused levels do not cast
 rays or reveal caves through the floor. Explicit legacy 3D fixtures retain the
-three-axis sight rule. Terrain leaving view is remembered with a warm tint;
-unseen terrain is black. Remote entities fade by their center's distance to the
-closest visible edge, and the fade persists when they stop. A sight change
-blends over 150 ms; the guest can briefly retain the last visible sprite
-position while it fades out. Entity view contains currently visible players and
-NPCs plus last observed terrain; undiscovered terrain is unknown.
+three-axis sight rule. Terrain leaving view is remembered with a subtle
+near-neutral tint; unseen terrain is black. The remembered multiplier
+`[0.9, 0.9, 0.88, 1]` applies after surface shading, preserving the floor’s 0.62
+brightness relative to walls. The tile stays opaque, and the tint changes
+brightness by about 10% instead of replacing floor shading with yellow. Remote
+entities fade by their center's distance to the closest visible edge, and the
+fade persists when they stop. A sight change blends over 150 ms; the guest can
+briefly retain the last visible sprite position while it fades out. Entity view
+contains currently visible players and NPCs plus last observed terrain;
+undiscovered terrain is unknown.
 
 `/master` shows the full world and permits camera panning at every zoom. The
 camera keeps at least one loaded chunk column and row on screen but may pass the
@@ -39,7 +43,7 @@ network snapshots. Terrain does not repeat: the host sends only the tiles that
 entered the player's remembered terrain or changed in it since the last packet,
 as run-length encoded 16×16 chunks in `reveal`, and the guest keeps its own copy
 (see [networking](networking.md)). A tile is remembered when that copy knows it
-and the visible mask does not hold it, so remembered terrain keeps its warm tint
-without a memory mask on the wire. The host keeps remembered terrain and view
-mode in the browser; closing that world discards them. They survive a guest's
-rejoin, which sends the whole remembered terrain again in batches.
+and the visible mask does not hold it, so remembered terrain keeps its subtle
+tint without a memory mask on the wire. The host keeps remembered terrain and
+view mode in the browser; closing that world discards them. They survive a
+guest's rejoin, which sends the whole remembered terrain again in batches.
