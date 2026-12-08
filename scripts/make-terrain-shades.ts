@@ -29,6 +29,7 @@ export async function writeTerrainShades(path = "public/assets/terrain.png") {
   }
   const indices: number[] = [];
   const shades: number[][] = [];
+  const andesiteFrame = NATURAL_TERRAIN_TEXTURES.indexOf("andesite");
   /** Cumulative pixel counts for the distinct brightness levels in plain stone. */
   const ends: number[] = [];
   for (let frame = 0; frame < NATURAL_TERRAIN_TEXTURES.length; frame++) {
@@ -51,7 +52,12 @@ export async function writeTerrainShades(path = "public/assets/terrain.png") {
         ends.push(end);
       }
       const rank = (first + end) / 2;
-      roles.set(sorted[first], ends.findIndex((limit) => rank < limit));
+      const shade = ends.findIndex((limit) => rank < limit);
+      // Separate andesite's dominant midtone from its lighter flecks.
+      roles.set(
+        sorted[first],
+        frame === andesiteFrame && sorted[first] === 94 ? shade - 1 : shade,
+      );
       first = end;
     }
     indices.push(...brightness.map((value) => roles.get(value)!));
