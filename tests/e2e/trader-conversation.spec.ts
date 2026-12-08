@@ -33,7 +33,7 @@ const thinking = (host: Page, id: string) =>
 async function talkToUlgar(page: Page, aim: string[]) {
   // A hidden tab draws no frames, so the menu would not see the key release.
   await page.bringToFront();
-  const movement = aim.map((k) => ({ i: "e", k: "d", j: "s", l: "f" }[k]!));
+  const movement = aim.map((k) => ({ i: "w", k: "s", j: "a", l: "d" }[k]!));
   for (const key of movement) await page.keyboard.down(key);
   await waitTicks(page, 1);
   for (const key of movement) await page.keyboard.up(key);

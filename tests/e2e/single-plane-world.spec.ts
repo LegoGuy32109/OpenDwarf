@@ -30,6 +30,15 @@ test("spawn room movement stays on its plane and walls refuse climbing", async (
     plane: 1,
     facing: { x: 0, y: 1 },
   });
+  // Keep the wall in place while exercising collision and facing.
+  await readWorld(page, (w) =>
+    w.edit({
+      players: [{
+        id: w.scene.localId,
+        inventory: [{ kind: "coin", count: 1 }],
+        held: "coin",
+      }],
+    }));
   await page.locator("#world").click();
   // Walk west into the room wall, then turn while blocked.
   await holdTicks(page, "a", 110);

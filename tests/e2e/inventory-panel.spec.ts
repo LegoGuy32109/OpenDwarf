@@ -61,7 +61,7 @@ async function step(page: Page, key: string, kind: string) {
   await page.keyboard.up(key);
   await expect.poll(() => selectedSlot(page)).toBe(kind);
 }
-test("B opens the panel, IJKL moves the selection, and interact holds an item", async ({ page }) => {
+test("E opens the panel, IJKL moves the selection, and interact holds an item", async ({ page }) => {
   await startHost(page);
   const me = await od(page);
   await give(page, me, "coal", 12);

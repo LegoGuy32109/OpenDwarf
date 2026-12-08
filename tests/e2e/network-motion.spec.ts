@@ -312,10 +312,10 @@ test("a guest circles the pillar without leaving a remote sprite behind", async 
   const id = await readWorld(guest, (__world) => __world.scene.localId);
   for (
     const [key, axis, target] of [
-      ["f", "x", 9],
-      ["d", "y", 8],
-      ["d", "y", 9],
-      ["s", "x", 8],
+      ["d", "x", 9],
+      ["s", "y", 8],
+      ["s", "y", 9],
+      ["a", "x", 8],
     ] as [
       string,
       "x" | "y",
@@ -362,10 +362,10 @@ test("a guest sees the host move and fade behind the pillar", async ({ browser }
   const id = await readWorld(guest, (__world) => __world.scene.localId);
   for (
     const [key, axis, target] of [
-      ["e", "y", 6],
-      ["f", "x", 8],
-      ["f", "x", 9],
-      ["d", "y", 7],
+      ["w", "y", 6],
+      ["d", "x", 8],
+      ["d", "x", 9],
+      ["s", "y", 7],
     ] as [
       string,
       "x" | "y",
@@ -376,9 +376,9 @@ test("a guest sees the host move and fade behind the pillar", async ({ browser }
   }
   for (
     const [key, axis, target] of [
-      ["s", "x", 7],
-      ["s", "x", 6],
-      ["e", "y", 6],
+      ["a", "x", 7],
+      ["a", "x", 6],
+      ["w", "y", 6],
     ] as [
       string,
       "x" | "y",
@@ -416,7 +416,7 @@ test("a guest sees the host move and fade behind the pillar", async ({ browser }
       };
       requestAnimationFrame(sample);
     }));
-  await driveTo(host, host, "self", "d", "y", 8);
+  await driveTo(host, host, "self", "s", "y", 8);
   const points = await trace;
   expect(points.length).toBeGreaterThan(0);
   // The host can omit the sprite at the next sight update before the guest's
@@ -427,7 +427,7 @@ test("a guest sees the host move and fade behind the pillar", async ({ browser }
   await expect.poll(() =>
     readWorld(guest, (__world) => Boolean(__world.scene.world.players.self))
   ).toBe(false);
-  await driveTo(host, host, "self", "e", "y", 7);
+  await driveTo(host, host, "self", "w", "y", 7);
   await expect.poll(() =>
     readWorld(guest, (__world) => Boolean(__world.scene.world.players.self))
   ).toBe(true);

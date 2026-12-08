@@ -54,7 +54,7 @@ function menuFrame(ctx, menu, middle) {
     ]
     : [
       "WASD MOVE  IJKL CHOOSE",
-      "R V LEVEL  U N ZOOM",
+      "E BAG  U/O ZOOM",
       "T CHAT  / COMMAND",
       "ESC OR Q BACK",
     ];

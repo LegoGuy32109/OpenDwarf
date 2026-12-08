@@ -94,8 +94,8 @@ async function interactAiming(page: Page, ...keys: string[]) {
   const y = Number(keys.includes("k")) - Number(keys.includes("i"));
   if (x || y) {
     const movement = [
-      ...(x < 0 ? ["s"] : x > 0 ? ["f"] : []),
-      ...(y < 0 ? ["e"] : y > 0 ? ["d"] : []),
+      ...(x < 0 ? ["a"] : x > 0 ? ["d"] : []),
+      ...(y < 0 ? ["w"] : y > 0 ? ["s"] : []),
     ];
     for (const key of movement) await page.keyboard.down(key);
     await waitTicks(page, 1);
@@ -133,10 +133,10 @@ test("the host mines ore, sells it to the shopkeeper, and gets coins", async ({ 
   await expect.poll(() => coins(page)).toBe(0);
   // Walk into the flat tunnel, then mine coal and iron ore.
   // Ulgar blocks the way north on its own column, so the route bends east first.
-  await walkUntil(page, "e", (p) => p.y <= 13.2);
-  await walkUntil(page, "f", (p) => p.x >= 17.8);
-  await walkUntil(page, "e", (p) => p.y <= 12.1);
-  await walkUntil(page, "f", (p) => p.z === 1 && p.x >= 21.2);
+  await walkUntil(page, "w", (p) => p.y <= 13.2);
+  await walkUntil(page, "d", (p) => p.x >= 17.8);
+  await walkUntil(page, "w", (p) => p.y <= 12.1);
+  await walkUntil(page, "d", (p) => p.z === 1 && p.x >= 21.2);
   await placeAt(page, 22, 12); // the coal is one tile north of tile 22
   await waitFrames(page, 2);
   await mineAiming(page, "i", { x: 22, y: 11, z: 1 }); // coal
@@ -149,7 +149,7 @@ test("the host mines ore, sells it to the shopkeeper, and gets coins", async ({ 
   await expect.poll(async () => (await inventory(page)).length).toBe(3);
   expect(await coins(page)).toBe(0);
   // Return to the shopkeeper, who stands on the north wall.
-  await walkUntil(page, "s", (p) => p.z === 1 && p.x <= 17.2);
+  await walkUntil(page, "a", (p) => p.z === 1 && p.x <= 17.2);
   await placeAt(page, 17, 13);
   await interactAiming(page, ...(await aimAtShopkeeper(page)));
   await expect.poll(() => shopOpen(page)).toBe(true);
@@ -224,8 +224,8 @@ test("a guest sells through the host, and the host rejects what it does not hold
       }));
     await expect.poll(() => notice(guest)).toContain("too far");
     // Walk up to Ulgar: the way north on its column is blocked.
-    await walkUntil(guest, "e", (p) => p.y <= 13.2);
-    await walkUntil(guest, "f", (p) => p.x >= 15.8);
+    await walkUntil(guest, "w", (p) => p.y <= 13.2);
+    await walkUntil(guest, "d", (p) => p.x >= 15.8);
     await guest.keyboard.down("w");
     await waitTicks(guest, 20);
     await guest.keyboard.up("w");
