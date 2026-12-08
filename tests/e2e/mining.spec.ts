@@ -97,7 +97,7 @@ test("held mining retargets on turns and collects a drop while tunneling forward
   await setTile(page, 6, 5, 1, 2);
   await page.keyboard.down("Space");
   await waitFor(page, async () => (await mining(page)).some((e) => e.x === 7));
-  await page.keyboard.down("e");
+  await page.keyboard.down("w");
   await waitFor(
     page,
     async () => (await mining(page)).some((e) => e.x === 6 && e.y === 5),
@@ -105,15 +105,15 @@ test("held mining retargets on turns and collects a drop while tunneling forward
   expect(await material(page, 7, 6)).toBe(8);
   await waitFor(page, async () => await material(page, 6, 5) === 1);
   await page.keyboard.up("Space");
-  await page.keyboard.up("e");
+  await page.keyboard.up("w");
   await placePlayer(page, 6, 6);
   await setTile(page, 7, 6, 1, 3);
   await setTile(page, 8, 6, 1, 2);
-  await page.keyboard.down("f");
+  await page.keyboard.down("d");
   await page.keyboard.down("Space");
   await waitFor(page, async () => await material(page, 8, 6) === 1);
   await page.keyboard.up("Space");
-  await page.keyboard.up("f");
+  await page.keyboard.up("d");
   expect(
     await readWorld(
       page,

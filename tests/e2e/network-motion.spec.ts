@@ -109,15 +109,15 @@ test("host and two joining tabs see continuous remote movement", async ({ browse
     visualTrace(second, ["self", firstId, "npc-corner"], 36),
   ]);
   await Promise.all([
-    host.keyboard.down("s"),
-    first.keyboard.down("e"),
-    second.keyboard.down("f"),
+    host.keyboard.down("a"),
+    first.keyboard.down("w"),
+    second.keyboard.down("d"),
   ]);
   const [hostTrace, firstTrace, secondTrace] = await traces;
   await Promise.all([
-    host.keyboard.up("s"),
-    first.keyboard.up("e"),
-    second.keyboard.up("f"),
+    host.keyboard.up("a"),
+    first.keyboard.up("w"),
+    second.keyboard.up("d"),
   ]);
   for (
     const [label, trace] of [
@@ -151,7 +151,7 @@ test("host and two joining tabs see continuous remote movement", async ({ browse
     (__world, id) => __world.scene.world.players[id].y,
     firstId,
   );
-  await first.keyboard.down("d");
+  await first.keyboard.down("s");
   try {
     await expect.poll(() =>
       readWorld(
@@ -161,7 +161,7 @@ test("host and two joining tabs see continuous remote movement", async ({ browse
       )
     ).toBeGreaterThan(before + 0.12);
   } finally {
-    await first.keyboard.up("d");
+    await first.keyboard.up("s");
   }
   await Promise.all([host.close(), first.close()]);
 });
@@ -257,12 +257,12 @@ test("held and reversed guest movement converges in host and two joining tabs", 
     true,
   );
   const initial = await positions(host);
-  await first.keyboard.down("e");
-  await second.keyboard.down("e");
+  await first.keyboard.down("w");
+  await second.keyboard.down("w");
   const largestSeparation = await predictionSeparation(host, first, positions);
-  await first.keyboard.up("e");
-  await holdTicks(first, "d", 13);
-  await second.keyboard.up("e");
+  await first.keyboard.up("w");
+  await holdTicks(first, "s", 13);
+  await second.keyboard.up("w");
   expect(largestSeparation).toBeLessThanOrEqual(1.5);
   // Every tab settles on the host's resting positions.
   await waitRestingPositions(host, [host, first, second], positions);
@@ -469,9 +469,9 @@ test("guest master mode receives full terrain and entity mode restores only disc
       chunk.every((tile) => tile !== 0)
     ),
   ).toBe(true);
-  await guest.keyboard.down("e");
+  await guest.keyboard.down("w");
   await expect.poll(async () => (await state()).y).toBeLessThan(before.y ?? 7);
-  await guest.keyboard.up("e");
+  await guest.keyboard.up("w");
   await command("/entity");
   await expect.poll(async () => (await state()).mode).toBe("entity");
   const after = await state();

@@ -36,7 +36,7 @@ async function startHost(page: Page) {
 async function walkToRow(page: Page) {
   await holdUntil(
     page,
-    "e",
+    "w",
     async () => ((await position(page))?.y ?? 9) < 2.4,
   );
   // Let the walk settle on a tile center.

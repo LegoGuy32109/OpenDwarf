@@ -59,7 +59,7 @@ per stack with its icon and count. IJKL, the controller right stick, or the
 D-pad moves the orange selector (the D-pad does not walk you while the grid is
 open), and a tap on a square selects it. Interact picks up the selected stack.
 With more than nine stacks a small gray plus shows in the bottom-right square,
-and moving down scrolls. ESDF still walks you. Q, Escape, the gamepad's B, the
+and moving down scrolls. WASD still walks you. Q, Escape, the gamepad's B, the
 touch Back button, or walking out of reach closes the grid.
 
 A pickup is a host decision. Interact on a highlighted tile that holds dropped

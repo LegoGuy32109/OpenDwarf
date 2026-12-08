@@ -11,7 +11,7 @@ Q does what Escape does: it goes back one menu level (see
 [Menu navigation](#menu-navigation)). While chat is open, Q types a "q". The
 menu's root page shows the same build line in small text at the bottom.
 
-In entity view, ESDF or the left movement stick sets the retained facing octant.
+In entity view, WASD or the left movement stick sets the retained facing octant.
 Releasing movement stops walking and keeps that target. Facing starts south.
 IJKL and the gamepad right stick select temporary directional aim only while an
 eligible item action is armed. In master view they pan in the world plane.
@@ -29,7 +29,7 @@ touch first, then add the other finger.
 
 Space, ZR (button 7), or the action button starts a press. Explicit NPC, pickup,
 and panel interactions consume one press. Holding the control never repeats a
-pickup or a panel confirmation. R, Y (button 2), or the item tile opens the
+pickup or a panel confirmation. E, Y (button 2), or the item tile opens the
 inventory. Movement keys are in [movement](movement.md); chat keys are in
 [chat](chat.md).
 
@@ -99,7 +99,7 @@ share one navigation model (`src/client/menu-nav.js`, applied in `panels.js` and
 - Scrolling keeps the selected row visible.
 - A newly opened menu needs a fresh confirm press. While Space, ZR, or the
   interact button that opened it is still held, confirm does nothing.
-- ESDF and the left stick keep moving the player while a menu is open, and the
+- WASD and the left stick keep moving the player while a menu is open, and the
   D-pad moves the player only with no menu open. Menu input never also aims,
   mines, or pans the camera. A and B do not zoom with a menu open, and a B that
   went back does not zoom out when the menu closes.

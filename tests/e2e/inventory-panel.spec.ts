@@ -72,9 +72,9 @@ test("B opens the panel, IJKL moves the selection, and interact holds an item", 
   const yOf = () =>
     readWorld(page, (__world, id) => __world.scene.world.players[id].y, me);
   const startY = await yOf();
-  await holdUntil(page, "e", async () => await yOf() < startY);
+  await holdUntil(page, "w", async () => await yOf() < startY);
   await placeAt(page, 2, 2);
-  await page.keyboard.press("r");
+  await page.keyboard.press("e");
   await expect.poll(() => hasUi(page, "panel:bag")).toBe(true);
   expect(await slots(page)).toHaveLength(4);
   expect(await hasUi(page, "icon:held")).toBe(true);
@@ -97,7 +97,7 @@ test("B opens the panel, IJKL moves the selection, and interact holds an item", 
   await expect.poll(() => held(page)).toBe("diamond");
   await expect.poll(() => heldSlot(page)).toBe("diamond");
   await evidenceShot(page, "inventory-diamond-held");
-  await page.keyboard.press("r");
+  await page.keyboard.press("e");
   await expect.poll(() => hasUi(page, "panel:bag")).toBe(false);
   await expect.poll(() =>
     readWorld(
@@ -114,16 +114,16 @@ test("B opens the panel, IJKL moves the selection, and interact holds an item", 
   expect(await tile(page, 2)).not.toBe(OPEN);
   await page.keyboard.up("i");
   // Switch back to the pickaxe: Escape closes the panel, not the menu.
-  await page.keyboard.press("r");
+  await page.keyboard.press("e");
   await page.keyboard.press("Escape");
   await expect.poll(() => hasUi(page, "panel:bag")).toBe(false);
-  await page.keyboard.press("r");
+  await page.keyboard.press("e");
   await page.keyboard.down("k");
   await waitFrames(page, 3);
   await page.keyboard.up("k"); // already on row 0: stays
   await clickUi(page, "slot:pickaxe"); // a tap holds it
   await expect.poll(() => held(page)).toBe("pickaxe");
-  await page.keyboard.press("r");
+  await page.keyboard.press("e");
   await facePlayer(page, 0, -1);
   await page.keyboard.down("Space");
   await expect.poll(() => tile(page, 2)).toBe(OPEN);
@@ -149,7 +149,7 @@ test("a joining player holds an item through the host and others see its bubble"
       (__world, id) => __world.scene.world.players[id].typing,
       guestId,
     );
-  await guest.keyboard.press("r");
+  await guest.keyboard.press("e");
   await expect.poll(() => hasUi(guest, "panel:bag")).toBe(true);
   await expect.poll(hostSeesTyping).toBe(true);
   await expect.poll(() =>
@@ -183,7 +183,7 @@ test("a joining player holds an item through the host and others see its bubble"
       guestId,
     ),
   ).toBe("iron ore");
-  await guest.keyboard.press("r");
+  await guest.keyboard.press("e");
   await expect.poll(() => hasUi(guest, "panel:bag")).toBe(false);
   await expect.poll(hostSeesTyping).toBe(false);
   await Promise.all([host.close(), guest.close()]);

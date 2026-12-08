@@ -44,12 +44,12 @@ test("keyboard stone taps leave inventory intact and focus changes cancel aim", 
   await waitTicks(page, 2);
   expect(await inventory(page, "stone")).toBe(start);
   await page.keyboard.down("Space");
-  await page.keyboard.press("r");
+  await page.keyboard.press("e");
   await page.keyboard.up("Space");
   await waitFrames(page);
   expect((await gesture(page)).down).toBe(false);
   expect(await inventory(page, "stone")).toBe(start);
-  await page.keyboard.press("r");
+  await page.keyboard.press("e");
   await page.keyboard.down("Space");
   await page.evaluate(() => globalThis.dispatchEvent(new Event("blur")));
   await page.keyboard.up("Space");
@@ -63,7 +63,7 @@ test("keyboard aim is temporary, independent of walking, and cancels at neutral"
   await equip(page, "coin");
   await page.keyboard.down("Space");
   await page.keyboard.down("i");
-  await page.keyboard.down("d");
+  await page.keyboard.down("s");
   await waitTicks(page, 2);
   expect(await readWorld(page, (w) => ({ ...w.scene.aim }))).toEqual({
     x: 0,
@@ -83,7 +83,7 @@ test("keyboard aim is temporary, independent of walking, and cancels at neutral"
     y: 1,
   });
   expect(await inventory(page, "coin")).toBe(8);
-  await page.keyboard.up("d");
+  await page.keyboard.up("s");
 });
 
 test("gamepad ZR arms, right stick aims, neutral cancels, disconnect interrupts", async ({ page }) => {
@@ -151,7 +151,7 @@ test("gamepad ZR arms, right stick aims, neutral cancels, disconnect interrupts"
   await waitTicks(page, 2);
   expect(await inventory(page, "coin")).toBe(6);
   const z = await readWorld(page, (w) => w.scene.viewZ);
-  await page.keyboard.press("r");
+  await page.keyboard.press("e");
   await page.keyboard.press("v");
   expect(await readWorld(page, (w) => w.scene.viewZ)).toBe(z);
 });

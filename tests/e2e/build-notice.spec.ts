@@ -62,7 +62,7 @@ test("Q opens and closes the menu, closes the bag first, and types q in chat", a
   await page.keyboard.press("q");
   await expect.poll(() => menuOpen(page)).toBe(false);
   expect((await uiState(page)).joinOpen).toBe(false);
-  await page.keyboard.press("r");
+  await page.keyboard.press("e");
   await expect.poll(() => hasUi(page, "panel:bag")).toBe(true);
   await page.keyboard.press("q");
   await expect.poll(() => hasUi(page, "panel:bag")).toBe(false);

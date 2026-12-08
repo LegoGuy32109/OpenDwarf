@@ -13,7 +13,7 @@ test("opening the bag plays ui open, skipping the missing sample, and a reload u
   await page.mouse.click(640, 400);
   await expect.poll(async () => (await state(page)).loaded).toBe(3);
   expect((await state(page)).samples).toBe(4);
-  await page.keyboard.press("KeyR");
+  await page.keyboard.press("KeyE");
   await expect.poll(async () => (await plays(page)).map((p) => p.tags))
     .toContainEqual(["ui", "open"]);
   const open = (await plays(page)).find((p) => p.tags[1] === "open")!;
@@ -72,7 +72,7 @@ test("sfx=0 and an Off setting download nothing", async ({ page }) => {
   await openWorld(page, "/?harness=1&sfx=0");
   await ready(page);
   await page.mouse.click(640, 400);
-  await page.keyboard.press("KeyR");
+  await page.keyboard.press("KeyE");
   await expect.poll(() => hasUi(page, "panel:bag")).toBe(true);
   await waitTicks(page, 10);
   expect(downloads).toEqual([]);
@@ -81,7 +81,7 @@ test("sfx=0 and an Off setting download nothing", async ({ page }) => {
   await openWorld(page, "/?harness=1&sfx=1");
   await ready(page);
   await page.mouse.click(640, 400);
-  await page.keyboard.press("KeyR");
+  await page.keyboard.press("KeyE");
   await expect.poll(() => hasUi(page, "panel:bag")).toBe(true);
   await waitTicks(page, 10);
   expect(downloads).toEqual([]);

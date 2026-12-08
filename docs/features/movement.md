@@ -12,7 +12,7 @@ descents, with reserved origin and landing footprints and elevation
 interpolation. See [movement design](../movement-design.md) and
 [ADR 0002](../adr/0002-continuous-horizontal-positions.md).
 
-On a keyboard, ESDF moves the player continuously in eight directions. Keyboard
+On a keyboard, WASD moves the player continuously in eight directions. Keyboard
 diagonals and the left stick share the same full walking speed, 30 ft or 1 tile
 per second; release a direction to stop between tile centers. Hold Left Shift
 or the touch sprint button to double walking speed. Double-tap the same

@@ -90,7 +90,7 @@ test("stone taps send no placement request", () => {
   f.world.tick += 20;
   updateAction(f.ctx);
   assertEquals(f.messages, []);
-  f.ctx.held.add("KeyD");
+  f.ctx.held.add("KeyS");
   releaseAction(f.ctx, "keyboard");
   releaseAction(f.ctx, "keyboard");
   assertEquals(f.messages, []);
@@ -100,7 +100,7 @@ test("keyboard and gamepad aim throw once, center cancels, and movement stays in
   for (const source of ["keyboard", "gamepad"]) {
     for (const neutral of [false, true]) {
       const f = fixture("coin");
-      f.ctx.held.add("KeyD");
+      f.ctx.held.add("KeyS");
       pressAction(f.ctx, source);
       if (source === "keyboard") {
         f.ctx.held.add("KeyI");
@@ -117,7 +117,7 @@ test("keyboard and gamepad aim throw once, center cancels, and movement stays in
         neutral ? [] : [{ type: "throw", dx: 0, dy: -1 }],
       );
       assertEquals(actionDirection(f.ctx), { x: 0, y: 1 });
-      assertEquals(f.ctx.held.has("KeyD"), true);
+      assertEquals(f.ctx.held.has("KeyS"), true);
     }
   }
 });
@@ -164,7 +164,7 @@ test("mining starts on press, refreshes every four ticks, pins forward, turns an
   f.player.x = 5.4;
   updateAction(f.ctx);
   assertEquals(f.messages, [east, east]);
-  f.ctx.held.add("KeyE");
+  f.ctx.held.add("KeyW");
   updateAction(f.ctx);
   assertEquals(f.messages.slice(-2), [
     { type: "mine-cancel" },

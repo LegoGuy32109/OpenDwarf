@@ -23,7 +23,12 @@ import {
 } from "./sprint-input.js";
 import { createPointerRouter } from "./ui-pointer.js";
 import { clamp, notify } from "./context.js";
-import { openLevel, panelLookInput, stickDirection } from "./input-values.js";
+import {
+  MOVEMENT_KEYS,
+  openLevel,
+  panelLookInput,
+  stickDirection,
+} from "./input-values.js";
 import { interact } from "./interact.js";
 import {
   actionPointer,
@@ -402,7 +407,7 @@ function escapeKey(ctx, event) {
 /** @type {Record<string,(ctx:Context)=>unknown>} */
 const KEY_ACTIONS = {
   Backquote: toggleLog,
-  KeyR: replaceWithBag,
+  KeyE: replaceWithBag,
   KeyT: openChat,
   Slash: (ctx) => openChat(ctx, "/"),
   KeyH: (ctx) => {
@@ -413,10 +418,9 @@ const KEY_ACTIONS = {
 /** @param {Context} ctx @param {KeyboardEvent} event */
 function commandKey(ctx, event) {
   if (!Object.hasOwn(KEY_ACTIONS, event.code)) return false;
-  if (event.code === "KeyR" && event.repeat) return false;
   event.preventDefault();
   if (!event.repeat) {
-    if (["KeyR", "KeyT", "Slash"].includes(event.code)) cancelAction(ctx);
+    if (["KeyE", "KeyT", "Slash"].includes(event.code)) cancelAction(ctx);
     KEY_ACTIONS[event.code](ctx);
   }
   return true;
@@ -425,7 +429,10 @@ function commandKey(ctx, event) {
 /** @param {Context} ctx @param {KeyboardEvent} event */
 function globalKey(ctx, event) {
   const { scene, ui } = ctx;
-  if (event.code === "KeyR" && (event.ctrlKey || event.metaKey)) return true;
+  if (
+    (event.code === "KeyE" || event.code === "KeyR") &&
+    (event.ctrlKey || event.metaKey)
+  ) return true;
   if (scene.chatOpen) {
     chatKey(ctx, event);
     return true;
@@ -481,15 +488,10 @@ function worldKey(ctx, event) {
     const look = panelLookInput(ctx);
     bag.steer(stickDirection(look.x, look.y, 0.18), performance.now());
   }
+  const movement = MOVEMENT_KEYS.has(event.code);
+  if (movement && !event.repeat) pressed.add(event.code);
   if (
-    ["KeyE", "KeyS", "KeyD", "KeyF"].includes(event.code) && !event.repeat
-  ) pressed.add(event.code);
-  if (
-    [
-      "KeyE",
-      "KeyS",
-      "KeyD",
-      "KeyF",
+    movement || [
       "KeyI",
       "KeyJ",
       "KeyK",

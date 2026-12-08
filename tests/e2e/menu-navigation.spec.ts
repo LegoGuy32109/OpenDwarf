@@ -6,7 +6,7 @@ import { type Page } from "@playwright/test";
 import { evidenceShot } from "./evidence.ts";
 import { holdUntil, waitFor, waitFrames, waitTicks } from "./time.ts";
 import { hasUi, heldSlot, ready, say, shopOpen, tapUi, uiRect } from "./ui.ts";
-// Every menu shares one navigation model: ESDF keeps walking, IJKL choose,
+// Every menu shares one navigation model: WASD keeps walking, IJKL choose,
 // Space confirms, and Q, Escape, controller B, or the touch Back button go
 // back one level.
 // Ulgar stands at (16, 12); a player talks to it from a neighboring tile.
@@ -55,7 +55,7 @@ async function walkWest(page: Page) {
   const startX = (await position(page))!.x;
   await holdUntil(
     page,
-    "s",
+    "a",
     async () => (await position(page))!.x <= startX - 1,
   );
   await expect.poll(async () => (await position(page))?.move ?? null)
@@ -112,7 +112,7 @@ async function openGrid(page: Page) {
   await page.keyboard.up("Space");
 }
 
-test("with Settings open the player walks with ESDF, Q goes back one level, and the parent selection stays", async ({ page }) => {
+test("with Settings open the player walks with WASD, Q goes back one level, and the parent selection stays", async ({ page }) => {
   await startHost(page);
   await placePlayer(page, 4, 2);
   await page.keyboard.press("Escape");
@@ -141,7 +141,7 @@ test("with Settings open the player walks with ESDF, Q goes back one level, and 
   await placeStone(page);
   await expectNoMining(page, () => page.keyboard.press("Space"));
   expect((await sceneState(page)).page).toBe("settings");
-  // ESDF keeps moving the player with Settings open.
+  // WASD keeps moving the player with Settings open.
   expect(await walkWest(page)).toBeGreaterThanOrEqual(1);
   expect((await sceneState(page)).page).toBe("settings");
   await evidenceShot(page, "settings-walking");
@@ -151,19 +151,19 @@ test("with Settings open the player walks with ESDF, Q goes back one level, and 
   expect((await sceneState(page)).menu).toBe(true);
   expect(await selectedButton(page, "btn:settings")).toBe(true);
   await evidenceShot(page, "menu-parent-selection");
-  // ESDF also walks with the Escape menu's first page open.
+  // WASD also walks with the Escape menu's first page open.
   expect(await walkWest(page)).toBeGreaterThanOrEqual(1);
   expect((await sceneState(page)).menu).toBe(true);
   await page.keyboard.press("q");
   await expect.poll(async () => (await sceneState(page)).menu).toBe(false);
 });
 
-test("with the bag open the player walks with ESDF and Q closes it", async ({ page }) => {
+test("with the bag open the player walks with WASD and Q closes it", async ({ page }) => {
   await startHost(page);
   await placePlayer(page, 4, 2);
   await giveItems(page, "coal", 3);
   await placeStone(page);
-  await page.keyboard.press("r");
+  await page.keyboard.press("e");
   await expect.poll(() => bagOpen(page)).toBe(true);
   await holdLookKeys(page);
   // A confirm with the pickaxe held and stone aimed at holds the item; it does not mine.
@@ -178,7 +178,7 @@ test("with the bag open the player walks with ESDF and Q closes it", async ({ pa
   expect((await sceneState(page)).menu).toBe(false);
 });
 
-test("with the pickup grid open the player walks with ESDF and Q closes it", async ({ page }) => {
+test("with the pickup grid open the player walks with WASD and Q closes it", async ({ page }) => {
   await startHost(page);
   await openGrid(page);
   await holdLookKeys(page);
@@ -189,7 +189,7 @@ test("with the pickup grid open the player walks with ESDF and Q closes it", asy
   expect((await sceneState(page)).menu).toBe(false);
 });
 
-test("with the shop open the player walks with ESDF, the panel closes out of range, and Q closes it", async ({ page }) => {
+test("with the shop open the player walks with WASD, the panel closes out of range, and Q closes it", async ({ page }) => {
   await startHost(page, "&layout=room");
   await giveItems(page, "coal", 2);
   await openShop(page);
@@ -204,10 +204,10 @@ test("with the shop open the player walks with ESDF, the panel closes out of ran
     const stacks = await readWorld(page, (w) => w.scene.inventory);
     return stacks.find((stack) => stack.kind === "coin")?.count ?? 0;
   }).toBe(2);
-  // ESDF walks along the wall to a tile still next to Ulgar, and the panel stays open.
+  // WASD walks along the wall to a tile still next to Ulgar, and the panel stays open.
   await holdUntil(
     page,
-    "f",
+    "d",
     async () => (await position(page))!.x >= SHOP.x + 1,
   );
   await expect.poll(async () => (await position(page))?.move ?? null)
@@ -217,7 +217,7 @@ test("with the shop open the player walks with ESDF, the panel closes out of ran
   // One more tile and Ulgar is out of range: the panel closes.
   await holdUntil(
     page,
-    "f",
+    "d",
     async () => (await position(page))!.x >= SHOP.x + 2,
   );
   await expect.poll(() => shopOpen(page)).toBe(false);
@@ -288,7 +288,7 @@ test("a controller moves with the left stick, chooses with the right stick, and 
   await placePlayer(page, 4, 2);
   await waitFrames(page, 2);
   // The bag opens by key, and B backs out of it.
-  await page.keyboard.press("r");
+  await page.keyboard.press("e");
   await expect.poll(() => bagOpen(page)).toBe(true);
   await placeStone(page);
   // ZR confirms in the bag with the aim on stone: it holds the item and mines nothing.

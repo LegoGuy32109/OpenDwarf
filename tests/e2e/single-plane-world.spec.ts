@@ -32,7 +32,7 @@ test("spawn room movement stays on its plane and walls refuse climbing", async (
   });
   await page.locator("#world").click();
   // Walk west into the room wall, then turn while blocked.
-  await holdTicks(page, "s", 110);
+  await holdTicks(page, "a", 110);
   const blocked = await position();
   expect(blocked.z).toBe(1);
   expect(blocked.x).toBeGreaterThan(11.7);
@@ -40,7 +40,7 @@ test("spawn room movement stays on its plane and walls refuse climbing", async (
   expect(blocked.move).toBeNull();
   expect(blocked.facing).toEqual({ x: -1, y: 0 });
   await evidenceShot(page, "130-planar-room-wall");
-  await holdTicks(page, "f", 35);
+  await holdTicks(page, "d", 35);
   expect((await position()).x).toBeGreaterThan(blocked.x + 1);
   expect((await position()).z).toBe(1);
   await evidenceShot(page, "130-planar-room-walk");

@@ -49,7 +49,7 @@ test("a hidden host keeps the world running for a guest", async ({ browser, page
   await waitTicks(host, 2);
   const guestStart = await position(host, guestId);
   const npcStart = await position(guest, "npc-corner");
-  await guest.keyboard.down("e");
+  await guest.keyboard.down("w");
   try {
     // The hidden host keeps ticking: it accepts the guest's moves, and the
     // guest sees the NPC move.
@@ -63,7 +63,7 @@ test("a hidden host keeps the world running for a guest", async ({ browser, page
     await expect.poll(() => position(guest, "npc-corner"))
       .not.toEqual(npcStart);
   } finally {
-    await guest.keyboard.up("e");
+    await guest.keyboard.up("w");
   }
   await evidenceShot(guest, "background-host-guest");
   // The guest receives the host's chat.

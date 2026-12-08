@@ -11,6 +11,8 @@ import { isPickupGridOpen } from "./pickup-grid.js";
 
 /** @typedef {import('./client-context.js').Context} Context */
 
+export const MOVEMENT_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
+
 /** @param {number} x @param {number} y @param {number} deadzone */
 export function stickDirection(x, y, deadzone) {
   if (Math.hypot(x, y) < deadzone) return { x: 0, y: 0 };
@@ -38,10 +40,10 @@ export function inputDirection(ctx) {
     return ctx.gamepadDirection;
   }
   return {
-    x: Number(held.has("KeyF") || pressed.has("KeyF")) -
-      Number(held.has("KeyS") || pressed.has("KeyS")),
-    y: Number(held.has("KeyD") || pressed.has("KeyD")) -
-      Number(held.has("KeyE") || pressed.has("KeyE")),
+    x: Number(held.has("KeyD") || pressed.has("KeyD")) -
+      Number(held.has("KeyA") || pressed.has("KeyA")),
+    y: Number(held.has("KeyS") || pressed.has("KeyS")) -
+      Number(held.has("KeyW") || pressed.has("KeyW")),
   };
 }
 

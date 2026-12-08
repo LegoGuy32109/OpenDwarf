@@ -175,12 +175,12 @@ test("settings changes name the button a value step presses", () => {
   assertEquals(change.effects(1), "btn:effects:off");
 });
 
-test("an open menu takes the look keys but leaves ESDF walking", () => {
+test("an open menu takes the look keys but leaves WASD walking", () => {
   const ctx = fakeContext() as unknown as Record<string, unknown> & {
     held: Set<string>;
   };
   Object.assign(ctx, {
-    held: new Set(["KeyI", "KeyL", "KeyF"]),
+    held: new Set(["KeyI", "KeyL", "KeyD"]),
     pressed: new Set<string>(),
     joystick: { x: 0, y: 0 },
     cameraStick: { x: 0, y: 0 },

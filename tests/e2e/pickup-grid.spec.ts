@@ -106,7 +106,7 @@ test("keyboard: interact opens the grid, IJKL selects, interact picks up, Escape
   await page.keyboard.press("Space");
   await page.keyboard.up("k");
   await expect.poll(async () => (await cells(page)).length).toBe(3);
-  await holdTicks(page, "s", 2); // west is cheap to hold, but reach is by tile
+  await holdTicks(page, "a", 2); // west is cheap to hold, but reach is by tile
   await placeAt(page, 4, 5);
   await expect.poll(async () => (await cells(page)).length).toBe(0);
 });

@@ -30,13 +30,13 @@ shell code needs `bun run deploy`. See
 
 | Action                     | Keyboard                 | Touch                 |
 | -------------------------- | ------------------------ | --------------------- |
-| Move and retain facing     | ESDF                     | left stick            |
-| Sprint                     | H                        | RUN above bag         |
+| Move and retain facing     | WASD                     | left stick            |
+| Sprint                     | Left Shift               | button above bag      |
 | Aim an armed coin or stone | IJKL while holding Space | drag action button    |
 | Zoom                       | U/O, mouse wheel         | pinch                 |
 | Mine                       | hold Space with pickaxe  | hold action button    |
 | Place or throw             | release Space            | release action button |
-| Inventory                  | B                        | bag at bottom right   |
+| Inventory                  | E                        | bag at bottom right   |
 | Chat, command              | T, `/`                   | chat at bottom left   |
 | Menu                       | Escape, Q                | ESC at top center     |
 

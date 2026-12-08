@@ -288,11 +288,11 @@ test("local world renders, moves, names and chats", async ({ page }) => {
     page,
     (__world) => __world.scene.world.players.self.x,
   );
-  await page.keyboard.down("f");
+  await page.keyboard.down("d");
   await expect.poll(() =>
     readWorld(page, (__world) => __world.scene.world.players.self.x)
   ).toBeGreaterThan(before);
-  await page.keyboard.up("f");
+  await page.keyboard.up("d");
   await say(page, "/nick Josh Hale");
   await expect.poll(() =>
     readWorld(page, (__world) => __world.scene.world.players.self.name)
@@ -388,7 +388,7 @@ test("view commands preserve the plane and held zoom works", async ({ page }) =>
   await say(page, "/master");
   await expect.poll(async () => (await scene()).viewMode).toBe("master");
   for (let i = 0; i < 10; i++) {
-    await page.keyboard.press("r");
+    await page.keyboard.press("e");
   }
   await expect.poll(async () => (await scene()).viewZ).toBe(1);
   await readWorld(page, (__world) => {
@@ -431,19 +431,22 @@ test("movement-facing persists and idle IJKL does not pan the entity camera", as
   expect(await readWorld(page, (w) => ({ ...w.scene.camera }))).toEqual(before);
   await page.keyboard.up("l");
   await page.keyboard.up("i");
-  await page.keyboard.down("s");
+  await page.keyboard.down("a");
   await waitTicks(page, 2);
-  await page.keyboard.up("s");
+  await page.keyboard.up("a");
   await waitTicks(page, 2);
   expect(await readWorld(page, (w) => ({ ...w.scene.aim }))).toEqual({
     x: -1,
     y: 0,
   });
 });
-test("Ctrl+R keeps browser refresh available and leaves the view level", async ({ page }) => {
+test("E opens inventory and Ctrl+R keeps browser refresh available", async ({ page }) => {
   await openWorld(page, "/?harness=1");
   await ready(page);
   await page.keyboard.press("r");
+  expect(await hasUi(page, "panel:bag")).toBe(false);
+  await page.keyboard.press("e");
+  expect(await hasUi(page, "panel:bag")).toBe(true);
   await expect.poll(() => readWorld(page, (__world) => __world.scene.viewZ))
     .toBe(1);
   await page.evaluate(() => {
@@ -608,7 +611,7 @@ test("H pans relative to the moving character and H again eases back", async ({ 
   const panned = await camera();
   await holdUntil(
     page,
-    "f",
+    "d",
     async () => (await camera()).player > panned.player + 0.5,
   );
   await waitTicks(page, 5);
@@ -651,7 +654,7 @@ test("joining player connects over WebRTC and moves in the host world", {
   );
   await holdUntil(
     admin,
-    "f",
+    "d",
     async () =>
       await readWorld(
         visitor,

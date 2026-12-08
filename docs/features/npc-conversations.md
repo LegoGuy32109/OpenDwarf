@@ -30,7 +30,7 @@ Navigation follows the shared model (see
 [controls and UI](controls-and-ui.md#menu-navigation)): IJKL, the D-pad, or the
 right stick move the selection; Space, ZR, the interact button, or a tap
 confirm; Q, Escape, B, or the Back button go back one level. A newly opened menu
-needs a fresh confirm press. ESDF and the left stick still move the player.
+needs a fresh confirm press. WASD and the left stick still move the player.
 
 Walking out of reach of the NPC being talked to (`reachesTrader`) closes the
 menu and its thought icon. A line already spoken, and a reply already being

@@ -226,9 +226,9 @@ test("a guest sells through the host, and the host rejects what it does not hold
     // Walk up to Ulgar: the way north on its column is blocked.
     await walkUntil(guest, "e", (p) => p.y <= 13.2);
     await walkUntil(guest, "f", (p) => p.x >= 15.8);
-    await guest.keyboard.down("e");
+    await guest.keyboard.down("w");
     await waitTicks(guest, 20);
-    await guest.keyboard.up("e");
+    await guest.keyboard.up("w");
     await settle(guest);
     expect((await position(guest))!.y).toBeGreaterThan(SHOP.y + 0.5);
     // A request for stone, or for something Ulgar does not know, changes nothing.

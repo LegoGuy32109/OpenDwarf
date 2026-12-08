@@ -67,7 +67,7 @@ test.describe("phone sprint button", () => {
     await waitTicks(page, 5);
     expect((await sprintState(page)).stamina).toBe(1);
     await evidenceShot(page, "sprint-mobile-locked");
-    await page.keyboard.down("f");
+    await page.keyboard.down("d");
     await waitFor(page, async () => (await sprintState(page)).recovering, {
       maxTicks: 130,
     });
@@ -75,7 +75,7 @@ test.describe("phone sprint button", () => {
     expect(exhausted.on).toBe(false);
     expect(exhausted.locked).toBe(false);
     expect(exhausted.stamina).toBeLessThan(0.1);
-    await page.keyboard.up("f");
+    await page.keyboard.up("d");
     await page.keyboard.press("ShiftLeft");
     await waitTicks(page, 40);
     await evidenceShot(page, "sprint-recovering");
@@ -100,20 +100,20 @@ test("left Shift holds sprint, double tap locks it, and idling restores stamina 
   expect(button.y + button.h).toBeLessThan(item.y);
   await page.keyboard.down("ShiftLeft");
   await waitFor(page, async () => (await sprintState(page)).on);
-  await page.keyboard.down("f");
+  await page.keyboard.down("d");
   await waitFor(page, async () => (await sprintState(page)).stamina < 0.9, {
     maxTicks: 25,
   });
-  await page.keyboard.up("f");
+  await page.keyboard.up("d");
   await page.keyboard.up("ShiftLeft");
   await waitFor(page, async () => !(await sprintState(page)).on);
   await waitTicks(page, 7); // Stop the release from counting as the first tap.
   await page.keyboard.press("ShiftLeft");
   await page.keyboard.press("ShiftLeft");
   await waitFor(page, async () => (await sprintState(page)).locked);
-  await page.keyboard.down("f");
+  await page.keyboard.down("d");
   await waitFor(page, async () => (await sprintState(page)).stamina < 0.85);
-  await page.keyboard.up("f");
+  await page.keyboard.up("d");
   const low = (await sprintState(page)).stamina;
   await waitFor(
     page,

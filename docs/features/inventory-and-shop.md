@@ -2,8 +2,8 @@
 
 ## Inventory
 
-Every player starts with one pickaxe. B, the gamepad's Y (button 2), or the bag
-button beside B opens the inventory panel: one icon and count per stack. IJKL or
+Every player starts with one pickaxe. E, the gamepad's Y (button 2), or the
+equipped-item tile opens the inventory panel: one icon and count per stack. IJKL or
 the D-pad moves the selection, a gamepad stick steps it by the stick step rule
 (one step when it leaves center, a new direction only 200 ms after the last
 step, a held direction repeating after 400 ms and then every 200 ms), and
@@ -11,7 +11,7 @@ interact (ZR) or a tap makes that stack the held item. A small icon at the top
 right always shows the held item. Only a held pickaxe lets interact mine, and
 any held item still allows pickup. Choosing another item cancels mining. While
 the panel is open, interact and the look control drive the panel and others see
-your typing bubble, and ESDF still moves the player. Q, Escape, the gamepad's B
+your typing bubble, and WASD still moves the player. Q, Escape, the gamepad's B
 or Y, the touch Back button, or the close button closes it; the gamepad's X
 replaces it with the menu (see
 [Menu navigation](controls-and-ui.md#menu-navigation)). The world host stores
@@ -59,7 +59,7 @@ coins. A sale removes the items, adds coins to the inventory's coin stack, and
 adds the sale line through `tell`, so only the seller sees it. The score is the
 coin count in the inventory panel; there is no separate readout. While the panel
 is open, interact and the look controls drive it instead of mining and aiming,
-and ESDF and the left stick still move the player.
+and WASD and the left stick still move the player.
 
 Item kinds, stacks, and pickup are in [mining and items](mining-and-items.md).
 

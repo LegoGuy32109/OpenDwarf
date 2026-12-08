@@ -68,7 +68,7 @@ test("each hears its own steps as own, and the other hears them in range", async
   // The corner NPC steps too, far away at y 3.
   await holdUntil(
     host,
-    "s",
+    "a",
     async () => (await hostSteps()).length >= 2 && (await ownSteps(host)) >= 2,
   );
   const heard = await hostSteps();
@@ -83,7 +83,7 @@ test("each hears its own steps as own, and the other hears them in range", async
   ).toBe(false);
   // Prediction may count a correction as distance. Keep walking until both
   // local prediction and authoritative remote delivery have produced steps.
-  await holdUntil(guest, "e", async () =>
+  await holdUntil(guest, "w", async () =>
     (await ownSteps(guest)) >= 2 &&
     (await sounds(host)).filter((sound) => isStep(sound, false)).length >= 2);
   await expect.poll(async () =>
@@ -124,7 +124,7 @@ test("a source behind rock is muffled, one beyond 12 tiles is not heard", async 
   const before = (await sounds(guest)).length;
   await holdUntil(
     host,
-    "e",
+    "w",
     async () =>
       (await sounds(guest)).slice(before).filter((sound) => sound.x < 5)
         .length >= 2,
@@ -162,7 +162,7 @@ test("a source behind rock is muffled, one beyond 12 tiles is not heard", async 
   });
   await holdUntil(
     guest,
-    "s",
+    "a",
     async () => (await listenerX()) < 1.6,
   );
   await waitFor(host, async () => {
@@ -182,7 +182,7 @@ test("a source behind rock is muffled, one beyond 12 tiles is not heard", async 
   const hostMark = (await sounds(host)).length;
   await holdUntil(
     host,
-    "e",
+    "w",
     async () =>
       (await sounds(host)).slice(hostMark).filter((sound) =>
         isStep(sound, true)

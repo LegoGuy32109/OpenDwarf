@@ -31,17 +31,17 @@ test("walking mines a contacted wall and release cancels before it breaks", asyn
   const block = () =>
     readWorld(page, (w) => w.materials.readTile(w.scene.world, 7, 6, 1));
   expect(await mining()).toBe(false);
-  await page.keyboard.down("f");
+  await page.keyboard.down("d");
   await waitFor(page, mining, { maxTicks: 10 });
-  await page.keyboard.up("f");
+  await page.keyboard.up("d");
   await waitFor(page, async () => !await mining(), { maxTicks: 8 });
   await waitTicks(page, 22);
   expect(await block()).toBe(3);
-  await page.keyboard.down("f");
+  await page.keyboard.down("d");
   await waitFor(page, mining, { maxTicks: 10 });
   await evidenceShot(page, "simple-walk-to-mine");
   await waitFor(page, async () => await block() === 1, { maxTicks: 60 });
-  await page.keyboard.up("f");
+  await page.keyboard.up("d");
 });
 
 test("turning diagonally keeps mining the same tile while it blocks movement", async ({ page }) => {
@@ -58,9 +58,9 @@ test("turning diagonally keeps mining the same tile while it blocks movement", a
         w.scene.mining?.find((item) => item.x === 7 && item.y === 6)
           ?.progress ?? 0,
     );
-  await page.keyboard.down("f");
-  await waitFor(page, async () => await progress() >= 0.3, { maxTicks: 25 });
   await page.keyboard.down("d");
+  await waitFor(page, async () => await progress() >= 0.3, { maxTicks: 25 });
+  await page.keyboard.down("s");
   await waitTicks(page, 4);
   expect(await progress()).toBeGreaterThan(0.3);
   await evidenceShot(page, "simple-diagonal-mining");
@@ -73,8 +73,8 @@ test("turning diagonally keeps mining the same tile while it blocks movement", a
       ),
     { maxTicks: 35 },
   );
+  await page.keyboard.up("s");
   await page.keyboard.up("d");
-  await page.keyboard.up("f");
 });
 
 test("a guest automatically collects all stacks when its footprint overlaps the drop", async ({ page: host, browser }) => {
@@ -113,9 +113,9 @@ test("a guest automatically collects all stacks when its footprint overlaps the 
     const inventory = () => readWorld(guest, (w) => w.scene.inventory);
     expect(await inventory()).toEqual([{ kind: "pickaxe", count: 1 }]);
     await guest.bringToFront();
-    await guest.keyboard.down("f");
+    await guest.keyboard.down("d");
     await waitFor(guest, async () => (await inventory()).length === 3);
-    await guest.keyboard.up("f");
+    await guest.keyboard.up("d");
     expect(await inventory()).toEqual([
       { kind: "pickaxe", count: 1 },
       { kind: "coal", count: 2 },
