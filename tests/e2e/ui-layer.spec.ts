@@ -228,7 +228,7 @@ test.describe("phone", () => {
       { x: stick.x - 55, y: stick.y, id: 1 },
       { x: sprint.x, y: sprint.y - 45, id: 2 },
     ]);
-    await waitFor(page, async () => (await scene(page)).zoomTarget > 1.1);
+    await waitFor(page, async () => (await scene(page)).zoomTarget / 0.8 > 1.1);
     expect(await readWorld(page, (w) => w.stamina.sprint)).toBe(false);
     expect((await uiState(page)).sticks.move.active).toBe(false);
     await send("touchEnd", []);

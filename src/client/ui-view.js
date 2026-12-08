@@ -77,7 +77,7 @@ function uiView(ctx) {
       ? `${ui.diagnostics}\n${ctx.music.line()}\n${ctx.sfx.line()}`
       : null,
     zoom: scene.touchGesture || now < scene.hudUntil
-      ? `Z ${scene.viewZ}  ZOOM ${scene.zoom.toFixed(2)}`
+      ? `Z ${scene.viewZ}  ZOOM ${(scene.zoom / scene.baseZoom).toFixed(2)}`
       : null,
     // Only a browser tab offers fullscreen; a Home Screen app already fills the screen.
     fullscreen: !isStandalone(ctx),

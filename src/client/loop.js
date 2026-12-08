@@ -33,6 +33,7 @@ import {
 } from "../shared/locomotion.js";
 import { setSprint, stepStamina } from "../shared/stamina.js";
 import { clearSprintInput, sprintRequested } from "./sprint-input.js";
+import { setZoomTarget } from "./camera-control.js";
 import { clamp } from "./context.js";
 import {
   heldDisplay,
@@ -228,15 +229,17 @@ function steerZoom(ctx, dt) {
     const zoomDirection = Number(ctx.held.has("KeyO")) -
       Number(ctx.held.has("KeyU")) + ctx.gamepadZoom;
     if (zoomDirection) {
-      scene.zoomTarget = clamp(
+      setZoomTarget(
+        ctx,
         scene.zoomTarget * Math.exp(zoomDirection * dt * 0.001),
-        0.25,
-        2,
       );
       scene.hudUntil = performance.now() + 500;
     }
   }
-  scene.zoom += (scene.zoomTarget - scene.zoom) * (1 - Math.exp(-dt * 0.012));
+  const difference = scene.zoomTarget - scene.zoom;
+  scene.zoom = Math.abs(difference) < 0.0001
+    ? scene.zoomTarget
+    : scene.zoom + difference * (1 - Math.exp(-dt * 0.012));
   const correctionDecay = Math.exp(-dt / 140);
   scene.renderOffset.x *= correctionDecay;
   scene.renderOffset.y *= correctionDecay;

@@ -477,6 +477,13 @@ test("two fingers pan and pinch, and a two-finger double tap recenters", async (
   const page = await context.newPage();
   await openWorld(page, "/?harness=1");
   await ready(page);
+  const zoom = () =>
+    readWorld(page, (w) => ({
+      current: w.scene.zoom,
+      target: w.scene.zoomTarget,
+      label: w.ui.layout().byId.get("text:zoom")?.text,
+    }));
+  expect(await zoom()).toMatchObject({ current: 0.8, target: 0.8 });
   const offset = () =>
     readWorld(page, (w) => {
       const { scene } = w;
@@ -508,6 +515,7 @@ test("two fingers pan and pinch, and a two-finger double tap recenters", async (
   await waitFor(page, async () => await offset() < -60, {
     message: "touch panning",
   });
+  expect((await zoom()).label).toContain("ZOOM 1.00");
   await evidenceShot(page, "camera-touch-panned");
   await expect.poll(() => readWorld(page, (__world) => __world.scene.viewZ))
     .toBe(1);
@@ -528,19 +536,37 @@ test("two fingers pan and pinch, and a two-finger double tap recenters", async (
   await touch("touchEnd", []);
   await waitTicks(page, 5);
   expect(await offset()).toBeCloseTo(pannedBy, -1);
-  await touch("touchStart", [{ x: 140, y: 300, id: 3 }, {
-    x: 240,
+  await touch("touchStart", [{ x: 40, y: 300, id: 3 }, {
+    x: 350,
     y: 300,
     id: 4,
   }]);
-  await touch("touchMove", [{ x: 100, y: 300, id: 3 }, {
-    x: 280,
+  await touch("touchMove", [{ x: 190, y: 300, id: 3 }, {
+    x: 200,
     y: 300,
     id: 4,
   }]);
-  await expect.poll(() =>
-    readWorld(page, (__world) => __world.scene.zoomTarget)
-  ).toBeGreaterThan(1.5);
+  await waitFor(
+    page,
+    async () => (await zoom()).label?.endsWith("0.25") === true,
+  );
+  expect((await zoom()).target).toBe(0.2);
+  await touch("touchEnd", []);
+  await touch("touchStart", [{ x: 190, y: 300, id: 8 }, {
+    x: 200,
+    y: 300,
+    id: 9,
+  }]);
+  await touch("touchMove", [{ x: 40, y: 300, id: 8 }, {
+    x: 350,
+    y: 300,
+    id: 9,
+  }]);
+  await waitFor(
+    page,
+    async () => (await zoom()).label?.endsWith("2.00") === true,
+  );
+  expect((await zoom()).target).toBe(1.6);
   await touch("touchEnd", []);
   // CDP uses epoch seconds. The gesture only compares differences.
   const tapAt = 1_900_000_000;
@@ -552,10 +578,14 @@ test("two fingers pan and pinch, and a two-finger double tap recenters", async (
     }], tapAt + i * 0.14);
     await touch("touchEnd", [], tapAt + i * 0.14 + 0.045);
   }
+  await waitFor(page, async () => {
+    const { current, target } = await zoom();
+    return target === 0.8 && current > 0.85 && current < 1.58;
+  }, { message: "two-finger zoom animation" });
   await waitFor(page, async () => Math.abs(await offset()) < 1, {
     message: "two-finger recenter",
   });
-  expect(await readWorld(page, (w) => w.scene.zoomTarget)).toBeGreaterThan(1.5);
+  await waitFor(page, async () => (await zoom()).current === 0.8);
   await context.close();
 });
 
@@ -569,6 +599,8 @@ test("H pans relative to the moving character and H again eases back", async ({ 
       return {
         player: player.x,
         offset: scene.camera.x - (player.x + 0.5) * 64,
+        zoom: scene.zoom,
+        target: scene.zoomTarget,
       };
     });
   await page.keyboard.press("h");
@@ -581,10 +613,16 @@ test("H pans relative to the moving character and H again eases back", async ({ 
   );
   await waitTicks(page, 5);
   expect((await camera()).offset).toBeCloseTo(panned.offset, -1);
+  await holdUntil(page, "o", async () => (await camera()).zoom > 1.5);
   await evidenceShot(page, "camera-keyboard-offset");
   await page.keyboard.press("h");
   expect((await camera()).offset).toBeGreaterThan(4);
+  await waitFor(page, async () => {
+    const view = await camera();
+    return view.target === 1 && view.zoom > 1.03;
+  }, { message: "keyboard zoom animation" });
   await waitFor(page, async () => Math.abs((await camera()).offset) < 1);
+  await waitFor(page, async () => (await camera()).zoom === 1);
 });
 test("joining player connects over WebRTC and moves in the host world", {
   tag: "@smoke",

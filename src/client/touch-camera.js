@@ -1,6 +1,5 @@
 // @ts-check
-import { dragCamera, recenterCamera } from "./camera-control.js";
-import { clamp } from "./context.js";
+import { dragCamera, recenterCamera, setZoomTarget } from "./camera-control.js";
 import { openLevel } from "./input-values.js";
 
 /** @typedef {import('./client-context.js').Context} Context */
@@ -134,10 +133,9 @@ export function createTouchCamera(ctx, router, route) {
             dragCamera(ctx, next.x - gesture.lastX, next.y - gesture.lastY);
             gesture.lastX = next.x;
             gesture.lastY = next.y;
-            scene.zoomTarget = clamp(
+            setZoomTarget(
+              ctx,
               gesture.zoom * next.distance / Math.max(1, gesture.distance),
-              0.25,
-              2,
             );
           }
         }

@@ -16,12 +16,14 @@ Releasing movement stops walking and keeps that target. Facing starts south.
 IJKL and the gamepad right stick select temporary directional aim only while an
 eligible item action is armed. In master view they pan in the world plane.
 In entity view, H enables free camera and IJKL pans relative to the moving
-player. H again eases back to the player. Holding U/O smoothly zooms out or
-in. The mouse wheel and a touch pinch also zoom.
+player. H again eases back to the player and to 1.00 zoom. Holding U/O smoothly
+zooms out or in. The mouse wheel and a touch pinch also zoom.
 
 Place two fingers together anywhere during play. Move them together to pan,
-or spread and pinch to zoom. Double-tap with two fingers to ease back to the
-player at the current zoom. The panned view keeps its offset as the player
+or spread and pinch to zoom. On touch screens the starting view is wider and
+the HUD calls that view 1.00. The zoom range is 0.25 to 2.00 times the starting
+scale on each device. Double-tap with two fingers to ease back to the player
+and to 1.00 zoom. The panned view keeps its offset as the player
 moves. To sprint and steer together, establish the sprint hold or joystick
 touch first, then add the other finger.
 

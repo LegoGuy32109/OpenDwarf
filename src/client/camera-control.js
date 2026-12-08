@@ -1,18 +1,30 @@
 // @ts-check
 
+import { clamp } from "./context.js";
+
 /** @typedef {import('./client-context.js').Context} Context */
+
+/** @param {Context} ctx @param {number} zoom render scale */
+export function setZoomTarget(ctx, zoom) {
+  const { scene } = ctx;
+  scene.zoomTarget = clamp(zoom, scene.baseZoom * 0.25, scene.baseZoom * 2);
+}
 
 /** @param {Context} ctx */
 export function toggleFreeCamera(ctx) {
   if (ctx.scene.viewMode === "entity") {
     const camera = ctx.scene.cameraControl;
-    camera.free = !camera.free;
+    if (camera.free) recenterCamera(ctx);
+    else camera.free = true;
   }
 }
 
 /** @param {Context} ctx */
 export function recenterCamera(ctx) {
-  ctx.scene.cameraControl.free = false;
+  const { scene } = ctx;
+  scene.cameraControl.free = false;
+  scene.zoomTarget = scene.baseZoom;
+  scene.hudUntil = performance.now() + 750;
 }
 
 /** @param {Context} ctx @param {number} x @param {number} y */

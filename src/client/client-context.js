@@ -72,6 +72,8 @@ export function createContext() {
   const params = new URL(location.href).searchParams;
   const gamepadDebug = params.has("gamepad-debug");
   const route = build.route(location.pathname);
+  const touchQuery = globalThis.matchMedia?.("(pointer: coarse)");
+  const baseZoom = touchQuery?.matches ? 0.8 : 1;
 
   const scene = {
     world: createWorld(),
@@ -82,8 +84,9 @@ export function createContext() {
     menuPage: "root",
     uiScale: 1,
     textSize: parseTextSize(storedTextSize()),
-    zoom: 1,
-    zoomTarget: 1,
+    baseZoom,
+    zoom: baseZoom,
+    zoomTarget: baseZoom,
     viewZ: 0,
     viewMode: /** @type {"entity"|"master"} */ ("entity"),
     inputMode: "keyboard",
@@ -222,7 +225,7 @@ export function createContext() {
     /** Plays the sound events this client hears and its own sounds (ADR 0008). */
     sounds: createSoundEvents({ scene, sfx }),
     gameRoot: $("#game"),
-    touchQuery: globalThis.matchMedia?.("(pointer: coarse)"),
+    touchQuery,
     standaloneQuery: globalThis.matchMedia?.("(display-mode: standalone)"),
     route,
     /** The session a join link names, or null. */

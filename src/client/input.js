@@ -12,7 +12,7 @@ import { TEXT_SIZE_KEY, TEXT_SIZES } from "../shared/chat.js";
 import { VOICES_KEY, VOICES_LEVELS } from "./chatter.js";
 import { MUSIC_KEY, MUSIC_LEVELS } from "./music.js";
 import { EFFECTS_KEY, EFFECTS_LEVELS } from "./sfx.js";
-import { toggleFreeCamera } from "./camera-control.js";
+import { setZoomTarget, toggleFreeCamera } from "./camera-control.js";
 import { createTouchCamera } from "./touch-camera.js";
 import { hitTest } from "./ui-controls.js";
 import {
@@ -672,11 +672,7 @@ export function createInput(ctx) {
       );
       if (scrolled) return;
       scene.inputMode = "keyboard";
-      scene.zoomTarget = clamp(
-        scene.zoomTarget * (event.deltaY < 0 ? 1.1 : 0.9),
-        0.25,
-        2,
-      );
+      setZoomTarget(ctx, scene.zoomTarget * (event.deltaY < 0 ? 1.1 : 0.9));
       scene.hudUntil = performance.now() + 500;
     }, { passive: false });
   }
