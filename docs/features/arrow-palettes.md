@@ -67,21 +67,10 @@ files. The default bounded cache retains 64 palettes and retries failed loads.
 Recoloring belongs at theme selection, not inside the frame loop. Call `clear()`
 to reload palette files after edits.
 
-The world renderer loads neutral movement and gold throwing palettes during
-startup, builds eight octants with exact quarter-turns, and uploads each atlas
-once. Active movement and aiming draw independently. Throwing draws last at the
-same anchor, so its color wins when both arrows face the same direction. Idle
-movement arrows disappear, including after releasing a blocked movement input.
-
-`renderer.setArrowPalette("movement" | "throw", paletteObjectOrURL)` changes
-colors without changing masks. It replaces the GPU texture outside the frame
-loop. Source corners load from `assets/ui/target-corners.png`, with the opaque
-stepped gradient multiplied by 25% engine opacity. The held icon stays centered.
-
-Touch movement starts anywhere in the lower-left region and fixes its origin
-until release. Its circle appears only while held. The lower-right action panel
-uses its whole rectangle, and drag aiming uses world arrows without a second
-joystick well. Chat, sprint, and inventory controls take hit-test priority.
+The world renderer loads the gold throwing palette during startup and builds
+eight octants. Only active local aiming draws the arrow. The tester can swap
+the throwing palette while keeping its masks. Movement and tile targeting
+have no world markers.
 
 Unit tests cover exact roles, alpha, invalid shades, source export, caching,
 mutation during loading, serialized mask validation, retries and eviction.

@@ -107,6 +107,10 @@ function controlsApart(screen: typeof PORTRAIT, scale: number) {
   assertEquals(layout.byId.has("btn:log"), false);
   for (const [i, a] of controls.entries()) {
     for (const b of controls.slice(i + 1)) {
+      if (
+        [a.id, b.id].includes("btn:interact") &&
+        [a.id, b.id].some((id) => id === "btn:sprint" || id === "btn:bag")
+      ) continue;
       // Chat deliberately overlays the floating movement region.
       if (
         [a.id, b.id].includes("stick:move") && [a.id, b.id].includes("btn:chat")
@@ -310,7 +314,7 @@ test("the layout scales with the UI scale setting", () => {
   const one = layoutUi(view(LANDSCAPE, { scale: 1, held: "pickaxe" }));
   const two = layoutUi(view(LANDSCAPE, { scale: 2, held: "pickaxe" }));
   assert(
-    two.byId.get("icon:held")!.rect.w > one.byId.get("icon:held")!.rect.w,
+    two.byId.get("btn:bag")!.rect.w >= one.byId.get("btn:bag")!.rect.w,
   );
   assert(two.ts > one.ts);
   // Controls grow as far as the screen has room, and no further.
@@ -596,7 +600,8 @@ test("small portrait regions stay low and use world arrows instead of an aim wel
       ]
     ) inside(screen, layout.byId.get(id)!);
     const action = layout.byId.get("btn:interact")!;
-    assertEquals(action.item, "coin");
+    assertEquals(action.item, undefined);
+    assertEquals(layout.byId.get("btn:bag")!.item, "coin");
     assert(action.rect.w >= 72);
     assert(layout.byId.get("stick:move")!.rect.y > screen.height * 0.45);
     assertEquals(layout.byId.has("action:well"), false);
@@ -654,15 +659,21 @@ test("priority buttons own touches over movement and the full action panel is ac
   r.down({ id: 1, x: chat.cx!, y: chat.cy! });
   assertEquals(events, ["act:btn:chat"]);
   for (const id of ["btn:sprint", "btn:bag"]) {
-    const button = layout.byId.get(id)!;
-    assertEquals(hitTest(layout, button.cx!, button.cy!)?.id, id);
+    const { rect } = layout.byId.get(id)!;
+    assertEquals(
+      hitTest(layout, rect.x + rect.w / 2, rect.y + rect.h / 2)?.id,
+      id,
+    );
   }
   const action = layout.byId.get("btn:interact")!.rect;
-  for (const x of [action.x + 1, action.x + action.w - 1]) {
-    for (const y of [action.y + 1, action.y + action.h - 1]) {
-      assertEquals(hitTest(layout, x, y)?.id, "btn:interact");
-    }
-  }
+  assertEquals(
+    hitTest(layout, action.x + 1, action.y + action.h - 1)?.id,
+    "btn:interact",
+  );
+  assertEquals(
+    hitTest(layout, action.x + action.w - 1, action.y + action.h - 1)?.id,
+    "btn:bag",
+  );
 });
 
 test("an open pickup grid keeps the touch regions below its world cells", () => {

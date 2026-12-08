@@ -138,7 +138,7 @@ test("evidence: the desktop UI, with chat typed on a physical keyboard", async (
   await evidenceShot(page, "ui-desktop");
   await clickUi(page, "btn:qr");
   await page.keyboard.press("Backquote");
-  await page.keyboard.press("b");
+  await page.keyboard.press("r");
   await expect.poll(() => hasUi(page, "panel:bag")).toBe(true);
   await evidenceShot(page, "ui-desktop-inventory");
 });
@@ -267,7 +267,6 @@ test.describe("phone", () => {
           "btn:menu",
           "btn:bag",
           "btn:fullscreen",
-          "icon:held",
           "text:status",
         ]
       ) {

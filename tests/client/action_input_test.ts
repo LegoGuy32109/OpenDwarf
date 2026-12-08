@@ -83,7 +83,7 @@ const point = (
   y = 100,
 ) => ({ phase, x, y, originX: 100, originY: 100 });
 
-test("placement is one release at the current movement-facing target, never on hold", () => {
+test("stone taps send no placement request", () => {
   const f = fixture();
   pressAction(f.ctx, "keyboard");
   updateAction(f.ctx);
@@ -93,7 +93,7 @@ test("placement is one release at the current movement-facing target, never on h
   f.ctx.held.add("KeyD");
   releaseAction(f.ctx, "keyboard");
   releaseAction(f.ctx, "keyboard");
-  assertEquals(f.messages, [{ type: "place", x: 5, y: 6, z: 1 }]);
+  assertEquals(f.messages, []);
 });
 
 test("keyboard and gamepad aim throw once, center cancels, and movement stays independent", () => {

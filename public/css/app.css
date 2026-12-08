@@ -43,3 +43,49 @@ body {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.terrain-palette {
+  margin: 1rem 1rem auto auto;
+  max-width: calc(100% - 2rem);
+  background: #1e2024;
+  color: #f3e7c9;
+  border: 2px solid #706958;
+  padding: 1rem;
+  font: 14px monospace;
+}
+.terrain-palette::backdrop {
+  background: transparent;
+}
+.terrain-palette h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+.terrain-swatches,
+.terrain-palette-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+.terrain-palette button {
+  border: 1px solid #706958;
+  background: #333438;
+  color: #f3e7c9;
+  font: inherit;
+  padding: 0.35rem;
+  cursor: pointer;
+}
+.terrain-swatches button {
+  width: 2rem;
+  height: 2rem;
+  text-shadow: 0 1px 2px #000, 0 0 2px #000;
+}
+.terrain-swatches button[aria-pressed="true"] {
+  outline: 2px solid #e4a34a;
+}
+.terrain-palette textarea {
+  display: block;
+  width: min(24rem, 70vw);
+  height: 16rem;
+  margin-bottom: 0.5rem;
+}

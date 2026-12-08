@@ -16,7 +16,8 @@ import {
 } from "../shared/speech.js";
 import { Z_LEVELS_BELOW } from "../shared/world.js";
 import { materialInfo, ORE_FRAMES } from "../shared/materials.js";
-import { CURSOR_ICON_SIZE, directionMarkers, localCursor } from "./cursor.js";
+import { openTerrainAtlas, recolorTerrainAtlas } from "./terrain-palette.js";
+import { directionMarkers } from "./cursor.js";
 import { DECAL_FRAMES, decalFrame } from "../shared/mining.js";
 import { cycleIndex, ITEM_FRAMES, itemInfo } from "../shared/items.js";
 import { entityOpacity, tileVisibility } from "../shared/visibility.js";
@@ -130,7 +131,7 @@ function vertexAttributes(gl) {
  */
 export async function createRenderer(canvas, options = {}) {
   let assetCount = 0;
-  const totalAssets = 12;
+  const totalAssets = 11;
   /** @param {string} source */
   const asset = async (source) => {
     const result = await image(source);
@@ -191,6 +192,30 @@ export async function createRenderer(canvas, options = {}) {
     if (previous) gl.deleteTexture(previous);
   }
   let loaded = false;
+  /** @type {ReturnType<typeof openTerrainAtlas>|undefined} */
+  let terrainAtlas;
+
+  /** @param {HTMLImageElement} image @param {import("./terrain-palette.js").IndexedTerrain} data */
+  function loadTerrain(image, data) {
+    terrainAtlas = openTerrainAtlas(image, data);
+    textures.terrain = texture(gl, image);
+    uploadTerrainPalette(terrainAtlas.shades);
+  }
+
+  /** @param {import("./terrain-palette.js").Shade[]} palette */
+  function uploadTerrainPalette(palette) {
+    if (!terrainAtlas) return;
+    gl.bindTexture(gl.TEXTURE_2D, textures.terrain);
+    gl.texSubImage2D(
+      gl.TEXTURE_2D,
+      0,
+      0,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      recolorTerrainAtlas(terrainAtlas, palette),
+    );
+  }
   /** Resolves when the world's textures are ready; rejects when one cannot load. */
   const ready = Promise.all([
     asset("assets/floor.png"),
@@ -201,12 +226,12 @@ export async function createRenderer(canvas, options = {}) {
     asset("assets/items.png"),
     asset("assets/cracks.png"),
     asset("assets/terrain.png"),
-    asset("assets/ui/target-corners.png"),
-    ...["movement", "gold"].map(async (name) => {
-      await setArrowPalette(
-        name === "movement" ? "movement" : "throw",
-        `assets/ui/palettes/${name}.json`,
-      );
+    fetch("assets/terrain-shades.json").then((response) => {
+      if (!response.ok) throw new Error("Cannot load terrain shade atlas");
+      options.onAsset?.(++assetCount, totalAssets);
+      return response.json();
+    }),
+    setArrowPalette("throw", "assets/ui/palettes/gold.json").then(() => {
       options.onAsset?.(++assetCount, totalAssets);
     }),
   ]).then((images) => {
@@ -219,17 +244,15 @@ export async function createRenderer(canvas, options = {}) {
       items,
       cracks,
       terrain,
-      corners,
     ] = /** @type {HTMLImageElement[]} */ (images);
     textures.floor = texture(gl, floor);
-    textures.terrain = texture(gl, terrain);
+    loadTerrain(terrain, images[8]);
     textures.sprite = texture(gl, sprite);
     textures.edge = texture(gl, edge);
     textures.ceiling = texture(gl, ceiling);
     textures.ores = texture(gl, ores);
     textures.items = texture(gl, items);
     textures.cracks = texture(gl, cracks);
-    textures.corners = texture(gl, corners);
     loaded = true;
   });
   /** The join QR code, drawn by the UI layer. @type {WebGLTexture|null} */
@@ -621,7 +644,7 @@ export async function createRenderer(canvas, options = {}) {
         : scene.world.planeZ !== undefined
         ? terrainUv(tile, x, y)
         : FLOOR_UV,
-      surfaceColor(tile, scene.world.planeZ !== undefined),
+      surfaceColor(tile, scene.world.planeZ !== undefined, x, y),
     );
   }
 
@@ -738,36 +761,6 @@ export async function createRenderer(canvas, options = {}) {
     if (scene.viewMode === "master") {
       drawMeshes(scene, left, top, right, bottom);
     } else drawTilesPerFrame(scene, left, top, right, bottom);
-  }
-
-  /** @param {Frame} frame */
-  function drawCursor(frame) {
-    const { scene } = frame;
-    const cursor = localCursor(scene);
-    if (cursor) {
-      const px = cursor.tile.x * TILE;
-      const py = cursor.tile.y * TILE;
-      quad(textures.corners, false, px, py, TILE, TILE, [0, 0, 1, 1], [
-        1,
-        1,
-        1,
-        cursor.opacity,
-      ]);
-      if (cursor.iconFrame !== null) {
-        const side = TILE * CURSOR_ICON_SIZE;
-        quad(
-          textures.items,
-          false,
-          px + (TILE - side) / 2,
-          py + (TILE - side) / 2,
-          side,
-          side,
-          [0, cursor.iconFrame / ITEM_FRAMES, 1, 1 / ITEM_FRAMES],
-          [1, 1, 1, cursor.iconOpacity],
-        );
-      }
-      flush();
-    }
   }
 
   /** @param {Frame} frame */
@@ -897,7 +890,7 @@ export async function createRenderer(canvas, options = {}) {
         const octant =
           (Math.round(Math.atan2(marker.y, marker.x) / (Math.PI / 4)) + 8) % 8;
         quad(
-          marker.aiming ? textures.throwArrow : textures.movementArrow,
+          textures.throwArrow,
           false,
           snap(cx - 16, cameraX, width),
           snap(cy - 16, cameraY, height),
@@ -1356,7 +1349,6 @@ export async function createRenderer(canvas, options = {}) {
     gl.uniform2f(locationCamera, cameraX, cameraY);
     gl.uniform1f(locationZoom, zoom);
     drawTerrain(frame);
-    drawCursor(frame);
     drawMining(frame);
     const drops = drawDrops(frame);
     const entities = drawSprites(frame);
@@ -1376,6 +1368,14 @@ export async function createRenderer(canvas, options = {}) {
     render,
     ready,
     setArrowPalette,
+    terrainPalette() {
+      return terrainAtlas?.shades.map(
+        /** @returns {import("./terrain-palette.js").Shade} */ (
+          [r, g, b],
+        ) => [r, g, b],
+      );
+    },
+    applyTerrainPalette: uploadTerrainPalette,
     /** What the last `render` drew. @type {RenderStats} */
     stats: { tiles: 0, quads: 0 },
     /** The image to draw as the join QR code, or null to remove it. @param {TexImageSource|null} source */

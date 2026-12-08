@@ -400,11 +400,11 @@ test("view commands preserve the plane and held zoom works", async ({ page }) =>
   }
   await expect.poll(async () => (await scene()).viewZ).toBe(1);
   const before = (await scene()).zoom;
-  await page.keyboard.down("n");
+  await page.keyboard.down("o");
   await expect.poll(async () => (await scene()).zoomTarget).toBeGreaterThan(
     before + 0.1,
   );
-  await page.keyboard.up("n");
+  await page.keyboard.up("o");
   const after = await scene();
   expect(after.zoom).toBeGreaterThan(before);
   expect(after.zoom).toBeLessThan(after.zoomTarget);

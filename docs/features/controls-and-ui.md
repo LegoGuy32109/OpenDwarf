@@ -15,28 +15,24 @@ In entity view, ESDF or the left movement stick sets the retained facing octant.
 Releasing movement stops walking and keeps that target. Facing starts south.
 IJKL and the gamepad right stick select temporary directional aim only while an
 eligible item action is armed. In master view they pan the camera horizontally
-in the world plane. Holding U/N smoothly zooms out/in; the mouse wheel and touch
+in the world plane. Holding U/O smoothly zooms out/in; the mouse wheel and touch
 pinch also zoom. There are no level-change keys or touch gestures.
 
 Space, ZR (button 7), or the action button starts a press. Explicit NPC, pickup,
 and panel interactions consume one press. Holding the control never repeats a
-pickup or a panel confirmation. B, Y (button 2), or the bag button opens the
+pickup or a panel confirmation. R, Y (button 2), or the item tile opens the
 inventory. Movement keys are in [movement](movement.md); chat keys are in
 [chat](chat.md).
 
-The pickaxe mines immediately on press and stops on release. The client sends
-`mine-hold` every four world ticks. Turning retargets immediately. Forward
-motion keeps the current block pinned while it remains solid and reachable, then
-acquires the next adjacent solid block as the player advances. It never mines a
-distant block or automatically picks up the drops.
+With the pickaxe equipped, steering into a mineable tile starts mining when
+the player's footprint reaches it. Release movement or steer away to stop.
+Holding the action control still mines the facing tile. The client renews
+mining every four world ticks. The host checks reach, sight, and the target.
 
-All placement happens once on release at the current crosshaired tile. A coin
-tap does nothing. Coin and stone support directional aim: hold Space or ZR,
-select an octant with IJKL or the right stick, and release the action control to
-throw. Returning aim to neutral before release cancels. Once a gesture has
-aimed, releasing at neutral never falls back to placement. Aim can leave neutral
-again during the same press. Movement continues independently while aiming;
-ending the gesture restores movement-facing targeting.
+Coin and stone support directional throws. Hold Space or ZR and select a
+direction with IJKL or the right stick. On touch, drag in the action zone. The
+yellow arrow shows the aim. Release to throw or return to neutral to cancel.
+A tap uses the normal interaction rules. Stone placement is disabled.
 
 Touch action drags use the vector from the press origin and a 16 CSS pixel dead
 zone. A drag can leave the button. The movement and action pointers coexist.
@@ -79,7 +75,7 @@ share one navigation model (`src/client/menu-nav.js`, applied in `panels.js` and
 | Confirm            | Space     | ZR                 | interact button, a tap |
 | Back one level     | Q, Escape | B                  | Back button            |
 | Open the menu      | Escape, Q | X                  | ESC button             |
-| Open the bag       | B         | Y                  | bag button             |
+| Open the bag       | R         | Y                  | item tile              |
 
 - In Settings, I and K select a row and J and L change its value. Confirm acts
   on the Back row only; value rows change with J and L.
@@ -166,19 +162,16 @@ With `?harness`, `window.__od.ui` gives specs the current layout, so a spec taps
 an element by its rectangle. `?safe=top,right,bottom,left` simulates safe-area
 insets in CSS pixels.
 
-The lower-left touch region starts a floating movement stick wherever the thumb
-lands. Its origin stays fixed until release, and its knob clamps at maximum
-travel even outside the region. The stick is hidden while idle. The broad
-lower-right action panel uses its entire rectangle as the hit area and centers
-the equipped item. Chat, sprint, and bag take priority over the regions behind
-them. Portrait and landscape share these rules and respect safe areas. Opening
-an inventory or shop reduces the lower regions to leave room for the panel. The
-world pickup grid uses a compact action footer so its lower cells remain visible
-and receive taps.
+The lower-left region shows a faint idle marker. A touch anywhere within it
+starts a floating stick at the press location. Its origin stays fixed until
+release, and its knob clamps outside the region.
 
-Aiming uses the world arrow as feedback. It does not draw a second joystick well
-above the action panel. Drag dead zones, return-to-center cancellation, and
-release-only placement or throwing retain the same action rules.
+The lower-right action zone accepts taps and drags without a drawn panel.
+Visible buttons use the QR button's square style. Sprint and the bottom-right
+item tile take priority over the region behind them. The tile shows the held
+item and opens the bag. Desktop shows the held item in the same corner.
+Controls respect safe areas. Inventory, conversation, and pickup panels keep
+room above the controls.
 
 ## Boot errors
 
@@ -202,9 +195,6 @@ dispatch. `tests/client/action_gesture_test.ts` and `action_input_test.ts` cover
 these rules with controlled world ticks and transport records. Explicit pickup,
 NPC, and panel priority remain in `interact_test.ts`.
 
-`tests/e2e/action-input.spec.ts` exercises keyboard placement and interruptions,
-keyboard and gamepad aim cancellation, movement during aim, and simultaneous
-touch movement and release placement. Host mining leases and throw flight need
-the host-actions implementation. Pointer drag aiming needs the presentation
-router callback. Combined delivery and rendering checks belong to integration
-issue #134.
+`tests/e2e/action-input.spec.ts` checks interruption, aim cancellation, and
+simultaneous touch movement and throwing. `tests/e2e/simple-controls.spec.ts`
+checks mining on contact, cancellation on release, and the palette editor.

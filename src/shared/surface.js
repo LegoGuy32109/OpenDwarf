@@ -279,8 +279,8 @@ export function terrainUv(tile, x, y) {
     1 / TERRAIN_FRAMES,
   ];
 }
-/** Floors use a neutral dark multiplier; walls retain the texture's full value. @param {Surface} tile @param {boolean} planar @returns {[number,number,number,number]} */
-export function surfaceColor(tile, planar) {
+/** Floors use a neutral dark multiplier; walls retain the texture's full value. @param {Surface} tile @param {boolean} planar @param {number} [_x] world x reserved for terrain tint @param {number} [_y] world y reserved for terrain tint @returns {[number,number,number,number]} */
+export function surfaceColor(tile, planar, _x = 0, _y = 0) {
   const remembered = tile.seen === "remembered";
   if (planar) {
     if (tile.z === FLOOR_Z) {

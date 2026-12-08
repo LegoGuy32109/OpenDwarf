@@ -7,6 +7,7 @@
  * key layout and `typeKey`.
  */
 
+import { paletteCommand } from "./palette-editor.js";
 import { setNickname, submitMessage } from "../shared/world.js";
 import { CHAT_LIMIT } from "./ui-kit.js";
 import { typeKey } from "./ui-controls.js";
@@ -104,6 +105,7 @@ function submitChat(ctx) {
     );
     return;
   }
+  if (paletteCommand(ctx, text.toLowerCase())) return;
   if (text.startsWith("/")) {
     notify(ctx, "Unknown command");
     return;

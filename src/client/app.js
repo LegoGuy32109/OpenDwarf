@@ -14,6 +14,7 @@ import { authoredRecipe, roomRecipe } from "../shared/world-recipes.js";
 import { createSimulation } from "../shared/simulation.js";
 import { worldSeedFromParams } from "../shared/generation.js";
 import { completeStartup, failStartup, reportStartup } from "./startup.js";
+import { bindPaletteEditor } from "./palette-editor.js";
 import { createRenderer } from "./render.js";
 import { createContext } from "./context.js";
 import { createInput } from "./input.js";
@@ -77,6 +78,7 @@ export async function startApp(startup = {}) {
     reportStartup("frame");
   };
   if (renderer) {
+    bindPaletteEditor(ctx, renderer);
     renderer.ready.then(finishLoading).catch((error) => {
       scene.loading = "Cannot load the game. Reload to try again.";
       failStartup(error);

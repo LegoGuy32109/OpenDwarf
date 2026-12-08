@@ -163,7 +163,7 @@ test("with the bag open the player walks with ESDF and Q closes it", async ({ pa
   await placePlayer(page, 4, 2);
   await giveItems(page, "coal", 3);
   await placeStone(page);
-  await page.keyboard.press("b");
+  await page.keyboard.press("r");
   await expect.poll(() => bagOpen(page)).toBe(true);
   await holdLookKeys(page);
   // A confirm with the pickaxe held and stone aimed at holds the item; it does not mine.
@@ -288,7 +288,7 @@ test("a controller moves with the left stick, chooses with the right stick, and 
   await placePlayer(page, 4, 2);
   await waitFrames(page, 2);
   // The bag opens by key, and B backs out of it.
-  await page.keyboard.press("b");
+  await page.keyboard.press("r");
   await expect.poll(() => bagOpen(page)).toBe(true);
   await placeStone(page);
   // ZR confirms in the bag with the aim on stone: it holds the item and mines nothing.

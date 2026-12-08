@@ -189,30 +189,6 @@ function disc(paint, cx, cy, r, color, cell) {
   }
 }
 
-/**
- * A ring: the band of a disc between `r - width` and `r`, in pixel cells.
- * @param {Painter} paint @param {number} cx @param {number} cy @param {number} r
- * @param {number} width @param {Color} color @param {number} cell
- */
-function ring(paint, cx, cy, r, width, color, cell) {
-  const inner = r - width;
-  for (let dy = -r; dy < r; dy += cell) {
-    const mid = Math.abs(dy + cell / 2);
-    const outerHalf =
-      Math.round(Math.sqrt(Math.max(0, r * r - mid * mid)) / cell) * cell;
-    const innerHalf = mid < inner
-      ? Math.round(Math.sqrt(inner * inner - mid * mid) / cell) * cell
-      : 0;
-    if (outerHalf <= 0) continue;
-    if (innerHalf <= 0) {
-      paint.rect(cx - outerHalf, cy + dy, 2 * outerHalf, cell, color);
-      continue;
-    }
-    paint.rect(cx - outerHalf, cy + dy, outerHalf - innerHalf, cell, color);
-    paint.rect(cx + innerHalf, cy + dy, outerHalf - innerHalf, cell, color);
-  }
-}
-
 /** A square outline. @param {Painter} paint @param {import('./ui-types.js').Rect} rect @param {number} width @param {Color} color */
 function outline(paint, rect, width, color) {
   const { x, y, w, h } = rect;
@@ -267,7 +243,6 @@ function lines(paint, element, ts, color) {
 /** @typedef {{paint:Painter,element:UiElement,rect:import('./ui-types.js').Rect,ts:number,bw:number,state:DrawState,color:Color,down:boolean}} ElementPaint */
 /** @type {Partial<Record<UiElement["kind"],(ctx:ElementPaint)=>void>>} */
 const ELEMENT_PAINTERS = {
-  action: paintAction,
   scrim: paintScrim,
   panel: paintPanel,
   text: paintText,
@@ -354,7 +329,9 @@ function paintButton(ctx) {
     : PALETTE.button;
   framed(paint, rect, bw, edge, fill);
   if (element.sel) outline(paint, rect, 3 * bw, PALETTE.orange);
-  if (element.glyph) {
+  if (element.glyph === "sprint") {
+    sprintGlyph(paint, element, ts, 0, PALETTE.cream);
+  } else if (element.glyph) {
     bitmap(
       paint,
       element.glyph,
@@ -380,8 +357,7 @@ function paintButton(ctx) {
 
 /** @param {ElementPaint} ctx */
 function paintRound(ctx) {
-  const { paint, element, ts, down } = ctx;
-  drawRound(paint, element, ts, down);
+  paintButton(ctx);
 }
 
 /** @param {ElementPaint} ctx */
@@ -495,9 +471,18 @@ function paintRow(ctx) {
 
 /** @param {ElementPaint} ctx */
 function paintIcon(ctx) {
-  const { paint, element, rect, ts, bw } = ctx;
-  framed(paint, rect, bw, PALETTE.panelEdge, rgb(0x1e2024, 0.8));
-  const size = 32 * ts;
+  const { paint, element, rect, ts, bw, down } = ctx;
+  framed(
+    paint,
+    rect,
+    bw,
+    element.on ? PALETTE.orange : PALETTE.panelEdge,
+    down ? PALETTE.buttonOn : PALETTE.panel,
+  );
+  const size = Math.min(
+    32 * ts,
+    Math.max(16, Math.floor((rect.w - 8) / 16) * 16),
+  );
   if (element.item) {
     paint.item(
       element.item,
@@ -588,72 +573,6 @@ export function drawUi(paint, layout, state) {
   }
 }
 
-/**
- * A round button: the movement buttons beside the sticks and the A, L, B, and bag row.
- * @param {Painter} paint @param {UiElement} element @param {number} ts
- * @param {boolean} down
- */
-function drawRound(paint, element, ts, down) {
-  const cx = element.cx ?? 0;
-  const cy = element.cy ?? 0;
-  const r = element.r ?? 0;
-  const cell = Math.max(1, ts);
-  const locked = Boolean(element.locked);
-  const on = Boolean(element.on);
-  // A see-through face (white at 10%) inside a solid border ring; the icon
-  // draws at full opacity on top.
-  const { face, edge, ink } = roundColors(locked, on, down);
-  const y = cy + (down ? 2 * ts : 0);
-  const border = 2 * cell;
-  disc(paint, cx, y, r - border, face, cell);
-  ring(paint, cx, y, r, border, edge, cell);
-  roundIcon(paint, element, ts, down, ink);
-}
-
-/** @param {boolean} locked @param {boolean} on @param {boolean} down */
-function roundColors(locked, on, down) {
-  const face = locked
-    ? rgb(0x6b7076, 0.3)
-    : on
-    ? rgb(0xe4a34a, 0.35)
-    : down
-    ? rgb(0xffffff, 0.25)
-    : rgb(0xffffff, 0.1);
-  const edge = locked ? rgb(0x5a5f65) : on ? rgb(0xe4a34a) : rgb(0xd8dbde);
-  const ink = locked ? rgb(0x8d9195) : on ? PALETTE.white : PALETTE.cream;
-  return { face, edge, ink };
-}
-
-/** @param {Painter} paint @param {UiElement} element @param {number} ts @param {boolean} down @param {Color} ink */
-function roundIcon(paint, element, ts, down, ink) {
-  const cx = element.cx ?? 0, cy = element.cy ?? 0, r = element.r ?? 0;
-  const locked = Boolean(element.locked);
-  const oy = down ? 2 * ts : 0;
-  if (element.glyph === "item" && element.item) {
-    const size = 16 * Math.max(1, Math.round(r * 1.1 / (16 * ts))) * ts;
-    paint.item(
-      element.item,
-      cx - size / 2,
-      cy - size / 2 + oy,
-      size,
-      locked ? 0.6 : 1,
-    );
-  } else if (element.glyph === "sprint") {
-    sprintGlyph(paint, element, ts, oy, ink);
-  } else if (element.glyph) {
-    bitmap(paint, element.glyph, cx, cy + oy, r * 0.9, ink);
-  } else if (element.text) {
-    const scale = element.scale ?? 2 * ts;
-    paint.text(
-      element.text,
-      cx - textWidth(element.text, scale) / 2,
-      cy - 8 * scale + oy,
-      scale,
-      ink,
-    );
-  }
-}
-
 /** @param {Painter} paint @param {UiElement} element @param {number} ts @param {number} oy @param {Color} ink */
 function sprintGlyph(paint, element, ts, oy, ink) {
   const cx = element.cx ?? 0, cy = element.cy ?? 0, r = element.r ?? 0;
@@ -678,7 +597,17 @@ function sprintGlyph(paint, element, ts, oy, ink) {
  * @param {import("./ui-types.js").Knob} knob
  */
 function drawStick(paint, element, ts, knob) {
-  if (element.floating && !knob.active) return;
+  if (element.floating && !knob.active) {
+    disc(
+      paint,
+      element.cx ?? 0,
+      element.cy ?? 0,
+      (element.r ?? 0) * 0.25,
+      rgb(0xffffff, 0.25),
+      Math.max(1, 2 * ts),
+    );
+    return;
+  }
   const cx = knob.originX ?? element.cx ?? 0;
   const cy = knob.originY ?? element.cy ?? 0;
   const r = element.r ?? 0;
@@ -730,23 +659,4 @@ function drawStick(paint, element, ts, knob) {
   const red = rgb(0xe34d52);
   paint.rect(kx - 5 * ts, ky - ts, 10 * ts, 2 * ts, red);
   paint.rect(kx - ts, ky - 5 * ts, 2 * ts, 10 * ts, red);
-}
-
-/** @param {ElementPaint} ctx */
-function paintAction({ paint, element, rect, ts, down }) {
-  // A small corner radius retains the broad square thumb target.
-  const radius = 8;
-  const face = rgb(0xffffff, down ? 0.25 : 0.1);
-  for (let y = 0; y < rect.h; y += 2) {
-    const d = Math.max(0, radius - Math.min(y, rect.h - y - 2));
-    const inset = radius - Math.sqrt(Math.max(0, radius * radius - d * d));
-    paint.rect(rect.x + inset, rect.y + y, rect.w - 2 * inset, 2, face);
-  }
-  outline(
-    paint,
-    { x: rect.x + 4, y: rect.y + 4, w: rect.w - 8, h: rect.h - 8 },
-    1,
-    rgb(0xffffff, 0.5),
-  );
-  roundIcon(paint, element, ts, down, PALETTE.white);
 }

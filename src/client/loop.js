@@ -214,7 +214,7 @@ function localVisibility(ctx, local) {
 function steerZoom(ctx, dt) {
   const { scene } = ctx;
   if (!scene.chatOpen && !scene.menu) {
-    const zoomDirection = Number(ctx.held.has("KeyN")) -
+    const zoomDirection = Number(ctx.held.has("KeyO")) -
       Number(ctx.held.has("KeyU")) + ctx.gamepadZoom;
     if (zoomDirection) {
       scene.zoomTarget = clamp(

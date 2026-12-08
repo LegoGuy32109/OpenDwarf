@@ -38,7 +38,7 @@ import { createActionGesture } from "../../src/shared/single-plane.js";
 import { createVisibility } from "../../src/shared/visibility.js";
 import { throwVisible } from "../../src/client/render-items.js";
 
-test("local facing persists at rest while active movement and aim have independent ordered markers", () => {
+test("local aim is the only arrow even during movement", () => {
   const world = createFixtureWorld();
   const player = addPlayer(world, "local", { x: 5, y: 5, z: 1 });
   player.facing = { x: 0, y: 1 };
@@ -67,24 +67,19 @@ test("local facing persists at rest while active movement and aim have independe
     y: -1,
     aiming: true,
   }]);
-  // Held intent remains visible when collision leaves velocity at zero.
   scene.movementInput = { x: 0, y: 1 };
-  assertEquals(directionMarkers(scene, player), [
-    { x: 0, y: 1, aiming: false },
-    { x: 0, y: -1, aiming: true },
-  ]);
-  scene.movementInput = { x: 0, y: -1 };
-  assertEquals(directionMarkers(scene, player), [
-    { x: 0, y: -1, aiming: false },
-    { x: 0, y: -1, aiming: true },
-  ]);
+  assertEquals(directionMarkers(scene, player), [{
+    x: 0,
+    y: -1,
+    aiming: true,
+  }]);
   scene.actionGesture = createActionGesture();
   assertEquals(localCursor(scene)?.tile, { x: 5, y: 6, z: 1 });
   const other = addPlayer(world, "other", { x: 7, y: 5, z: 1 });
   assertEquals(directionMarkers(scene, other), []);
   other.vx = 0.1;
   other.facing = { x: 1, y: 0 };
-  assertEquals(directionMarkers(scene, other), [{ x: 1, y: 0, aiming: false }]);
+  assertEquals(directionMarkers(scene, other), []);
 });
 
 test("flight rendering hides unseen, remembered, and other-level throws", () => {

@@ -149,7 +149,7 @@ function meshFloor(left, top, surface, floor, ores, terrain, planar) {
           TILE,
           TILE,
           [0, oreFrame / ORE_FRAMES, 1, 1 / ORE_FRAMES],
-          planar ? surfaceColor(tile, true) : DEPTH_COLORS[tile.depth],
+          planar ? surfaceColor(tile, true, x, y) : DEPTH_COLORS[tile.depth],
         );
       } else {
         quad(
@@ -159,7 +159,7 @@ function meshFloor(left, top, surface, floor, ores, terrain, planar) {
           TILE,
           TILE,
           planar ? terrainUv(tile, x, y) : FLOOR_UV,
-          planar ? surfaceColor(tile, true) : DEPTH_COLORS[tile.depth],
+          planar ? surfaceColor(tile, true, x, y) : DEPTH_COLORS[tile.depth],
         );
       }
     }

@@ -32,7 +32,7 @@ async function setup(page: Page, gamepad = false) {
   await waitFrames(page);
 }
 
-test("keyboard places once on release and cancels for panels and focus loss", async ({ page }) => {
+test("keyboard stone taps leave inventory intact and focus changes cancel aim", async ({ page }) => {
   await setup(page);
   await equip(page, "stone");
   const start = await inventory(page, "stone");
@@ -42,20 +42,20 @@ test("keyboard places once on release and cancels for panels and focus loss", as
   expect((await gesture(page)).down).toBe(true);
   await page.keyboard.up("Space");
   await waitTicks(page, 2);
-  expect(await inventory(page, "stone")).toBe(start - 1);
+  expect(await inventory(page, "stone")).toBe(start);
   await page.keyboard.down("Space");
-  await page.keyboard.press("b");
+  await page.keyboard.press("r");
   await page.keyboard.up("Space");
   await waitFrames(page);
   expect((await gesture(page)).down).toBe(false);
-  expect(await inventory(page, "stone")).toBe(start - 1);
-  await page.keyboard.press("b");
+  expect(await inventory(page, "stone")).toBe(start);
+  await page.keyboard.press("r");
   await page.keyboard.down("Space");
   await page.evaluate(() => globalThis.dispatchEvent(new Event("blur")));
   await page.keyboard.up("Space");
   await waitFrames(page);
-  expect(await inventory(page, "stone")).toBe(start - 1);
-  await evidenceShot(page, "132-keyboard-release-placement");
+  expect(await inventory(page, "stone")).toBe(start);
+  await evidenceShot(page, "simple-keyboard-tap-with-stone");
 });
 
 test("keyboard aim is temporary, independent of walking, and cancels at neutral", async ({ page }) => {
@@ -162,7 +162,7 @@ test.describe("touch", () => {
     hasTouch: true,
     isMobile: true,
   });
-  test("movement and release placement coexist with two fingers", async ({ page, context }) => {
+  test("moving and drag-to-throw coexist with two fingers", async ({ page, context }) => {
     await setup(page);
     await equip(page, "stone");
     const move = await uiCenter(page, "stick:move");
@@ -194,9 +194,13 @@ test.describe("touch", () => {
           6,
       { maxTicks: 20, message: "touch movement" },
     );
-    // Reset the moving footprint to a tile center so this checks release input,
-    // without racing the host occupancy refusal at a tile boundary.
-    await placePlayer(page, 6, 6);
+    right.x -= 32;
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [left, right],
+    });
+    await waitFor(page, async () => (await gesture(page)).aiming === true);
+    await evidenceShot(page, "simple-touch-yellow-aim");
     // CDP ends the supplied pointer: lift action while movement stays held.
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchEnd",
@@ -214,7 +218,13 @@ test.describe("touch", () => {
     });
     await waitTicks(page, 2);
     expect(await inventory(page, "stone")).toBe(7);
-    await evidenceShot(page, "132-touch-move-release");
+    await page.touchscreen.tap(
+      ...Object.values(await uiCenter(page, "btn:bag")) as [number, number],
+    );
+    await expect.poll(() =>
+      readWorld(page, (w) => w.ui.layout().byId.has("btn:bag-close"))
+    ).toBe(true);
+    await evidenceShot(page, "simple-touch-bag");
     await cdp.detach();
   });
 });

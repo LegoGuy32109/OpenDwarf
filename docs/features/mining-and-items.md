@@ -2,9 +2,10 @@
 
 ## Mining
 
-Holding the action control with a pickaxe starts mining the movement-facing
-neighbor. The input adapter sends `mine-hold` every four world ticks while held,
-and `mine-cancel` on release or interruption. The host grants a ten-tick lease.
+With the pickaxe equipped, move into a tile to start mining on contact.
+Releasing movement or steering away cancels that action. Holding the action
+control still mines the facing neighbor. The input adapter renews the action
+every four world ticks and cancels it on release or interruption. The host grants a ten-tick lease.
 Renewing the same target preserves its start tick and progress. A changed target
 stops the previous action even if the new target is refused. Without a renewal,
 mining stops at the lease deadline before completing or making another hit
@@ -80,8 +81,7 @@ after pickup.
 
 ## Throwing coins and stone
 
-`itemInfo(kind).tags` and `hasItemTag(kind, tag)` describe capabilities. Stone
-is `placeable` and `throwable`, coin is `throwable`, and pickaxe is
+`itemInfo(kind).tags` and `hasItemTag(kind, tag)` describe capabilities. Stone and coin are `throwable`, stone placement is paused, and pickaxe is
 `mineable-tool`. Other items have no action tags. A pickaxe cannot be thrown.
 
 The guest sends `{type:"throw",dx,dy}` with a nonzero integer octant. It cannot

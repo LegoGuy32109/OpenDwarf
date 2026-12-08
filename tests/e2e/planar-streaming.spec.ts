@@ -10,7 +10,7 @@ const material = (page: Page, x: number, y: number) =>
     (w, { x, y }) => w.materials.readTile(w.scene.world, x, y, 1),
     { x, y },
   );
-test("host and guest retain mined ore and a released placement across host chunk unload and replay", async ({ page: host, context }) => {
+test("host and guest retain mined ore and a terrain edit across host chunk unload and replay", async ({ page: host, context }) => {
   await openWorld(host, "/?harness=1&unloadGraceMs=50");
   await ready(host);
   const session = await readWorld(host, (w) => w.scene.sessionId);
@@ -51,7 +51,13 @@ test("host and guest retain mined ore and a released placement across host chunk
   await expect.poll(() => readWorld(guest, (w) => w.scene.heldFeed)).toBe(
     "stone",
   );
-  await guest.keyboard.press("Space");
+  await readWorld(host, (w) =>
+    w.edit({
+      tiles: [{
+        bounds: { minX: 81, maxX: 81, minY: 81, maxY: 81, minZ: 1, maxZ: 1 },
+        material: 2,
+      }],
+    }));
   await expect.poll(() => material(host, 81, 81)).toBe(2);
   await expect.poll(() => material(guest, 81, 81)).toBe(2);
   await placePlayer(host, 240, 240);

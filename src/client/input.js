@@ -454,7 +454,7 @@ function escapeKey(ctx, event) {
 /** @type {Record<string,(ctx:Context)=>unknown>} */
 const KEY_ACTIONS = {
   Backquote: toggleLog,
-  KeyB: replaceWithBag,
+  KeyR: replaceWithBag,
   KeyT: openChat,
   Slash: (ctx) => openChat(ctx, "/"),
   KeyH: toggleSprint,
@@ -463,10 +463,10 @@ const KEY_ACTIONS = {
 /** @param {Context} ctx @param {KeyboardEvent} event */
 function commandKey(ctx, event) {
   if (!Object.hasOwn(KEY_ACTIONS, event.code)) return false;
-  if (event.code === "KeyB" && event.repeat) return false;
+  if (event.code === "KeyR" && event.repeat) return false;
   event.preventDefault();
   if (!event.repeat) {
-    if (["KeyB", "KeyT", "Slash"].includes(event.code)) cancelAction(ctx);
+    if (["KeyR", "KeyT", "Slash"].includes(event.code)) cancelAction(ctx);
     KEY_ACTIONS[event.code](ctx);
   }
   return true;
@@ -539,15 +539,14 @@ function worldKey(ctx, event) {
       "KeyJ",
       "KeyK",
       "KeyL",
-      "KeyR",
       "KeyV",
       "KeyU",
-      "KeyN",
+      "KeyO",
     ].includes(event.code)
   ) {
     event.preventDefault();
   }
-  if (event.code === "KeyU" || event.code === "KeyN") {
+  if (event.code === "KeyU" || event.code === "KeyO") {
     scene.hudUntil = performance.now() + 500;
   }
 }
@@ -672,7 +671,7 @@ export function createInput(ctx) {
       }
       ctx.held.delete(event.code);
       ctx.gridKeysAtOpen.delete(event.code);
-      if (["KeyR", "KeyV", "KeyU", "KeyN"].includes(event.code)) {
+      if (["KeyV", "KeyU", "KeyO"].includes(event.code)) {
         scene.hudUntil = performance.now() + 500;
       }
     });

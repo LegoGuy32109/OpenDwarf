@@ -5,6 +5,7 @@ import {
   MINING_REFRESH_TICKS,
 } from "../shared/single-plane.js";
 import { OPEN, readTile } from "../shared/terrain.js";
+import { PLAYER_SIZE } from "../shared/locomotion.js";
 import { highlightedTile } from "../shared/target.js";
 import { inReach } from "../shared/reach.js";
 import { hasItemTag } from "../shared/items.js";
@@ -13,10 +14,11 @@ import { heldDisplay } from "./display.js";
 import {
   actionDirection,
   cameraInput,
+  inputDirection,
   openLevel,
   stickDirection,
 } from "./input-values.js";
-import { interact, placeAt, stopMining } from "./interact.js";
+import { interact, stopMining } from "./interact.js";
 import {
   aimGesture,
   armGesture,
@@ -27,15 +29,17 @@ import {
 
 /** @typedef {import('./client-context.js').Context} Context */
 /** @typedef {import('../shared/world.js').Tile} Tile */
-/** @typedef {{source:string,item:string,target:Tile|null,facing:{x:number,y:number},tick:number}} ActionState */
+/** @typedef {{target:Tile|null,facing:{x:number,y:number},tick:number}} MiningState */
+/** @typedef {MiningState & {source:string,item:string}} ActionState */
 /** @type {WeakMap<Context,ActionState>} */
 const states = new WeakMap();
+/** @type {WeakMap<Context,MiningState>} */
+const movementMining = new WeakMap();
 
 /** Shared item capabilities govern every input device. @param {string} kind */
 export function actionCapabilities(kind) {
   return {
     aim: hasItemTag(kind, "throwable") || hasItemTag(kind, "aimable"),
-    place: hasItemTag(kind, "placeable"),
     mine: hasItemTag(kind, "mineable-tool"),
   };
 }
@@ -65,6 +69,7 @@ function targetOf(ctx) {
 /** A press may be consumed by an explicit pickup or panel interaction. @param {Context} ctx @param {string} source @param {number} [x] @param {number} [y] */
 export function pressAction(ctx, source, x = 0, y = 0) {
   if (states.has(ctx) || ctx.scene.chatOpen || ctx.scene.menu) return;
+  cancelMovementMining(ctx);
   if (interact(ctx)) return;
   if (
     ctx.scene.viewMode !== "entity" ||
@@ -85,6 +90,7 @@ export function pressAction(ctx, source, x = 0, y = 0) {
 /** Interruptions consume the armed action without placing or throwing. @param {Context} ctx */
 export function cancelAction(ctx) {
   const state = states.get(ctx);
+  cancelMovementMining(ctx);
   states.delete(ctx);
   cancelGesture(gestureOf(ctx));
   if (state && actionCapabilities(state.item).mine) stopMining(ctx);
@@ -107,24 +113,68 @@ function validAction(ctx) {
   return state;
 }
 
-/** Poll aim each frame, refresh mining in world ticks, and retarget immediately on turns. @param {Context} ctx */
+/** @param {Context} ctx */
+function cancelMovementMining(ctx) {
+  if (movementMining.get(ctx)?.target) stopMining(ctx);
+  movementMining.delete(ctx);
+}
+
+/** Poll aim each frame and renew active mining in world ticks. @param {Context} ctx */
 export function updateAction(ctx) {
   const state = validAction(ctx);
-  if (!state) return;
+  if (!state) {
+    updateMovementMining(ctx);
+    return;
+  }
   const capabilities = actionCapabilities(state.item);
-  const gesture = gestureOf(ctx);
   if (capabilities.aim && state.source !== "pointer") {
     const aim = cameraInput(ctx);
-    aimGesture(gesture, stickDirection(aim.x, aim.y, 0.18));
+    aimGesture(gestureOf(ctx), stickDirection(aim.x, aim.y, 0.18));
   }
   ctx.scene.aim = actionDirection(ctx);
-  if (!capabilities.mine) return;
+  if (capabilities.mine) updateMining(ctx, state, ctx.scene.aim, targetOf(ctx));
+}
+
+/** Initiate mining only when movement reaches the face of its target tile. @param {Context} ctx */
+function updateMovementMining(ctx) {
+  const { world, localId, viewMode, chatOpen } = ctx.scene;
+  const player = world.players[localId];
+  const direction = inputDirection(ctx);
+  if (
+    !player || viewMode !== "entity" || chatOpen || openLevel(ctx) !== null ||
+    world.planeZ === undefined || !actionCapabilities(heldDisplay(ctx)).mine ||
+    (!direction.x && !direction.y)
+  ) return cancelMovementMining(ctx);
+
+  const facing = stickDirection(direction.x, direction.y, 0.18);
+  const target = highlightedTile(player, facing, player.z, world);
+  // Locomotion splits a tick into movements no wider than 0.04 tiles.
+  const contact = (1 + (player.size ?? PLAYER_SIZE)) / 2 + 0.04;
+  if (
+    !target || Math.abs(target.x - player.x) >= contact ||
+    Math.abs(target.y - player.y) >= contact ||
+    readTile(world, target.x, target.y, target.z) === OPEN
+  ) return cancelMovementMining(ctx);
+
+  let state = movementMining.get(ctx);
+  if (!state) {
+    state = { target: null, facing, tick: -Infinity };
+    movementMining.set(ctx, state);
+    registerActionCancellation(ctx, () => cancelAction(ctx));
+  }
+  updateMining(ctx, state, facing, target);
+}
+
+/** @param {Context} ctx @param {MiningState} state @param {{x:number,y:number}} facing @param {Tile|null} target */
+function updateMining(ctx, state, facing, target) {
   const { world, localId, visibility } = ctx.scene;
   const player = world.players[localId];
-  const facing = actionDirection(ctx);
   const turned = facing.x !== state.facing.x || facing.y !== state.facing.y;
-  if (turned) {
-    stopMining(ctx);
+  const changedContact = movementMining.get(ctx) === state && state.target &&
+    (!target || state.target.x !== target.x || state.target.y !== target.y ||
+      state.target.z !== target.z);
+  if (turned || changedContact) {
+    if (state.target) stopMining(ctx);
     state.target = null;
     state.tick = -Infinity;
     state.facing = facing;
@@ -143,7 +193,7 @@ export function updateAction(ctx) {
     state.target = null;
     state.tick = -Infinity;
   }
-  const candidate = state.target ?? targetOf(ctx);
+  const candidate = state.target ?? target;
   if (
     !candidate ||
     readTile(world, candidate.x, candidate.y, candidate.z) === OPEN ||
@@ -180,9 +230,6 @@ export function releaseAction(ctx, source) {
       dx: release.direction.x,
       dy: release.direction.y,
     });
-  } else if (release.result === "tap" && capabilities.place) {
-    const target = targetOf(ctx);
-    if (target) placeAt(ctx, target);
   }
   ctx.scene.aim = actionDirection(ctx);
 }

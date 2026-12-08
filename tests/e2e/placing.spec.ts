@@ -4,13 +4,12 @@ import { openWorld, readWorld } from "./world.ts";
 import { expect, test } from "./fixtures.ts";
 import { type Page } from "@playwright/test";
 import { evidenceShot } from "./evidence.ts";
-import { ready, tapUi, uiRect } from "./ui.ts";
+import { ready, tapUi } from "./ui.ts";
 type Stack = {
   kind: string;
   count: number;
 };
 const OPEN = 1;
-const STONE = 2;
 // The authored ore row is at y 1 of level 1, with stone at x 2. Row y 2 is open floor.
 const ROW_Y = 1;
 const od = (page: Page) => readWorld(page, (__world) => __world.scene.localId);
@@ -44,7 +43,7 @@ async function interactAim(page: Page, _key: string) {
   await page.keyboard.press("Space");
 }
 test(
-  "a guest places stone and the host sees it",
+  "the host refuses stone placement from a guest",
   { tag: "@smoke" },
   async ({ browser }) => {
     const host = await browser.newPage();
@@ -112,18 +111,15 @@ test(
       readWorld(guest, (w) => w.scene.world.players[w.scene.localId].facing)
     ).toEqual({ x: 1, y: 0 });
     await interactAim(guest, "l");
-    await expect.poll(() => tile(host, 6, 3)).toBe(STONE);
-    await expect.poll(() => tile(guest, 6, 3)).toBe(STONE);
-    await expect.poll(() => stones(guest)).toBe(1);
-    await evidenceShot(guest, "guest-placed-stone");
-    // A place out of the guest's reach is refused by the host.
+    expect(await tile(host, 6, 3)).toBe(OPEN);
     await readWorld(
       guest,
-      (__world) => __world.send({ type: "place", x: 9, y: 3, z: 1 }),
+      (__world) => __world.send({ type: "place", x: 6, y: 3, z: 1 }),
     );
-    await expect.poll(() => notice(guest)).toBe("out of reach");
-    expect(await tile(host, 9, 3)).toBe(OPEN);
-    expect(await stones(guest)).toBe(1);
+    await expect.poll(() => notice(guest)).toBe("stone placement disabled");
+    expect(await tile(host, 6, 3)).toBe(OPEN);
+    expect(await tile(guest, 6, 3)).toBe(OPEN);
+    expect(await stones(guest)).toBe(2);
     await Promise.all([host.close(), guest.close()]);
   },
 );
@@ -134,14 +130,18 @@ test.describe("phone interact button", () => {
     isMobile: true,
     hasTouch: true,
   });
-  test("shows the stone icon while stone is held", async ({ page }) => {
+  test("the bag tile shows the stone icon while stone is held", async ({ page }) => {
     await startHost(page);
     await evidenceShot(page, "interact-pickaxe-icon");
     await give(page, "stone", 4);
     await tapUi(page, "btn:bag");
     await tapUi(page, "slot:stone");
     await tapUi(page, "btn:bag-close");
-    await uiRect(page, "btn:interact");
+    expect(
+      await readWorld(page, (w) => w.ui.layout().byId.get("btn:bag")?.item),
+    ).toBe(
+      "stone",
+    );
     await evidenceShot(page, "interact-stone-icon");
   });
 });

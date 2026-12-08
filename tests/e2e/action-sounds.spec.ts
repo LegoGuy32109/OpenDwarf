@@ -1,7 +1,7 @@
 import { facePlayer } from "./world.ts";
 import type { Page } from "@playwright/test";
 import { worldBuilder } from "../../src/shared/world-builder.js";
-import { OPEN, STONE } from "../../src/shared/terrain.js";
+import { OPEN } from "../../src/shared/terrain.js";
 import { evidenceShot } from "./evidence.ts";
 import { expect, test } from "./fixtures.ts";
 import { waitTicks } from "./time.ts";
@@ -88,7 +88,7 @@ test("guest action sounds follow host acceptance exactly once, and refusals stay
     sale: { kind: "coal" },
   };
   const sellStone = { ...sell, sale: { kind: "stone" } };
-  await refuse(guest, place, "stone");
+  await refuse(guest, place, "placement disabled");
   await refuse(guest, pickup, "nothing");
   await refuse(guest, sellStone, "does not buy");
   expect(await actionSounds(guest)).toEqual([]);
@@ -110,9 +110,9 @@ test("guest action sounds follow host acceptance exactly once, and refusals stay
       (world) => world.scene.world.chunks.get("0,0")?.[256 + 4 * 16 + 6],
     )
   )
-    .toBe(STONE);
-  await expect.poll(() => inventory(guest, "stone")).toBe(1);
-  await refuse(guest, place, "not open");
+    .toBe(OPEN);
+  await expect.poll(() => inventory(guest, "stone")).toBe(2);
+  await refuse(guest, place, "placement disabled");
 
   await dropItems(host, 5, 5, "coal", 1, 1);
   expect(await send(guest, pickup)).toBe(true);
@@ -127,7 +127,6 @@ test("guest action sounds follow host acceptance exactly once, and refusals stay
   // Allow reliable sound delivery and prove there is no duplicate remote echo.
   await waitTicks(guest, 20);
   expect(await actionSounds(guest)).toEqual([
-    { tags: ["place", "stone"], own: true, muffled: false },
     { tags: ["pickup"], own: true, muffled: false },
     { tags: ["sell"], own: true, muffled: false },
   ]);

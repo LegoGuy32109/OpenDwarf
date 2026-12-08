@@ -15,7 +15,7 @@ test.use({
   hasTouch: true,
   isMobile: true,
 });
-test("real portrait drag throws once while moving, center cancels, and touch release places", async ({ page: host, context }) => {
+test("real portrait drag throws once while moving and taps or a return to center spend nothing", async ({ page: host, context }) => {
   await openWorld(host, "/?harness=1&safe=47,0,34,0");
   await ready(host);
   const guest = await context.newPage();
@@ -108,6 +108,7 @@ test("real portrait drag throws once while moving, center cancels, and touch rel
   await waitTicks(guest, 3);
   expect(await count(guest, "stone")).toBe(4);
   await touch("touchEnd", []);
-  await expect.poll(() => count(guest, "stone")).toBe(3);
-  await evidenceShot(guest, "134-portrait-release-wall");
+  await waitTicks(guest, 3);
+  expect(await count(guest, "stone")).toBe(4);
+  await evidenceShot(guest, "simple-portrait-throw-only");
 });

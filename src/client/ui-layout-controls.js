@@ -29,12 +29,13 @@ export function layoutControls(ctx) {
   const gap = 8;
   const gutter = 12;
   const small = Math.min(56, 44 * s, width * 0.15);
+  const itemSize = small + 8;
   const rowY = bottom - gutter - small;
   // The world pickup grid reaches below the entity. Keep its cells above a
   // compact action footer instead of covering them with the broad action zone.
   const regionHeight = view.pickupOpen
     ? Math.max(small, Math.min(72, H * 0.12))
-    : Math.min(240 * s, H * (view.bag?.open || view.shop?.open ? 0.28 : 0.48));
+    : Math.min(240 * s, H * (view.bag?.open || view.shop?.open ? 0.28 : 0.44));
   const regionY = Math.max(
     top + small + 2 * gutter,
     bottom - gutter - regionHeight,
@@ -43,7 +44,7 @@ export function layoutControls(ctx) {
   const usable = width - 2 * gutter - Math.min(56, width * 0.15) - gap;
   const moveW = (usable - gap) * (W > H ? 0.46 : 0.40);
   const actionX = left + gutter + moveW + gap;
-  const actionW = usable - moveW - gap;
+  const actionW = right - gutter - actionX;
   const radius = Math.min(64 * s, moveW * 0.48, H * 0.16);
   const moveRect = box(left + gutter, regionY, moveW, regionH);
   const actionRect = box(actionX, regionY, actionW, regionH);
@@ -70,8 +71,6 @@ export function layoutControls(ctx) {
     cx: actionX + actionW / 2,
     cy: regionY + regionH / 2,
     r: Math.min(actionW, regionH) / 2,
-    glyph: "item",
-    item: view.held ?? PICKAXE,
   });
   /** @param {string} id @param {number} x @param {number} y @param {number} size @param {Partial<UiElement>} extra */
   function button(id, x, y, size, extra) {
@@ -82,7 +81,7 @@ export function layoutControls(ctx) {
       kind: "round",
       rect,
       hit: true,
-      round: true,
+      round: false,
       act: "down",
       cx: x + size / 2,
       cy: y + size / 2,
@@ -91,17 +90,35 @@ export function layoutControls(ctx) {
     });
   }
   button("btn:chat", left + gutter, rowY, small, { glyph: "chat" });
-  button("btn:bag", right - gutter - small, rowY, small, {
-    glyph: "bag",
+  const itemRect = box(
+    right - gutter - itemSize,
+    bottom - gutter - itemSize,
+    itemSize,
+    itemSize,
+  );
+  controlRects.push(itemRect);
+  add({
+    id: "btn:bag",
+    kind: "icon",
+    rect: itemRect,
+    hit: true,
+    act: "down",
+    item: view.held ?? PICKAXE,
     on: Boolean(view.bagOpenButton),
   });
   const stamina = view.stamina ?? { value: 1, on: false, locked: false };
-  button("btn:sprint", right - gutter - small, rowY - gap - small, small, {
-    glyph: "sprint",
-    on: stamina.on,
-    locked: stamina.locked,
-    fill: stamina.value,
-  });
+  button(
+    "btn:sprint",
+    right - gutter - small,
+    itemRect.y - gap - small,
+    small,
+    {
+      glyph: "sprint",
+      on: stamina.on,
+      locked: stamina.locked,
+      fill: stamina.value,
+    },
+  );
   button("btn:menu", (left + right - small) / 2, top + gutter, small, {
     text: "ESC",
     scale: ts,

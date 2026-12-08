@@ -134,7 +134,8 @@ test("host owns guest throwing, visible flight, consumption and ordinary landing
     async () =>
       await readWorld(
         guest,
-        (world) => world.scene.notice?.text.includes("play plane") ?? false,
+        (world) =>
+          world.scene.notice?.text.includes("placement disabled") ?? false,
       ),
   );
   expect(await count(guest, "coin")).toBe(2);

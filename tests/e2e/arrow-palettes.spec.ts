@@ -200,10 +200,10 @@ test("world renderer uses both pixel arrows, throwing priority, custom palettes 
       shades: shades.size,
     };
   });
-  expect(result.movement).toBeGreaterThan(0);
+  expect(result.movement).toBe(0);
   expect(result.throwing).toBeGreaterThan(0);
   expect(result.priority).toBe(0);
-  expect(result.both).toBeGreaterThan(0);
+  expect(result.both).toBe(0);
   expect(result.palette).toBeGreaterThan(0);
   expect(result.alphas).toEqual([0, 255]);
   expect(result.shades).toBeGreaterThan(2);

@@ -9,8 +9,6 @@
 
 import { highlightedTile } from "../shared/target.js";
 import { cancelMining } from "../shared/mining.js";
-import { seesFrom } from "../shared/reach.js";
-import { placeStone } from "../shared/placing.js";
 import { pickUp, pickupLine } from "../shared/items.js";
 import { traderAt } from "../shared/shop.js";
 import {
@@ -114,40 +112,6 @@ export function interact(ctx) {
     return true;
   }
   return false;
-}
-
-/** @param {Context} ctx @param {import("../shared/world.js").Tile} target */
-export function placeAt(ctx, target) {
-  const { scene } = ctx;
-  if (ctx.isAdmin) {
-    ctx.guest?.send({ type: "place", ...target });
-  } else {
-    if (ctx.simulation) {
-      ctx.simulation.enqueue(
-        scene.localId,
-        { type: "place", ...target },
-        (result) => {
-          if (result.ok) ctx.sounds.own(["place", "stone"], target);
-          else flash(ctx, String(result.reason));
-        },
-      );
-      return true;
-    }
-    const result = placeStone(
-      scene.world,
-      scene.localId,
-      target,
-      ownSees(ctx),
-    );
-    if (result.ok) ctx.sounds.own(["place", "stone"], target);
-    else flash(ctx, result.reason);
-  }
-}
-
-/** The local player's sight as the reach checks take it. @param {Context} ctx */
-function ownSees(ctx) {
-  const { scene } = ctx;
-  return seesFrom(scene.visibility.visible, scene.viewMode === "master");
 }
 
 /** Stop the local player's mining. The host also cancels it on its own checks. @param {Context} ctx */

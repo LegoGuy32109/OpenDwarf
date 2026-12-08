@@ -234,7 +234,7 @@ test("actions enqueued by a result callback run on the following tick", () => {
   sim.advanceTicks();
   assertEquals(sim.world.players.host.name, "Second");
 });
-test("headless mining, pickup, holding, and placing use one authoritative runner", () => {
+test("headless mining and pickup succeed while the authoritative runner refuses placement", () => {
   const sim = createSimulation(
     small().tile({ x: 5, y: 4, z: 1 }, STONE).definition(),
   );
@@ -248,11 +248,11 @@ test("headless mining, pickup, holding, and placing use one authoritative runner
   sim.enqueue("host", { type: "hold", kind: "stone" });
   sim.enqueue("host", { type: "place", x: 5, y: 4, z: 1 });
   sim.advanceTicks();
-  assertEquals(readTile(sim.world, 5, 4, 1), STONE);
-  assertEquals(inventoryOf(sim.world.players.host), [{
-    kind: "pickaxe",
-    count: 1,
-  }]);
+  assertEquals(readTile(sim.world, 5, 4, 1), OPEN);
+  assertEquals(inventoryOf(sim.world.players.host), [
+    { kind: "pickaxe", count: 1 },
+    { kind: "stone", count: 1 },
+  ]);
 });
 test("headless patrols, movement, stamina, and lifetimes progress entirely by ticks", () => {
   const sim = createSimulation(

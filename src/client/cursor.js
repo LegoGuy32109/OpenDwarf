@@ -70,32 +70,12 @@ export function localCursor(scene) {
   return { tile: at, held, preview, ...cursorParams(held, preview) };
 }
 
-/** Movement first, throwing last so aiming wins where their pixels overlap.
- * @param {Pick<Scene,"localId"|"actionGesture"|"movementInput">} scene
+/** The local aim arrow exists only during an eligible throw gesture.
+ * @param {Pick<Scene,"localId"|"actionGesture">} scene
  * @param {import('../shared/world.js').Player} player
  */
 export function directionMarkers(scene, player) {
-  const local = player.id === scene.localId;
-  const input = local ? scene.movementInput : undefined;
-  const moving = input
-    ? Boolean(input.x || input.y)
-    : Boolean(player.move || player.vx || player.vy);
-  const markers = [];
-  if (moving) {
-    const direction = input ?? player.facing ??
-      (player.move
-        ? {
-          x: Math.sign(player.move.target.x - player.move.origin.x),
-          y: Math.sign(player.move.target.y - player.move.origin.y),
-        }
-        : { x: Math.sign(player.vx ?? 0), y: Math.sign(player.vy ?? 0) });
-    if (direction.x || direction.y) {
-      markers.push({ ...direction, aiming: false });
-    }
-  }
-  if (local && scene.actionGesture?.aiming) {
-    const { x, y } = scene.actionGesture;
-    if (x || y) markers.push({ x, y, aiming: true });
-  }
-  return markers;
+  if (player.id !== scene.localId || !scene.actionGesture?.aiming) return [];
+  const { x, y } = scene.actionGesture;
+  return x || y ? [{ x, y, aiming: true }] : [];
 }

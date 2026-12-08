@@ -72,13 +72,9 @@ test("master view redraws a mined tile, a placed tile and ignores level keys on 
   await evidenceShot(page, "mesh-cache-after-mining");
   await writeTile(page, x, y, z, STONE);
   expect(await picture(page)).toEqual(original);
-  await page.keyboard.press("r");
+  await page.keyboard.press("v");
   await expect.poll(() => readWorld(page, (__world) => __world.scene.viewZ))
     .toBe(z);
   const above = await picture(page);
   expect(above).toEqual(original);
-  await page.keyboard.press("v");
-  await expect.poll(() => readWorld(page, (__world) => __world.scene.viewZ))
-    .toBe(z);
-  expect(await picture(page)).toEqual(original);
 });

@@ -191,24 +191,37 @@ export function layoutStatus(ctx) {
 }
 
 /**
- * Top right, below the buttons: the held item, then the display status.
+ * Bottom-right held item on desktop and top-right display status.
  * @param {LayoutContext} ctx
  * @param {Pick<ReturnType<typeof import('./ui-layout-hud.js').layoutStatus>, "fullscreenSize">} input
  */
 export function layoutHeld(ctx, input) {
-  const { view, s, ts, cw, pitch, edge, safeRect, left, right, top, add, box } =
-    ctx;
+  const {
+    view,
+    s,
+    ts,
+    cw,
+    pitch,
+    edge,
+    safeRect,
+    left,
+    right,
+    top,
+    bottom,
+    touch,
+    add,
+    box,
+  } = ctx;
   const { fullscreenSize } = input;
-  let rightY = top + edge + fullscreenSize + 6 * s;
-  if (view.held) {
-    const size = 44 * s;
+  const rightY = top + edge + fullscreenSize + 6 * s;
+  if (view.held && !touch) {
+    const size = 52 * s;
     add({
       id: "icon:held",
       kind: "icon",
-      rect: box(right - edge - size, rightY, size, size),
+      rect: box(right - edge - size, bottom - edge - size, size, size),
       item: view.held,
     });
-    rightY += size + 6 * s;
   }
   const displayText = ascii(view.displayStatus ?? "");
   if (displayText) {

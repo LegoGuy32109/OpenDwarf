@@ -20,7 +20,6 @@ import {
 import { cancelMining, holdMining, startMining, stepMining } from "./mining.js";
 import { startThrow, stepThrows } from "./throws.js";
 import { decodeControl } from "./control-wire.js";
-import { placeStone } from "./placing.js";
 import { pickUp, pickupLine } from "./items.js";
 import { setHeldItem } from "./held-item.js";
 import { createConversations } from "./npc-conversation.js";
@@ -205,9 +204,7 @@ export function createSimulation(definition, options = {}) {
       cancelMining(world, id);
       return { ok: true };
     },
-    "place": (id, _message, tile) => {
-      return placeStone(world, id, tile, sees(id));
-    },
+    "place": () => ({ ok: false, reason: "stone placement disabled" }),
     "hold": (id, message) => {
       return setHeldItem(world, id, String(message.kind));
     },

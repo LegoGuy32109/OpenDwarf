@@ -33,7 +33,7 @@ shell code needs `bun run deploy`. See
 | Move and retain facing     | ESDF                     | left stick            |
 | Sprint                     | H                        | RUN above bag         |
 | Aim an armed coin or stone | IJKL while holding Space | drag action button    |
-| Zoom                       | U/N, mouse wheel         | pinch                 |
+| Zoom                       | U/O, mouse wheel         | pinch                 |
 | Mine                       | hold Space with pickaxe  | hold action button    |
 | Place or throw             | release Space            | release action button |
 | Inventory                  | B                        | bag at bottom right   |
