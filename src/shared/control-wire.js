@@ -9,6 +9,7 @@ import {
 } from "./wire-parse.js";
 import { WORLD_TOP } from "./terrain.js";
 import { isItemKind } from "./items.js";
+import { MAX_HOTBAR_SLOTS } from "./hotbar.js";
 
 /** @param {unknown} value @param {number} min @param {number} max */
 const integer = (value, min, max) =>
@@ -46,6 +47,13 @@ const RULES = {
   "mine-cancel": () => true,
   pickup: (value) => text(value.kind, 24) && coordinates(value),
   hold: (value) => isItemKind(value.kind),
+  "hotbar-select": (value) => integer(value.slot, 0, MAX_HOTBAR_SLOTS - 1),
+  "hotbar-assign": (value) =>
+    integer(value.slot, 0, MAX_HOTBAR_SLOTS - 1) && isItemKind(value.kind),
+  "sword-prepare": () => true,
+  "sword-cancel": () => true,
+  "sword-release": (value) =>
+    value.octant === null || integer(value.octant, 0, 7),
   talk: (value) =>
     identifier(value.npc) && identifier(value.choice, 24) &&
     (value.sale === undefined || saleRequest(value.sale)),

@@ -9,7 +9,7 @@
 
 import { highlightedTile } from "../shared/target.js";
 import { cancelMining } from "../shared/mining.js";
-import { pickUp, pickupLine } from "../shared/items.js";
+import { hasItemTag, pickUp, pickupLine } from "../shared/items.js";
 import { traderAt } from "../shared/shop.js";
 import {
   isPickupGridOpen,
@@ -18,7 +18,7 @@ import {
   selectedStack,
 } from "./pickup-grid.js";
 import { flash } from "./client-actions.js";
-import { droppedHere } from "./display.js";
+import { droppedHere, heldDisplay } from "./display.js";
 import { actionDirection, shopDirection } from "./input-values.js";
 import { pickupGridStacks } from "./pickup-grid-view.js";
 
@@ -92,6 +92,7 @@ export function interact(ctx) {
     scene.world,
   );
   if (!target) {
+    if (hasItemTag(heldDisplay(ctx), "melee")) return false;
     flash(ctx, "Nothing to mine there");
     return true;
   }

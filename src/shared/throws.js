@@ -93,9 +93,9 @@ function entityHit(shot, distance, player) {
 }
 
 /** Grid traversal checks every crossed wall and both sides of an exact corner.
- * @param {World} world @param {ThrownItem} shot @param {number} distance
+ * @param {World} world @param {Pick<ThrownItem,"x"|"y"|"z"|"dx"|"dy">} shot @param {number} distance
  */
-function wallHit(world, shot, distance) {
+export function wallHit(world, shot, distance) {
   let x = centerTile(shot.x), y = centerTile(shot.y);
   const sx = Math.sign(shot.dx), sy = Math.sign(shot.dy);
   const open = (/** @type {number} */ tx, /** @type {number} */ ty) => {

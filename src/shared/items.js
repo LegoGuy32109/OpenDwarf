@@ -35,6 +35,7 @@ export const COIN = "coin";
 export const DROP_SIZE = 0.625;
 /** The item kind that lets an entity mine while it is held. */
 export const PICKAXE = "pickaxe";
+export const STONE_SWORD = "stone sword";
 
 /**
  * Every item kind with its row in the item sprite sheet `public/assets/items.png`.
@@ -60,6 +61,7 @@ export const ITEM_KINDS = Object.freeze([
   { kind: "emerald", name: "emerald", frame: 7, tags: [] },
   { kind: COIN, name: "coin", frame: 8, tags: ["throwable"] },
   { kind: PICKAXE, name: "pickaxe", frame: 9, tags: ["mineable-tool"] },
+  { kind: STONE_SWORD, name: "stone sword", frame: 10, tags: ["melee"] },
 ]);
 
 /** Number of 16×16 frames in the item sprite sheet. */

@@ -81,6 +81,9 @@ const PLAYER_OPTIONAL = {
   viewMotion: (value) => movement(value, true),
   npc: boolean,
   role: (value) => ROLES.includes(/** @type {string} */ (value)),
+  monster: (value) => value === "zombie" || value === "skeleton",
+  hitTick: counter,
+  health: (value) => counter(value, 1000),
   free: boolean,
   size: (value) => finite(value, 0.01, 4),
   vx: (value) => finite(value, -10, 10),
@@ -108,6 +111,13 @@ export function encodeMotionPlayers(players) {
       ...(value.viewMotion ? { viewMotion: value.viewMotion } : {}),
       ...(value.npc !== undefined ? { npc: value.npc } : {}),
       ...(value.role !== undefined ? { role: value.role } : {}),
+      ...(value.monster
+        ? {
+          monster: value.monster,
+          health: value.health,
+          ...(value.hitTick === undefined ? {} : { hitTick: value.hitTick }),
+        }
+        : {}),
       ...(value.free !== undefined ? { free: value.free } : {}),
       ...(value.size !== undefined ? { size: value.size } : {}),
       ...(value.vx !== undefined ? { vx: value.vx } : {}),

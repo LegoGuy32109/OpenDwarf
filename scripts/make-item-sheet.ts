@@ -5,7 +5,7 @@
 //
 // The sheet is one column of 16×16 frames, in the order of `ITEM_KINDS` in
 // src/shared/items.js: stone, coal, iron ore, gold ore, lapis, redstone,
-// diamond, emerald, coin, pickaxe. Every frame comes from the Excalibur
+// diamond, emerald, coin, pickaxe, stone sword. Most frames come from the Excalibur
 // resource pack in art/excalibur/item/ (see the README's credits); the coin is
 // the emerald with its hue turned to gold. The decal sheet is one column of
 // Excalibur's ten destroy stages, art/excalibur/block/destroy_stage_0-9.png.
@@ -37,10 +37,10 @@ const EXCALIBUR_ITEMS: Record<string, string> = {
   "emerald": "emerald.png",
   "pickaxe": "stone_pickaxe.png",
 };
-/** Paste an art file into a kind's frame; `extra` are magick options applied to it. */
+/** Paste an art file into a kind's frame. */
 async function paste(kind: string, file: string, extra: string[] = []) {
   const read = await runCommand("magick", [
-    `art/excalibur/item/${file}`,
+    file,
     ...extra,
     "-depth",
     "8",
@@ -50,10 +50,14 @@ async function paste(kind: string, file: string, extra: string[] = []) {
   sheet.set(read.stdout, frameOf(kind) * SIZE * SIZE * 4);
 }
 for (const [kind, file] of Object.entries(EXCALIBUR_ITEMS)) {
-  await paste(kind, file);
+  await paste(kind, `art/excalibur/item/${file}`);
 }
 // The coin for now: the emerald, its hue turned to gold.
-await paste("coin", "emerald.png", ["-modulate", "115,120,50"]);
+await paste("coin", "art/excalibur/item/emerald.png", [
+  "-modulate",
+  "115,120,50",
+]);
+await paste("stone sword", "art/items/stone_sword.png");
 
 const status = await runCommand("magick", [
   "-size",

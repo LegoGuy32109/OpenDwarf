@@ -63,6 +63,8 @@ export async function startApp(startup = {}) {
             seed,
           })),
       {
+        combat: !params.has("harness") || params.has("combat"),
+        onCombatChange: () => ctx.host?.publish(),
         onPickup(id, tile, kind, count) {
           const line = pickupLine(kind, count);
           if (id === scene.localId) {

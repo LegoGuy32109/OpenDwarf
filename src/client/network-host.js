@@ -7,6 +7,7 @@ import { visibleThrows as flightView } from "./host-action-view.js";
 import { build } from "./build.js";
 import { droppedEntries, droppedItems, inventoryOf } from "../shared/items.js";
 import { heldItem, miningEntries } from "../shared/mining.js";
+import { hotbarView } from "../shared/hotbar.js";
 import { chunkCoord, drainTileChanges } from "../shared/terrain.js";
 import {
   createPendingReveal,
@@ -132,7 +133,10 @@ export function startHost(scene, session, sounds = {}) {
       scene.visibility.sample = "";
       for (const connection of peers.values()) connection.reveal(changes);
     }
-    for (const connection of peers.values()) connection.tick();
+    if (peers.size) {
+      const swings = scene.swings ?? [];
+      for (const connection of peers.values()) connection.tick(swings);
+    }
     musicHeartbeat();
     const events = drainSounds(scene.world);
     if (!events.length) return;
@@ -179,6 +183,8 @@ export function startHost(scene, session, sounds = {}) {
     let lastInventory = "";
     /** The held item this peer was last told about. */
     let lastHeld = "";
+    let lastHotbar = "";
+    let lastSwings = "[]";
     /** The host tracks stamina, so a guest cannot sprint without it. */
     let stamina = createStamina();
     /** @type {ReturnType<typeof setTimeout>|null} */
@@ -348,6 +354,11 @@ export function startHost(scene, session, sounds = {}) {
           "mine-cancel",
           "place",
           "hold",
+          "hotbar-select",
+          "hotbar-assign",
+          "sword-prepare",
+          "sword-cancel",
+          "sword-release",
           "pickup",
           "talk",
           "message",
@@ -385,7 +396,10 @@ export function startHost(scene, session, sounds = {}) {
                 reason: result.reason,
               });
             }
-            publish();
+            if (
+              message.type !== "sword-prepare" &&
+              message.type !== "sword-cancel"
+            ) publish();
           },
         );
         return;
@@ -412,6 +426,8 @@ export function startHost(scene, session, sounds = {}) {
       deadline.start(attempt);
       joined = true;
       lastSequence = 0;
+      lastHotbar = "";
+      lastSwings = "[]";
       lastThrows =
         lastMining =
         lastItems =
@@ -710,6 +726,32 @@ export function startHost(scene, session, sounds = {}) {
         lastHeld = held;
         channel.send(JSON.stringify({ type: "held", kind: held }));
       }
+      const hotbar = hotbarView(player);
+      if (hotbar) {
+        const signature = JSON.stringify(hotbar);
+        if (signature !== lastHotbar) {
+          lastHotbar = signature;
+          channel.send(`{"type":"hotbar","bar":${signature}}`);
+        }
+      }
+    }
+
+    /** @param {import("../shared/melee.js").Swing[]} swings */
+    function sendSwings(swings) {
+      if (!joined || channel?.readyState !== "open") return;
+      const world = scene.world;
+      const entries = swings.filter((entry) => {
+        const source = world.players[entry.id];
+        return source && (entry.id === playerId || mode === "master" ||
+          sight.visible.has(
+            tileKey(centerTile(source.x), centerTile(source.y), source.z),
+          ));
+      });
+      const signature = JSON.stringify(entries);
+      if (signature !== lastSwings) {
+        lastSwings = signature;
+        channel.send(`{"type":"swings","entries":${signature}}`);
+      }
     }
 
     /**
@@ -758,9 +800,11 @@ export function startHost(scene, session, sounds = {}) {
       return flightView(scene.world, sight.visible, mode === "master");
     }
 
-    function tickPeer() {
+    /** @param {import("../shared/melee.js").Swing[]} swings */
+    function tickPeer(swings) {
       sendMining();
       sendItems();
+      sendSwings(swings);
       const throws = JSON.stringify(visibleThrows());
       if (throws !== lastThrows) {
         lastThrows = throws;

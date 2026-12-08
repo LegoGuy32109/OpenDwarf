@@ -1,0 +1,128 @@
+import { expect, test } from "./fixtures.ts";
+import { evidenceShot } from "./evidence.ts";
+import { waitFor, waitTicks } from "./time.ts";
+import { ready, tapUi, uiCenter, uiRect } from "./ui.ts";
+import { openWorld, placePlayer, readWorld } from "./world.ts";
+
+test("number keys swap through a gray fill and the ready sword attacks while standing still", async ({ page }) => {
+  await openWorld(page, "/?harness=1&combat=1");
+  await ready(page);
+  expect(await readWorld(page, (w) => w.ui.layout().byId.get("hotbar:0")?.text))
+    .toBe("1");
+  await page.keyboard.press("1");
+  await waitFor(page, () =>
+    readWorld(page, (w) => {
+      const cell = w.ui.layout().byId.get("hotbar:0");
+      return cell?.on === true && cell.fill !== undefined && cell.fill < 1 &&
+        w.ui.layout().byId.get("icon:held")?.item === "pickaxe";
+    }));
+  await waitFor(
+    page,
+    () =>
+      readWorld(
+        page,
+        (w) => w.ui.layout().byId.get("icon:held")?.item === "stone sword",
+      ),
+  );
+  await evidenceShot(page, "hotbar-keyboard");
+  await placePlayer(page, 8.3, 7, 1);
+  await waitFor(
+    page,
+    () => readWorld(page, (w) => !w.scene.world.players["monster-zombie"]),
+  );
+});
+
+test.describe("portrait guest", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test("touch assigns from the bag and a guest swing defeats the host's zombie", async ({ page: host, context }) => {
+    await openWorld(host, "/?harness=1&combat=1");
+    await ready(host);
+    const session = await readWorld(host, (w) => w.scene.sessionId);
+    const guest = await context.newPage();
+    await openWorld(guest, `/join/${session}?harness=1&safe=47,0,34,0`);
+    await ready(guest);
+    await waitFor(
+      guest,
+      () => readWorld(guest, (w) => w.scene.localId.startsWith("peer-")),
+    );
+    const id = await readWorld(guest, (w) => w.scene.localId);
+    await placePlayer(host, 9, 9, 1, id);
+    const bag = await uiRect(guest, "btn:bag");
+    const third = await uiRect(guest, "hotbar:2");
+    expect(bag.x - third.x - third.w).toBeGreaterThan(8);
+    expect(
+      await readWorld(guest, (w) => w.ui.layout().byId.get("hotbar:0")?.text),
+    ).toBeUndefined();
+    await tapUi(guest, "btn:bag");
+    await tapUi(guest, "slot:stone sword");
+    await tapUi(guest, "hotbar:2");
+    await waitFor(
+      guest,
+      () =>
+        readWorld(guest, (w) => w.scene.hotbarFeed?.slots[2] === "stone sword"),
+    );
+    expect(await readWorld(guest, (w) => w.scene.heldFeed)).toBe("pickaxe");
+    await tapUi(guest, "btn:bag");
+    await tapUi(guest, "hotbar:0");
+    await waitFor(
+      guest,
+      () => readWorld(guest, (w) => w.scene.heldFeed === "stone sword"),
+    );
+    await evidenceShot(guest, "hotbar-portrait");
+    const action = await uiCenter(guest, "btn:interact");
+    const cdp = await context.newCDPSession(guest);
+    const touch = (
+      type: "touchStart" | "touchMove" | "touchEnd",
+      touchPoints: { x: number; y: number }[],
+    ) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    await touch("touchStart", [action]);
+    await touch("touchMove", [{ x: action.x, y: action.y - 60 }]);
+    await waitFor(
+      guest,
+      () => readWorld(guest, (w) => w.scene.actionGesture?.y === -1),
+    );
+    await waitTicks(host, 2);
+    await placePlayer(host, 9, 7.75, 1, id);
+    await waitTicks(host, 6);
+    expect(
+      await readWorld(
+        host,
+        (w) => w.scene.world.players["monster-zombie"].health,
+      ),
+    ).toBe(3);
+    await touch("touchEnd", []);
+    await waitFor(
+      guest,
+      () =>
+        readWorld(
+          guest,
+          (w) =>
+            w.scene.swings?.some((s) =>
+              s.id === w.scene.localId && s.octant === 6
+            ) === true,
+        ),
+    );
+    await waitFor(
+      guest,
+      () =>
+        readWorld(
+          guest,
+          (w) => w.scene.world.players["monster-zombie"]?.health === 2,
+        ),
+    );
+    await waitFor(
+      host,
+      () => readWorld(host, (w) => !w.scene.world.players["monster-zombie"]),
+    );
+    await waitFor(
+      guest,
+      () => readWorld(guest, (w) => !w.scene.world.players["monster-zombie"]),
+    );
+    await waitTicks(guest, 2);
+  });
+});

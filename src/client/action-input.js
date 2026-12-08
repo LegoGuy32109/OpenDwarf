@@ -11,7 +11,8 @@ import { highlightedTile } from "../shared/target.js";
 import { inReach } from "../shared/reach.js";
 import { hasItemTag } from "../shared/items.js";
 import { registerActionCancellation } from "./action-cancellation.js";
-import { heldDisplay } from "./display.js";
+import { swingOctant } from "../shared/melee.js";
+import { displayedSwitch, heldDisplay } from "./display.js";
 import {
   actionDirection,
   cameraInput,
@@ -40,7 +41,9 @@ const movementMining = new WeakMap();
 /** Shared item capabilities govern every input device. @param {string} kind */
 export function actionCapabilities(kind) {
   return {
-    aim: hasItemTag(kind, "throwable") || hasItemTag(kind, "aimable"),
+    melee: hasItemTag(kind, "melee"),
+    aim: hasItemTag(kind, "melee") || hasItemTag(kind, "throwable") ||
+      hasItemTag(kind, "aimable"),
     mine: hasItemTag(kind, "mineable-tool"),
   };
 }
@@ -73,7 +76,7 @@ export function pressAction(ctx, source, x = 0, y = 0) {
   cancelMovementMining(ctx);
   if (interact(ctx)) return;
   if (
-    ctx.scene.viewMode !== "entity" ||
+    displayedSwitch(ctx) || ctx.scene.viewMode !== "entity" ||
     !ctx.scene.world.players[ctx.scene.localId]
   ) return;
   registerActionCancellation(ctx, () => cancelAction(ctx));
@@ -95,6 +98,9 @@ export function cancelAction(ctx) {
   states.delete(ctx);
   cancelGesture(gestureOf(ctx));
   if (state && actionCapabilities(state.item).mine) stopMining(ctx);
+  if (state && actionCapabilities(state.item).melee) {
+    sendAction(ctx, { type: "sword-cancel" });
+  }
   ctx.scene.aim = actionDirection(ctx);
 }
 
@@ -105,7 +111,7 @@ function validAction(ctx) {
   if (
     ctx.scene.chatOpen || openLevel(ctx) !== null ||
     ctx.scene.viewMode !== "entity" ||
-    heldDisplay(ctx) !== state.item ||
+    displayedSwitch(ctx) || heldDisplay(ctx) !== state.item ||
     !ctx.scene.world.players[ctx.scene.localId]
   ) {
     cancelAction(ctx);
@@ -134,6 +140,14 @@ export function updateAction(ctx) {
   }
   ctx.scene.aim = actionDirection(ctx);
   if (capabilities.mine) updateMining(ctx, state, ctx.scene.aim, targetOf(ctx));
+  if (
+    capabilities.melee &&
+    ctx.scene.world.tick - state.tick >= MINING_REFRESH_TICKS
+  ) {
+    if (sendAction(ctx, { type: "sword-prepare" })) {
+      state.tick = ctx.scene.world.tick;
+    }
+  }
 }
 
 /** Mine a solid tile that blocks the intended step, preferring the current tile. @param {Context} ctx */
@@ -143,7 +157,8 @@ function updateMovementMining(ctx) {
   const direction = inputDirection(ctx);
   if (
     !player || viewMode !== "entity" || chatOpen || openLevel(ctx) !== null ||
-    world.planeZ === undefined || !actionCapabilities(heldDisplay(ctx)).mine ||
+    world.planeZ === undefined || displayedSwitch(ctx) ||
+    !actionCapabilities(heldDisplay(ctx)).mine ||
     (!direction.x && !direction.y)
   ) return cancelMovementMining(ctx);
 
@@ -244,7 +259,16 @@ export function releaseAction(ctx, source) {
   const release = releaseGesture(gestureOf(ctx));
   states.delete(ctx);
   if (capabilities.mine) stopMining(ctx);
-  else if (release.result === "throw" && capabilities.aim) {
+  else if (capabilities.melee) {
+    if (release.result === "tap" || release.result === "throw") {
+      sendAction(ctx, {
+        type: "sword-release",
+        octant: release.result === "tap"
+          ? null
+          : swingOctant(release.direction.x, release.direction.y),
+      });
+    } else sendAction(ctx, { type: "sword-cancel" });
+  } else if (release.result === "throw" && capabilities.aim) {
     sendAction(ctx, {
       type: "throw",
       dx: release.direction.x,

@@ -33,6 +33,20 @@ import { createStamina, setSprint, stepStamina } from "./stamina.js";
 import { generateAround, generateInView } from "./generation.js";
 import { createChunkUnloader } from "./chunk-unload.js";
 import { recordSteps } from "./sound.js";
+import {
+  assignSlot,
+  equipFromBag,
+  finishSwitch,
+  selectSlot,
+  startHotbar,
+} from "./hotbar.js";
+import {
+  cancelPreparation,
+  MONSTER_HEALTH,
+  prepareSwing,
+  releaseSwing,
+  stepMelee,
+} from "./melee.js";
 
 /** @typedef {import('./world.js').World} World */
 /** @typedef {import('./world-builder.js').WorldDefinition} WorldDefinition */
@@ -111,11 +125,30 @@ export function registerWorldBehavior(id, factory) {
   }
   behaviors.set(id, factory);
 }
-/** @param {WorldDefinition} definition @param {{random?:()=>number,onPickup?:import('./items.js').AutoPickup}} [options] `random` picks NPC replies and thinking jitter */
+/** @param {WorldDefinition} definition @param {{random?:()=>number,onPickup?:import('./items.js').AutoPickup,combat?:boolean,onCombatChange?:()=>void}} [options] */
 export function createSimulation(definition, options = {}) {
   const built = buildWorld(definition);
   const { world } = built;
   definition = built.definition;
+  const combat = options.combat === true && world.planeZ !== undefined;
+  if (combat) {
+    const x = world.floorStyle === "spawn-room" ? 23 : 9;
+    const y = world.floorStyle === "spawn-room" ? 12 : 7;
+    for (
+      const [offset, monster]
+        of /** @type {const} */ ([[0, "zombie"], [1, "skeleton"]])
+    ) {
+      const player = enableLocomotion(addPlayer(world, `monster-${monster}`, {
+        x: x + offset,
+        y,
+        z: world.planeZ ?? 1,
+      }));
+      player.npc = true;
+      player.name = monster === "zombie" ? "Zombie" : "Skeleton";
+      player.monster = monster;
+      player.health = MONSTER_HEALTH[monster];
+    }
+  }
   const conversations = createConversations(world, options.random);
   /** @type {Map<string,{direction:{x:number,y:number},stamina:ReturnType<typeof createStamina>,visibility:ReturnType<typeof createVisibility>,master:boolean,sequence:number}>} */
   const actors = new Map();
@@ -206,8 +239,27 @@ export function createSimulation(definition, options = {}) {
     },
     "place": () => ({ ok: false, reason: "stone placement disabled" }),
     "hold": (id, message) => {
-      return setHeldItem(world, id, String(message.kind));
+      return combat
+        ? equipFromBag(world, world.players[id], String(message.kind))
+        : setHeldItem(world, id, String(message.kind));
     },
+    "hotbar-select": (id, message) =>
+      selectSlot(world, world.players[id], Number(message.slot)),
+    "hotbar-assign": (id, message) =>
+      assignSlot(
+        world,
+        world.players[id],
+        Number(message.slot),
+        String(message.kind),
+      ),
+    "sword-prepare": (id) => prepareSwing(world, world.players[id]),
+    "sword-cancel": (id) => cancelPreparation(world.players[id]),
+    "sword-release": (id, message) =>
+      releaseSwing(
+        world,
+        world.players[id],
+        message.octant === null ? null : Number(message.octant),
+      ),
     "pickup": (id, message, tile) => {
       const result = pickUp(world, id, tile, message.kind);
       return result.ok
@@ -236,10 +288,30 @@ export function createSimulation(definition, options = {}) {
       : undefined;
     if (!player) return { ok: false, reason: "unknown player" };
     if (
-      ["mine", "mine-hold", "throw", "place", "pickup", "hold"].includes(
+      [
+        "mine",
+        "mine-hold",
+        "throw",
+        "place",
+        "pickup",
+        "hold",
+        "hotbar-select",
+        "hotbar-assign",
+        "sword-prepare",
+        "sword-cancel",
+        "sword-release",
+      ].includes(
         String(message.type),
       ) && !decodeControl(message)
     ) return { ok: false, reason: "invalid action" };
+    if (
+      player.hotbar?.pending &&
+      ["mine", "mine-hold", "throw", "sword-prepare", "sword-release"].includes(
+        String(message.type),
+      )
+    ) {
+      return { ok: false, reason: "switching items" };
+    }
     const tile = /** @type {import("./world.js").Tile} */ ({
       x: message.x,
       y: message.y,
@@ -260,6 +332,7 @@ export function createSimulation(definition, options = {}) {
     join(id) {
       const p = enableLocomotion(addPlayer(world, id, built.spawn()));
       p.npc = false;
+      if (combat) startHotbar(p);
       actor(id);
       return p;
     },
@@ -298,6 +371,12 @@ export function createSimulation(definition, options = {}) {
       }
       for (let i = 0; i < count; i++) {
         advanceTicks(world);
+        if (combat) {
+          for (const id of actors.keys()) {
+            const player = world.players[id];
+            if (player) finishSwitch(world, player);
+          }
+        }
         // Read sight at the action boundary, including any earlier action's edits.
         const pending = actions;
         actions = [];
@@ -325,6 +404,14 @@ export function createSimulation(definition, options = {}) {
           );
         }
         stepMining(world, sees);
+        if (
+          combat && stepMelee(
+            world,
+            [...actors.keys()].flatMap((id) => world.players[id] ?? []),
+          )
+        ) {
+          options.onCombatChange?.();
+        }
         stepThrows(world);
         if (world.planeZ !== undefined) {
           for (const id of actors.keys()) {

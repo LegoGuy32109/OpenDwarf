@@ -85,6 +85,10 @@ test("a guest automatically collects all stacks when its footprint overlaps the 
     const session = await readWorld(host, (w) => w.scene.sessionId);
     await openWorld(guest, `/join/${session}?harness=1`);
     await ready(guest);
+    await waitFor(
+      guest,
+      () => readWorld(guest, (w) => w.scene.localId.startsWith("peer-")),
+    );
     const id = await readWorld(guest, (w) => w.scene.localId);
     await waitFor(
       host,

@@ -130,12 +130,12 @@ export function createInventoryPanel({ onHold, onOpenChange }) {
         step.y,
       );
     },
-    /** A tap on a slot selects the stack and holds it. @param {string} kind */
-    tap(kind) {
+    /** A tap selects the stack. With no hotbar, it also equips the stack. @param {string} kind @param {boolean} [selectOnly] */
+    tap(kind, selectOnly = false) {
       const index = stacks.findIndex((stack) => stack.kind === kind);
       if (index < 0) return;
       selected = index;
-      confirm();
+      if (!selectOnly) confirm();
     },
     get selected() {
       return selected;

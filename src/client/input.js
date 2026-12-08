@@ -14,6 +14,8 @@ import { MUSIC_KEY, MUSIC_LEVELS } from "./music.js";
 import { EFFECTS_KEY, EFFECTS_LEVELS } from "./sfx.js";
 import { setZoomTarget, toggleFreeCamera } from "./camera-control.js";
 import { createTouchCamera } from "./touch-camera.js";
+import { hotbarDisplay } from "./display.js";
+import { activateHotbarSlot } from "./client-actions.js";
 import { hitTest } from "./ui-controls.js";
 import {
   clearSprintInput,
@@ -384,7 +386,12 @@ function uiAction(ctx, element) {
   const id = element.id;
   if (["btn:bag", "btn:chat", "btn:menu"].includes(id)) cancelAction(ctx);
   if (id.startsWith("key:")) return pressKey(ctx, element);
-  if (id.startsWith("slot:")) return ctx.bag.tap(id.slice(5));
+  if (id.startsWith("hotbar:")) {
+    return activateHotbarSlot(ctx, Number(id.slice(7)));
+  }
+  if (id.startsWith("slot:")) {
+    return ctx.bag.tap(id.slice(5), Boolean(hotbarDisplay(ctx)));
+  }
   if (id.startsWith("row:")) return ctx.shop.tapRow(id.slice(4));
   if (id.startsWith("btn:session:")) return joinSession(ctx, id.slice(12));
   if (id.startsWith("btn:size:")) return chooseSize(ctx, id);
@@ -447,6 +454,17 @@ function globalKey(ctx, event) {
   scene.inputMode = "keyboard";
   if (code === "Escape") {
     escapeKey(ctx, event);
+    return true;
+  }
+  const level = openLevel(ctx);
+  const slot = /^(?:Digit|Numpad)([1-9])$/.exec(code);
+  if (
+    slot && (level === null || level === "bag") && !event.ctrlKey &&
+    !event.metaKey && !event.altKey
+  ) {
+    if (!event.repeat && activateHotbarSlot(ctx, Number(slot[1]) - 1)) {
+      event.preventDefault();
+    }
     return true;
   }
   return commandKey(ctx, event);

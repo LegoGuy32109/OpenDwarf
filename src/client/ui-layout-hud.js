@@ -2,7 +2,7 @@
 // The corner readouts: status, diagnostics, held item and display. Each function adds its elements to `ctx`.
 
 import { ascii, wrapText } from "./ui-kit.js";
-import { layoutSprint } from "./ui-layout-controls.js";
+import { layoutHotbar, layoutSprint } from "./ui-layout-controls.js";
 
 /** @typedef {import('./ui-layout-context.js').LayoutContext} LayoutContext */
 
@@ -242,10 +242,12 @@ export function layoutHeld(ctx, input) {
     const size = 52 * s;
     const heldY = bottom - edge - size;
     const sprintSize = 44 * s;
+    const heldRect = box(right - edge - size, heldY, size, size);
+    layoutHotbar(ctx, heldRect, left + edge);
     add({
       id: "icon:held",
       kind: "icon",
-      rect: box(right - edge - size, heldY, size, size),
+      rect: heldRect,
       item: view.held,
     });
     layoutSprint(

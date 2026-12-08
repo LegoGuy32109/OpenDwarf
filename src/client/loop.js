@@ -34,6 +34,7 @@ import {
 import { setSprint, stepStamina } from "../shared/stamina.js";
 import { clearSprintInput, sprintRequested } from "./sprint-input.js";
 import { setZoomTarget } from "./camera-control.js";
+import { swingEntries } from "../shared/melee.js";
 import { clamp } from "./context.js";
 import {
   heldDisplay,
@@ -160,6 +161,7 @@ function simulationStep(ctx, simulation) {
     ? { x: centerTile(local.x), y: centerTile(local.y), z: local.z }
     : null;
   simulation.advanceTicks();
+  scene.swings = swingEntries(scene.world);
   if (ctx.stamina.locked) clearSprintInput(ctx);
   ctx.sounds.ownSteps(ctx.stamina.sprint);
   ctx.host?.tick();

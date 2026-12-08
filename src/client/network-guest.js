@@ -7,6 +7,7 @@ import { createWorld } from "../shared/world.js";
 import { build } from "./build.js";
 import { applyReveal } from "../shared/reveal.js";
 import { decodeActionResult } from "../shared/action-wire.js";
+import { decodeHotbar, decodeSwings } from "../shared/combat-wire.js";
 import { mergeSnapshot } from "../shared/reconcile.js";
 import { renderPosition, TICK_MS } from "../shared/world.js";
 import { createVisibility, tileKey } from "../shared/visibility.js";
@@ -153,6 +154,7 @@ export function joinWorld(scene, session) {
     scene.chatFeed = [];
     scene.mineFeed = undefined;
     scene.itemFeed = scene.inventoryFeed = scene.heldFeed = undefined;
+    scene.hotbarFeed = scene.swings = undefined;
     attempt = crypto.randomUUID();
     attemptStarted = performance.now();
     lastPong = attemptStarted;
@@ -452,6 +454,14 @@ export function joinWorld(scene, session) {
       const kind = decodeHeld(value);
       if (kind) scene.heldFeed = kind;
     },
+    hotbar(value) {
+      const bar = decodeHotbar(value.bar);
+      if (bar) scene.hotbarFeed = bar;
+    },
+    swings(value) {
+      const entries = decodeSwings(value.entries);
+      if (entries) scene.swings = entries;
+    },
     chat(value) {
       const chat = decodeChat(value);
       if (chat?.attempt !== attempt || chat.tick <= lastChatTick) return;
@@ -503,6 +513,7 @@ export function joinWorld(scene, session) {
       scene.world = createWorld();
       scene.mineFeed = undefined;
       scene.itemFeed = scene.inventoryFeed = scene.heldFeed = undefined;
+      scene.hotbarFeed = scene.swings = undefined;
       scene.chatFeed = [];
       // The host deleted the session: stop the retries and the watchdog's
       // rejoin, which would otherwise replace this status.

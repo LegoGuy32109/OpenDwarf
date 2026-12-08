@@ -21,6 +21,7 @@ import {
   previewStone,
   recolorTerrainAtlas,
 } from "./terrain-palette.js";
+import { MELEE_WEAPONS, swingOutline } from "../shared/melee.js";
 import { directionMarkers } from "./cursor.js";
 import { DECAL_FRAMES, decalFrame } from "../shared/mining.js";
 import {
@@ -140,7 +141,7 @@ function vertexAttributes(gl) {
  */
 export async function createRenderer(canvas, options = {}) {
   let assetCount = 0;
-  const totalAssets = 11;
+  const totalAssets = 12;
   /** @param {string} source */
   const asset = async (source) => {
     const result = await image(source);
@@ -243,6 +244,7 @@ export async function createRenderer(canvas, options = {}) {
     setArrowPalette("throw", "assets/ui/palettes/gold.json").then(() => {
       options.onAsset?.(++assetCount, totalAssets);
     }),
+    asset("assets/monsters.png"),
   ]).then((images) => {
     const [
       floor,
@@ -257,6 +259,10 @@ export async function createRenderer(canvas, options = {}) {
     textures.floor = texture(gl, floor);
     loadTerrain(terrain, images[8]);
     textures.sprite = texture(gl, sprite);
+    textures.monsters = texture(
+      gl,
+      /** @type {HTMLImageElement} */ (images[10]),
+    );
     textures.edge = texture(gl, edge);
     textures.ceiling = texture(gl, ceiling);
     textures.ores = texture(gl, ores);
@@ -874,15 +880,26 @@ export async function createRenderer(canvas, options = {}) {
       const offset = player.id === scene.localId
         ? scene.renderOffset
         : { x: 0, y: 0, z: 0 };
-      const uv = player.facingLeft ? [1, 0, -1, 1] : [0, 0, 1, 1];
+      const swing = scene.swings?.find((entry) => entry.id === player.id);
+      const facingLeft = swing && swing.octant !== 2 && swing.octant !== 6
+        ? swing.octant > 2 && swing.octant < 6
+        : player.facingLeft;
+      const uv = player.monster
+        ? [0, player.monster === "zombie" ? 0 : 0.5, 1, 0.5]
+        : facingLeft
+        ? [1, 0, -1, 1]
+        : [0, 0, 1, 1];
       const depthTint = scene.world.planeZ === undefined && pos.z < scene.viewZ
         ? DEPTH_TINTS[Math.min(scene.viewZ - Math.floor(pos.z), 5)]
         : [1, 1, 1];
-      const tint = player.role === "trader"
+      const sinceHit = scene.world.tick + alpha - (player.hitTick ?? -Infinity);
+      const tint = sinceHit >= 0 && sinceHit < 3
+        ? [1, 0.47, 0.38]
+        : player.role === "trader"
         ? depthTint.map((channel, i) => channel * TRADER_TINT[i])
         : depthTint;
       quad(
-        textures.sprite,
+        player.monster ? textures.monsters : textures.sprite,
         false,
         snap((pos.x + offset.x) * TILE, cameraX, width),
         snap((pos.y + offset.y) * TILE, cameraY, height),
@@ -891,6 +908,15 @@ export async function createRenderer(canvas, options = {}) {
         /** @type {[number,number,number,number]} */ (uv),
         /** @type {[number,number,number,number]} */ ([...tint, visible]),
       );
+      if (swing) {
+        drawSwing(
+          swing,
+          scene.world.tick + alpha,
+          (pos.x + offset.x + 0.5) * TILE,
+          (pos.y + offset.y + 0.5) * TILE,
+          visible,
+        );
+      }
       for (const marker of directionMarkers(scene, player)) {
         const length = Math.hypot(marker.x, marker.y);
         const dx = marker.x / length, dy = marker.y / length;
@@ -912,6 +938,34 @@ export async function createRenderer(canvas, options = {}) {
     }
     flush();
     return { players, opacity };
+  }
+
+  /** @param {import('../shared/melee.js').Swing} swing @param {number} tick @param {number} x @param {number} y @param {number} opacity */
+  function drawSwing(swing, tick, x, y, opacity) {
+    const elapsed = tick - swing.startTick;
+    const windup = MELEE_WEAPONS[swing.kind].windup;
+    if (elapsed < 0 || elapsed >= windup + 3) return;
+    const alpha =
+      (elapsed < windup ? 0.24 : 0.9 * (1 - (elapsed - windup) / 3)) * opacity;
+    const points = swingOutline(swing.kind, swing.octant);
+    const pixel = 2.5;
+    for (let index = 2; index < points.length; index++) {
+      const a = points[index - 1], b = points[index];
+      const steps = Math.ceil(TILE * Math.hypot(b.x - a.x, b.y - a.y) / pixel);
+      for (let step = 0; step < steps; step++) {
+        const t = step / steps;
+        quad(
+          textures.white,
+          false,
+          x + (a.x + (b.x - a.x) * t) * TILE - pixel / 2,
+          y + (a.y + (b.y - a.y) * t) * TILE - pixel / 2,
+          pixel,
+          pixel,
+          [0, 0, 1, 1],
+          [1, 0.88, 0.61, alpha],
+        );
+      }
+    }
   }
 
   /** @param {Frame} frame */
@@ -1074,7 +1128,7 @@ export async function createRenderer(canvas, options = {}) {
     } = frame;
     for (const { player, pos } of players) {
       const visible = opacity.get(player.id) ?? 0;
-      if (visible <= 0) continue;
+      if (visible <= 0 || player.monster) continue;
       const offset = player.id === scene.localId
         ? scene.renderOffset
         : { x: 0, y: 0, z: 0 };

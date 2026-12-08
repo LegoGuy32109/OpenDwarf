@@ -11,7 +11,13 @@ import { TEXT_SIZES } from "../shared/chat.js";
 import { VOICES_LEVELS } from "./chatter.js";
 import { MUSIC_LEVELS } from "./music.js";
 import { EFFECTS_LEVELS } from "./sfx.js";
-import { heldDisplay } from "./display.js";
+import { clamp } from "./ui-kit.js";
+import {
+  displayedSwitch,
+  heldDisplay,
+  hotbarDisplay,
+  inventoryDisplay,
+} from "./display.js";
 import { build } from "./build.js";
 import { layoutUi } from "./ui-layout.js";
 import { openLevel } from "./input-values.js";
@@ -46,6 +52,29 @@ function menuView(ctx) {
       audio: audioLine(ctx),
     }
     : undefined;
+}
+
+/** @param {Context} ctx */
+function hotbarUi(ctx) {
+  const bar = hotbarDisplay(ctx);
+  if (!bar) return;
+  const pending = displayedSwitch(ctx, bar);
+  const stacks = inventoryDisplay(ctx);
+  return {
+    slots: bar.slots.map((item) => ({
+      item,
+      available: stacks.some((stack) => stack.kind === item && stack.count > 0),
+    })),
+    selected: pending ? pending.slot : bar.active,
+    progress: pending
+      ? clamp(
+        (ctx.scene.world.tick - pending.startTick) /
+          (pending.readyTick - pending.startTick),
+        0,
+        1,
+      )
+      : null,
+  };
 }
 
 /** What the layout needs to know about the game right now. @param {Context} ctx @returns {import('./ui-types.js').UiView} */
@@ -90,6 +119,7 @@ function uiView(ctx) {
       offline: ui.offline,
     },
     held: heldDisplay(ctx),
+    hotbar: hotbarUi(ctx),
     actionGesture:
       (/** @type {import("./scene-types.js").Scene} */ (scene)).actionGesture,
     stamina: {

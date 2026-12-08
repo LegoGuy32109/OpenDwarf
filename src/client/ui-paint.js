@@ -10,6 +10,7 @@ import { CHAT_LIMIT } from "./ui-kit.js";
 
 /** @typedef {[number,number,number,number]} Color */
 /** @typedef {import('./ui-types.js').UiLayout} UiLayout */
+/** @typedef {import("./ui-types.js").Rect} Rect */
 /** @typedef {import('./ui-types.js').UiElement} UiElement */
 
 /**
@@ -260,6 +261,7 @@ const ELEMENT_PAINTERS = {
   round: paintRound,
   stick: paintStick,
   slot: paintSlot,
+  hotbar: paintHotbar,
   row: paintRow,
   icon: paintIcon,
   key: paintKey,
@@ -581,19 +583,51 @@ export function drawUi(paint, layout, state) {
   }
 }
 
+/** @param {Painter} paint @param {Rect} rect @param {number} bw @param {number} fraction @param {Color} color */
+function verticalFill(paint, { x, y, w, h }, bw, fraction, color) {
+  const height = (h - 2 * bw) * Math.max(0, Math.min(1, fraction));
+  if (height > 0) {
+    paint.rect(x + bw, y + h - bw - height, w - 2 * bw, height, color);
+  }
+}
+
+/** @param {ElementPaint} ctx */
+function paintHotbar({ paint, element, rect, bw }) {
+  const { x, y, w, h } = rect;
+  framed(
+    paint,
+    rect,
+    bw,
+    element.on ? PALETTE.gold : PALETTE.panelEdge,
+    PALETTE.button,
+  );
+  verticalFill(paint, rect, bw, element.fill ?? 0, rgb(0x75757a));
+  if (element.item) {
+    const size = Math.min(w, h) * 0.66;
+    paint.item(
+      element.item,
+      x + (w - size) / 2,
+      y + (h - size) / 2,
+      size,
+      element.dim || element.fill !== undefined ? 0.5 : 1,
+    );
+  }
+  if (element.text && w >= 28) {
+    paint.text(element.text, x + bw + 2, y + bw + 1, 1, PALETTE.cream);
+  }
+}
+
 /** @param {ElementPaint} ctx */
 function paintSprint({ paint, element, rect, bw }) {
   const { x, y, w, h } = rect;
   const edge = element.locked ? PALETTE.gold : PALETTE.panelEdge;
   framed(paint, rect, bw, edge, PALETTE.button);
-  const fill = Math.max(0, Math.min(1, element.fill ?? 0));
-  const fillHeight = (h - 2 * bw) * fill;
   const reserve = element.recovering
     ? PALETTE.price
     : element.on
     ? rgb(0x32844b)
     : rgb(0x296840);
-  paint.rect(x + bw, y + h - bw - fillHeight, w - 2 * bw, fillHeight, reserve);
+  verticalFill(paint, rect, bw, element.fill ?? 0, reserve);
   const arrows = element.recovering ? rgb(0x54544e) : PALETTE.cream;
   bitmap(paint, "sprint", x + w / 2, y + h / 2, Math.min(w, h) * 0.43, arrows);
   if (element.locked) {

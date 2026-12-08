@@ -136,6 +136,10 @@ export function createContext() {
       /** @type {import('../shared/items.js').Stack[]|undefined} */ (undefined),
     /** The held item kind a guest was told about by the world host. */
     heldFeed: /** @type {string|undefined} */ (undefined),
+    hotbarFeed:
+      /** @type {import('../shared/hotbar.js').Hotbar|undefined} */ (undefined),
+    swings:
+      /** @type {import('../shared/melee.js').Swing[]|undefined} */ (undefined),
     /** The pickup grid's squares to draw, in world pixels. Empty while it is closed. */
     pickupCells: /** @type {import('./pickup-grid.js').GridCell[]} */ ([]),
     /** A short message that shows over the status line, such as a refused action. */
