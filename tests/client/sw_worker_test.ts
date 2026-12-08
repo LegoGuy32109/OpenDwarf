@@ -1,6 +1,15 @@
+import { test } from "bun:test";
 import { assertEquals, assertRejects } from "@std/assert";
 import { createFakeCache } from "./media_fakes.ts";
 import { withGlobals } from "../support/globals.ts";
+import { Script } from "node:vm";
+
+const workerPath = new URL("../../public/js/sw-main.js", import.meta.url);
+const workerSource = await Bun.file(workerPath).text();
+// The browser loads this as a classic script, with no module cache between cases.
+const script = new Script(`(() => {\n${workerSource}\n})();`, {
+  filename: workerPath.pathname,
+});
 
 type WorkerEvent = {
   request: Request;
@@ -8,7 +17,7 @@ type WorkerEvent = {
   respondWith: (response: Promise<Response>) => void;
 };
 
-Deno.test("bootstrap acknowledges completed page/build writes and reports partial failure", async () => {
+test("bootstrap acknowledges completed page/build writes and reports partial failure", async () => {
   const handlers = new Map<string, (event: unknown) => void>();
   const stores = new Map<string, ReturnType<typeof createFakeCache>>();
   const writes: (() => void)[] = [];
@@ -58,7 +67,7 @@ Deno.test("bootstrap acknowledges completed page/build writes and reports partia
       );
     },
   }, async () => {
-    await import("../../public/js/sw-main.js?bootstrap");
+    script.runInThisContext();
     const page = "https://od.test/b/demo/";
     const data = {
       type: "cache-build",
@@ -90,10 +99,10 @@ Deno.test("bootstrap acknowledges completed page/build writes and reports partia
     writes.shift()!();
     await work;
     assertEquals(replies, [{ ok: true }]);
-    assertEquals([...stores.get("od-pages")!.store.keys()], [
-      page,
-      `${page}?__od_page=1`,
-    ]);
+    assertEquals(
+      [...stores.get("od-pages")!.store.keys()],
+      [page, `${page}?__od_page=1`],
+    );
     assertEquals(
       [...stores.get("od-build-local")!.store.keys()],
       data.files.slice(0, 1),
@@ -124,7 +133,7 @@ Deno.test("bootstrap acknowledges completed page/build writes and reports partia
     );
   });
 });
-Deno.test("worker media routing handles network, cached ranges, offline fallback and rejected requests", async () => {
+test("worker media routing handles network, cached ranges, offline fallback and rejected requests", async () => {
   const handlers = new Map<string, (event: WorkerEvent) => void>();
   const cache = createFakeCache();
   let network: Response | Error = new Response("network");
@@ -144,7 +153,7 @@ Deno.test("worker media routing handles network, cached ranges, offline fallback
         : Promise.resolve(network.clone());
     },
   }, async () => {
-    await import("../../public/js/sw-main.js");
+    script.runInThisContext();
     const dispatch = (path: string, options: RequestInit = {}) => {
       let response: Promise<Response> | undefined;
       const event: WorkerEvent = {

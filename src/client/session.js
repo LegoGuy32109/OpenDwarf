@@ -259,23 +259,27 @@ export function startTelemetry(ctx) {
     });
   globalThis.addEventListener(
     "error",
-    (event) =>
+    (event) => {
+      const error = /** @type {ErrorEvent} */ (event);
       report("error", {
         status: "script-error",
         detail: errorDetail(
-          event.error,
-          event.message,
-          event.filename,
-          event.lineno,
+          error.error,
+          error.message,
+          error.filename,
+          error.lineno,
         ),
-      }),
+      });
+    },
   );
   globalThis.addEventListener(
     "unhandledrejection",
     (event) =>
       report("error", {
         status: "unhandled-rejection",
-        detail: errorDetail(event.reason),
+        detail: errorDetail(
+          /** @type {PromiseRejectionEvent} */ (event).reason,
+        ),
       }),
   );
 }

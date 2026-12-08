@@ -25,7 +25,7 @@ generation code stay on `legacy/webgl-version` for reference.
 - **Guests.** Joining tabs send intents over WebRTC and draw what the host
   sends. See [networking](features/networking.md) and
   [controls and UI](features/controls-and-ui.md).
-- **Shell.** The Deno server in `main.ts` and `src/server/` hands out signaling
+- **Shell.** The Bun shell in `main.ts` and `src/server/` hands out signaling
   and ICE credentials, records sessions in Turso, and serves builds. See
   [sessions and signaling](features/sessions-and-signaling.md),
   [shell and builds](features/shell-and-builds.md), and the
@@ -39,7 +39,7 @@ generation code stay on `legacy/webgl-version` for reference.
 - `src/client/`: browser input, WebGL2 rendering, and WebRTC networking.
 - `src/shared/`: world rules and move intent validation. Plain JavaScript with
   JSDoc types runs in the browser without compilation.
-- `src/server/`: Deno TypeScript routes for static files, live sessions, session
+- `src/server/`: Bun TypeScript routes for static files, live sessions, session
   channels for signaling, ICE servers, and the local signaling relay.
 - `public/`: the page (a canvas and a hidden live region), a small stylesheet,
   the browser entrypoint, and texture atlases.

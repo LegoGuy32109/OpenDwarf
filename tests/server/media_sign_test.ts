@@ -1,4 +1,5 @@
 // Tests for the R2 signer and the remote service worker loader (ADR 0007).
+import { test } from "bun:test";
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { createR2Signer, signerFromEnv } from "../../src/server/r2.ts";
 import { openMedia } from "../../src/server/media.ts";
@@ -8,7 +9,7 @@ import { createMemoryStore } from "../../src/server/store.ts";
 
 const DATE = () => new Date("2013-05-24T00:00:00Z");
 
-Deno.test("the signer matches the AWS S3 presigned-URL example", async () => {
+test("the signer matches the AWS S3 presigned-URL example", async () => {
   // https://docs.aws.amazon.com/AmazonS3/latest/API/sigv4-query-string-auth.html
   const sign = createR2Signer({
     accessKeyId: "AKIAIOSFODNN7EXAMPLE",
@@ -38,7 +39,7 @@ const r2 = (key: string) =>
     now: DATE,
   })(key);
 
-Deno.test("an R2 link is path style, region auto, valid for 3600 s", async () => {
+test("an R2 link is path style, region auto, valid for 3600 s", async () => {
   const url = new URL(await r2("music/a.ogg"));
   assertEquals(url.origin, "https://acct.r2.cloudflarestorage.com");
   assertEquals(url.pathname, "/opendwarf/music/a.ogg");
@@ -51,7 +52,7 @@ Deno.test("an R2 link is path style, region auto, valid for 3600 s", async () =>
   assertEquals(url.searchParams.get("X-Amz-Signature")?.length, 64);
 });
 
-Deno.test("key segments are encoded for S3: space as %20, slash kept", async () => {
+test("key segments are encoded for S3: space as %20, slash kept", async () => {
   const url = await r2("music/Blue Hour (v2).ogg");
   assertStringIncludes(
     url,
@@ -59,7 +60,7 @@ Deno.test("key segments are encoded for S3: space as %20, slash kept", async () 
   );
 });
 
-Deno.test("the query string of the request is not part of the signed key", async () => {
+test("the query string of the request is not part of the signed key", async () => {
   const media = openMedia((name) =>
     ({
       R2_ACCESS_KEY_ID: "id",
@@ -81,7 +82,7 @@ Deno.test("the query string of the request is not part of the signed key", async
   assertEquals(location.search.includes("abc123"), false);
 });
 
-Deno.test("openMedia signs only when all four R2 variables are set", () => {
+test("openMedia signs only when all four R2 variables are set", () => {
   const all: Record<string, string> = {
     R2_ACCESS_KEY_ID: "id",
     R2_SECRET_ACCESS_KEY: "secret",
@@ -119,7 +120,7 @@ function loaderApp(localBuild = false) {
   return { store, get: (path: string) => app(new Request(`http://x${path}`)) };
 }
 
-Deno.test("the loader imports sw-main.js from the build's commit", async () => {
+test("the loader imports sw-main.js from the build's commit", async () => {
   const { store, get } = loaderApp();
   await store.promote({ commit: MAIN, label: "main" });
   const cases: [string, string][] = [
@@ -144,19 +145,21 @@ Deno.test("the loader imports sw-main.js from the build's commit", async () => {
   }
 });
 
-Deno.test("the loader answers 404 for an unknown build, or for main before any promotion", async () => {
+test("the loader answers 404 for an unknown build, or for main before any promotion", async () => {
   const { get } = loaderApp();
   assertEquals((await get("/b/nope/sw.js")).status, 404);
   assertEquals((await get("/b/a%20b/sw.js")).status, 404);
   assertEquals((await get("/sw.js")).status, 404);
   // The build page's not-found page is HTML; the loader's 404 is not.
   assertEquals(
-    (await get("/b/nope/sw.js")).headers.get("content-type")?.includes("html"),
+    ((await get("/b/nope/sw.js")).headers.get("content-type") ?? "").includes(
+      "html",
+    ),
     false,
   );
 });
 
-Deno.test("the local build keeps its own loader", async () => {
+test("the local build keeps its own loader", async () => {
   const { get } = loaderApp(true);
   for (const path of ["/sw.js", "/b/local/sw.js"]) {
     assertEquals(

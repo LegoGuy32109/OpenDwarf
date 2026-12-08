@@ -1,15 +1,18 @@
+import { readFile } from "node:fs/promises";
+import { env } from "node:process";
 import { objectBody as body } from "./http.ts";
 import QRCode from "qrcode-svg";
 import { type AdminApi, createAdminApi } from "./admin-api.ts";
 import { serveAdminPage } from "./admin-page.ts";
 import { type Builds, openBuilds } from "./builds.ts";
+import { shellRoot } from "./files.ts";
 import { type Media, openMedia } from "./media.ts";
 import {
   createSessionRoutes,
   type SessionRoutesOptions,
 } from "./session-routes.ts";
 import { openStore } from "./store.ts";
-const ROOT = new URL("../../", import.meta.url);
+import { openXirsys } from "./signaling.ts";
 // The initial loading page needs icons before a build or its CDN base is known.
 const SHELL_ICONS: Record<string, string> = {
   "/favicon.ico": "public/assets/icon-32.png",
@@ -88,7 +91,7 @@ async function file(path: string): Promise<Response> {
     return new Response("Not found", { status: 404 });
   }
   try {
-    const bytes = await Deno.readFile(new URL(path, ROOT));
+    const bytes = new Uint8Array(await readFile(new URL(path, shellRoot)));
     return new Response(bytes, {
       headers: {
         "content-type": mime,
@@ -136,7 +139,7 @@ export function createApp(
   admin: AdminApi = createAdminApi({
     store: builds.store,
     builds,
-    ownerToken: Deno.env.get("OD_OWNER_TOKEN"),
+    ownerToken: env.OD_OWNER_TOKEN,
   }),
   options: SessionRoutesOptions = {},
   media: Media = openMedia(),
@@ -325,4 +328,16 @@ export function createApp(
     if (asset) return asset;
     return new Response("Not found", { status: 404 });
   };
+}
+
+/** Open the hosted shell with persistent sessions and Xirsys signaling. */
+export function createHostedApp(): ReturnType<typeof createApp> {
+  const store = openStore({ requireTurso: true });
+  const provider = openXirsys();
+  if (!provider) {
+    throw new Error(
+      "Hosted signaling requires XIRSYS_IDENT, XIRSYS_SECRET, and XIRSYS_CHANNEL",
+    );
+  }
+  return createApp(openBuilds(store, false), undefined, { provider });
 }

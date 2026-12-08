@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import {
   cellAtPoint,
@@ -16,6 +17,8 @@ import {
   UNFOLD_MS,
 } from "../../src/client/pickup-grid.js";
 import { ITEM_KINDS } from "../../src/shared/items.js";
+import { addPlayer } from "../../src/shared/world.js";
+import { createFixtureWorld } from "../../src/shared/world-builder.js";
 
 const tile = { x: 6, y: 5, z: 1 };
 const stacks = (count: number) =>
@@ -28,7 +31,7 @@ function opened(count: number) {
   return { grid, list: stacks(count) };
 }
 
-Deno.test("the selector moves in the 3×3 squares and stops at the edges", () => {
+test("the selector moves in the 3×3 squares and stops at the edges", () => {
   const { grid } = opened(5);
   assertEquals(moveSelection(grid, 5, 1, 0), true);
   assertEquals(grid.selected, 1);
@@ -42,14 +45,14 @@ Deno.test("the selector moves in the 3×3 squares and stops at the edges", () =>
   assertEquals(moveSelection(grid, 5, -1, -1), false);
 });
 
-Deno.test("moving down into a short last row lands on the last stack", () => {
+test("moving down into a short last row lands on the last stack", () => {
   const { grid } = opened(5);
   grid.selected = 2;
   moveSelection(grid, 5, 0, 1);
   assertEquals(grid.selected, 4);
 });
 
-Deno.test("more than nine stacks scroll one row and show the plus", () => {
+test("more than nine stacks scroll one row and show the plus", () => {
   const { grid, list } = opened(10);
   let cells = pickupGridCells(grid, list, { x: 6, y: 5 }, UNFOLD_MS);
   assertEquals(cells.length, GRID_CELLS);
@@ -70,14 +73,14 @@ Deno.test("more than nine stacks scroll one row and show the plus", () => {
   assertEquals(grid.top, 0);
 });
 
-Deno.test("nine or fewer stacks never show the plus", () => {
+test("nine or fewer stacks never show the plus", () => {
   const { grid, list } = opened(9);
   const cells = pickupGridCells(grid, list, { x: 6, y: 5 }, UNFOLD_MS);
   assertEquals(cells.length, 9);
   assert(!cells.some((cell) => cell.more));
 });
 
-Deno.test("squares unfold from the tile to the 3×3 tiles around the entity", () => {
+test("squares unfold from the tile to the 3×3 tiles around the entity", () => {
   const { grid, list } = opened(4);
   const start = pickupGridCells(grid, list, { x: 5, y: 5 }, 0);
   const end = pickupGridCells(grid, list, { x: 5, y: 5 }, UNFOLD_MS);
@@ -94,7 +97,7 @@ Deno.test("squares unfold from the tile to the 3×3 tiles around the entity", ()
   }
 });
 
-Deno.test("a tap picks the square under the point", () => {
+test("a tap picks the square under the point", () => {
   const { grid, list } = opened(4);
   const cells = pickupGridCells(grid, list, { x: 5, y: 5 }, UNFOLD_MS);
   assertEquals(cellAtPoint(cells, 5 * 64 + 20, 4 * 64 + 20)?.index, 1);
@@ -105,7 +108,7 @@ Deno.test("a tap picks the square under the point", () => {
   assert(!selectStack(grid, 4, -1));
 });
 
-Deno.test("the aim held while opening does not move the selector", () => {
+test("the aim held while opening does not move the selector", () => {
   const { grid } = opened(5);
   grid.waitForRelease = true;
   const down = { x: 0, y: 1 };
@@ -117,7 +120,7 @@ Deno.test("the aim held while opening does not move the selector", () => {
   assertEquals(grid.selected, 3);
 });
 
-Deno.test("a held direction moves once, then repeats after a delay", () => {
+test("a held direction moves once, then repeats after a delay", () => {
   const { grid } = opened(10);
   const down = { x: 0, y: 1 };
   assert(stepPickupSelection(grid, 10, down, 1000));
@@ -133,11 +136,14 @@ Deno.test("a held direction moves once, then repeats after a delay", () => {
   assert(stepPickupSelection(grid, 10, { x: 1, y: 0 }, 1510), "new direction");
 });
 
-Deno.test("the grid closes out of reach, on another level, or when empty", () => {
+test("the grid closes out of reach, on another level, or when empty", () => {
   const { grid } = opened(3);
-  const player = (x: number, y: number, z = 1) => ({ x, y, z });
-  // deno-lint-ignore no-explicit-any
-  const reason = (p: any, count = 3) => closeReason(grid, p, count);
+  const world = createFixtureWorld();
+  const entity = addPlayer(world, "self", { x: 5, y: 5, z: 1 });
+  const player = (x: number, y: number, z = 1) =>
+    Object.assign(entity, { x, y, z });
+  const reason = (p: ReturnType<typeof player> | undefined, count = 3) =>
+    closeReason(grid, p, count);
   assertEquals(reason(player(5, 5)), null);
   assertEquals(reason(player(6, 5)), null, "own tile");
   assertEquals(reason(player(7, 6)), null, "diagonal");
@@ -153,7 +159,7 @@ Deno.test("the grid closes out of reach, on another level, or when empty", () =>
   );
 });
 
-Deno.test("a guest hides a requested stack until the host's list updates", () => {
+test("a guest hides a requested stack until the host's list updates", () => {
   const { grid, list } = opened(3);
   markRequested(grid, list[1].kind, 100);
   assertEquals(shownStacks(grid, list, 200).map((s) => s.kind), [
@@ -163,7 +169,7 @@ Deno.test("a guest hides a requested stack until the host's list updates", () =>
   assertEquals(shownStacks(grid, list, 2000).length, 3, "hidden only briefly");
 });
 
-Deno.test("the selection stays on a stack after another entity took one", () => {
+test("the selection stays on a stack after another entity took one", () => {
   const { grid } = opened(10);
   grid.selected = 9;
   grid.top = 1;

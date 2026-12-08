@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import { createActionConfirmer } from "../../src/client/action-confirmation.js";
 import { addPlayer } from "../../src/shared/world.js";
@@ -10,7 +11,7 @@ import { addStack, dropItem, inventoryOf } from "../../src/shared/items.js";
 import { setHeldItem } from "../../src/shared/held-item.js";
 import { ensureChunk, OPEN, STONE } from "../../src/shared/terrain.js";
 
-Deno.test("only accepted pickup and place actions confirm, using the action tile", () => {
+test("only accepted pickup and place actions confirm, using the action tile", () => {
   const world = createFixtureWorld();
   const player = addPlayer(world, "guest", { x: 3.2, y: 4.8, z: 1 });
   const sent: ActionResult[] = [];
@@ -47,7 +48,7 @@ Deno.test("only accepted pickup and place actions confirm, using the action tile
   assertEquals(sent.length, 2);
 });
 
-Deno.test("a pending simulation result cannot confirm to a replacement connection", () => {
+test("a pending simulation result cannot confirm to a replacement connection", () => {
   const world = createFixtureWorld();
   let player = addPlayer(world, "guest", { x: 3, y: 5, z: 1 }) as
     | ReturnType<typeof addPlayer>
@@ -73,7 +74,7 @@ Deno.test("a pending simulation result cannot confirm to a replacement connectio
   assertEquals(sent.length, 1);
 });
 
-Deno.test("fallback host handlers confirm each accepted action once and report refusals silently", () => {
+test("fallback host handlers confirm each accepted action once and report refusals silently", () => {
   const world = createFixtureWorld();
   const data = ensureChunk(world, 0, 0);
   data.fill(OPEN);
@@ -120,7 +121,7 @@ Deno.test("fallback host handlers confirm each accepted action once and report r
   assertEquals(lines.length, 1);
 });
 
-Deno.test("a spoken sale confirms as a sale only when the host accepted it", () => {
+test("a spoken sale confirms as a sale only when the host accepted it", () => {
   const world = createFixtureWorld();
   const player = addPlayer(world, "guest", { x: 3.2, y: 4.8, z: 1 });
   const sent: ActionResult[] = [];

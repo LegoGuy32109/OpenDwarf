@@ -15,7 +15,7 @@ export function createCacheAccess(storage, name) {
 /**
  * @template Entry
  * @param {string} url @param {(data:unknown)=>Entry[]} parse
- * @param {typeof fetch} fetchMedia @param {Cache|null} cache
+ * @param {(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>} fetchMedia @param {Cache|null} cache
  * @returns {Promise<Entry[]>}
  */
 export async function loadMediaIndex(url, parse, fetchMedia, cache) {

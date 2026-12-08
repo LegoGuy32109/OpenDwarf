@@ -12,7 +12,7 @@ content never needs a shell deploy. The design is in
   `R2_ENDPOINT` and `R2_BUCKET` all set: a `302` to a SigV4 presigned `GET` URL
   for the key (`src/server/r2.ts`), valid for 3600 s, with
   `Cache-Control: private, max-age=300`: a browser may keep the redirect, but
-  Deno Deploy's edge cache must not, because a cached `location` came back cut
+  the hosting edge cache must not, because a cached `location` came back cut
   off after `X-Amz-Date`. The URL is path style
   (`<R2_ENDPOINT>/<R2_BUCKET>/<key>`), region `auto`, service `s3`, payload
   `UNSIGNED-PAYLOAD`, and `host` is the only signed header. The query string of
@@ -38,11 +38,11 @@ else in it is git-ignored. Indexes are named with their schema version, such as
 
 ## Add content without a deploy
 
-1. Put the files in `media/` (`deno task media convert <folder>` turns mp3s into
+1. Put the files in `media/` (`bun run media convert <folder>` turns mp3s into
    64 kbps Opus in `media/music/`).
 2. Add or edit entries in `media/index/<name>.v1.json`, then run
-   `deno task media hash` to fill the hashes.
-3. Run `deno task media upload`. It sends changed files to the bucket (R2 keys
+   `bun run media hash` to fill the hashes.
+3. Run `bun run media upload`. It sends changed files to the bucket (R2 keys
    in `.env`).
 
 A breaking index change is a new file name (`music.v2.json`); old builds keep
@@ -50,10 +50,14 @@ reading v1.
 
 ## Shell variables
 
-The four `R2_*` variables above are set in Deno Deploy. Without them the
+The four `R2_*` variables above are set in Vercel. Without them the
 production shell serves from its own (empty) `media/` folder, so `/media/...`
-answers `404`. `deno task smoke` checks `/media/index/music.v1.json`: it follows
+answers `404`. `bun run smoke` checks `/media/index/music.v1.json`: it follows
 the redirect and expects `200` and JSON with a `tracks` array.
+
+The bucket allows `GET` and `HEAD` from the production game domains and from
+`https://opendwarf-*-legoguy32109s-projects.vercel.app`. The preview rule
+allows the `Range` header so browsers can read partial audio files.
 
 ## Potential improvements
 

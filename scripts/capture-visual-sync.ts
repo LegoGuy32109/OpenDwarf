@@ -1,11 +1,15 @@
+import { runCommand } from "./run-command.ts";
+import { mkdir, writeFile } from "node:fs/promises";
+
 import { joinedParticipant } from "./browser-harness.ts";
 import { type BrowserContext, chromium, type Page } from "@playwright/test";
 import { existsSync } from "node:fs";
 
-const baseUrl = Deno.args.find((arg) => arg.startsWith("--url="))?.slice(6) ??
+const commandArgs = process.argv.slice(2);
+const baseUrl = commandArgs.find((arg) => arg.startsWith("--url="))?.slice(6) ??
   "https://opendwarf.joshhale.me";
 const delayMs = Number(
-  Deno.args.find((arg) => arg.startsWith("--delay="))?.slice(8) ?? 50,
+  commandArgs.find((arg) => arg.startsWith("--delay="))?.slice(8) ?? 50,
 );
 if (!Number.isFinite(delayMs) || delayMs < 0 || delayMs > 500) {
   throw new Error("--delay must be between 0 and 500 ms");
@@ -15,7 +19,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const output = `exports/visual-sync/${
   new Date().toISOString().replace(/[:.]/g, "-")
 }`;
-await Deno.mkdir(`${output}/raw`, { recursive: true });
+await mkdir(`${output}/raw`, { recursive: true });
 
 /** @param {Page} page */
 async function ready(page: Page) {
@@ -38,34 +42,30 @@ async function command(page: Page, value: string) {
 
 /** @param {string} source @param {string} destination */
 async function trimVideo(source: string, destination: string) {
-  const ffmpeg = new Deno.Command("ffmpeg", {
-    args: [
-      "-y",
-      "-loglevel",
-      "error",
-      "-sseof",
-      "-5",
-      "-i",
-      source,
-      "-t",
-      "5",
-      "-vf",
-      "fps=20",
-      "-an",
-      "-c:v",
-      "libx264",
-      "-preset",
-      "veryfast",
-      "-pix_fmt",
-      "yuv420p",
-      "-movflags",
-      "+faststart",
-      destination,
-    ],
-    stdout: "null",
-    stderr: "piped",
-  });
-  const result = await ffmpeg.output();
+  const ffmpeg = runCommand("ffmpeg", [
+    "-y",
+    "-loglevel",
+    "error",
+    "-sseof",
+    "-5",
+    "-i",
+    source,
+    "-t",
+    "5",
+    "-vf",
+    "fps=20",
+    "-an",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "veryfast",
+    "-pix_fmt",
+    "yuv420p",
+    "-movflags",
+    "+faststart",
+    destination,
+  ], { stdout: "ignore", stderr: "pipe" });
+  const result = await ffmpeg;
   if (result.code !== 0) {
     throw new Error(new TextDecoder().decode(result.stderr));
   }
@@ -304,38 +304,34 @@ try {
     trimVideo(hostRaw, `${output}/host.mp4`),
     trimVideo(peerRaw, `${output}/peer-20.mp4`),
   ]);
-  const montage = new Deno.Command("ffmpeg", {
-    args: [
-      "-y",
-      "-loglevel",
-      "error",
-      "-i",
-      `${output}/host.mp4`,
-      "-i",
-      `${output}/peer-20.mp4`,
-      "-filter_complex",
-      "[0:v][1:v]hstack=inputs=2,drawtext=text=HOST:x=20:y=h-38:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.7,drawtext=text='PEER 20':x=w/2+20:y=h-38:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.7[v]",
-      "-map",
-      "[v]",
-      "-t",
-      "5",
-      "-an",
-      "-c:v",
-      "libx264",
-      "-preset",
-      "veryfast",
-      "-pix_fmt",
-      "yuv420p",
-      `${output}/side-by-side.mp4`,
-    ],
-    stdout: "null",
-    stderr: "piped",
-  });
-  const montageResult = await montage.output();
+  const montage = runCommand("ffmpeg", [
+    "-y",
+    "-loglevel",
+    "error",
+    "-i",
+    `${output}/host.mp4`,
+    "-i",
+    `${output}/peer-20.mp4`,
+    "-filter_complex",
+    "[0:v][1:v]hstack=inputs=2,drawtext=text=HOST:x=20:y=h-38:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.7,drawtext=text='PEER 20':x=w/2+20:y=h-38:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.7[v]",
+    "-map",
+    "[v]",
+    "-t",
+    "5",
+    "-an",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "veryfast",
+    "-pix_fmt",
+    "yuv420p",
+    `${output}/side-by-side.mp4`,
+  ], { stdout: "ignore", stderr: "pipe" });
+  const montageResult = await montage;
   if (montageResult.code !== 0) {
     throw new Error(new TextDecoder().decode(montageResult.stderr));
   }
-  await Deno.writeTextFile(
+  await writeFile(
     `${output}/manifest.json`,
     JSON.stringify(
       {

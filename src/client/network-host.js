@@ -65,8 +65,11 @@ export function startHost(scene, session, sounds = {}) {
   /** @type {Map<string,ReturnType<typeof createPeer>>} */
   const peers = new Map();
   let joinFailures = 0;
-  const simulation = sounds.simulation;
-  if (!simulation) throw new Error("Hosting requires a simulation runner");
+  const suppliedSimulation = sounds.simulation;
+  if (!suppliedSimulation) {
+    throw new Error("Hosting requires a simulation runner");
+  }
+  const simulation = suppliedSimulation;
   /** The music cue of the track playing now, sent to each guest that joins (ADR 0009). @type {import('../shared/wire.js').MusicCue|null} */
   let musicCue = null;
   /** @type {ReturnType<typeof setTimeout>|null} */

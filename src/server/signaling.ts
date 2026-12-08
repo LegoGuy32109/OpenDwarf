@@ -1,3 +1,5 @@
+import { env } from "node:process";
+import type { Fetcher } from "./http.ts";
 import type { Relay } from "./relay.ts";
 
 /** What a peer needs to signal through one session channel. */
@@ -30,7 +32,7 @@ export interface SignalingProvider {
 
 /** Xirsys answers `{s:"ok", v:...}`. */
 async function xirsys(
-  fetcher: typeof fetch,
+  fetcher: Fetcher,
   auth: string,
   method: string,
   path: string,
@@ -59,7 +61,7 @@ export function createXirsysProvider(options: {
   ident: string;
   secret: string;
   channel: string;
-  fetch?: typeof fetch;
+  fetch?: Fetcher;
 }): SignalingProvider {
   const fetcher = options.fetch ?? fetch;
   const auth = `Basic ${btoa(`${options.ident}:${options.secret}`)}`;
@@ -99,7 +101,7 @@ export function createXirsysProvider(options: {
   };
 }
 
-/** The relay as a provider; the shell serves its WebSocket at `/v2/<token>`. */
+/** The relay as a provider. The local server serves it at `/v2/<token>`. */
 export function createLocalProvider(relay: Relay): SignalingProvider {
   return {
     open(session, peer, { create, origin }) {
@@ -124,19 +126,11 @@ export function createLocalProvider(relay: Relay): SignalingProvider {
   };
 }
 
-/**
- * Real Xirsys when `XIRSYS_IDENT`, `XIRSYS_SECRET`, and `XIRSYS_CHANNEL` are
- * set; the local relay otherwise. `SIGNALING=local` forces the relay.
- */
-export function signalingFromEnv(
-  relay: Relay,
-  env: (name: string) => string | undefined = (name) => Deno.env.get(name),
-): SignalingProvider {
-  const ident = env("XIRSYS_IDENT");
-  const secret = env("XIRSYS_SECRET");
-  const channel = env("XIRSYS_CHANNEL");
-  if (env("SIGNALING") === "local" || !ident || !secret || !channel) {
-    return createLocalProvider(relay);
-  }
+/** Open Xirsys when configured. `SIGNALING=local` selects the local relay. */
+export function openXirsys(): SignalingProvider | undefined {
+  const ident = env.XIRSYS_IDENT;
+  const secret = env.XIRSYS_SECRET;
+  const channel = env.XIRSYS_CHANNEL;
+  if (env.SIGNALING === "local" || !ident || !secret || !channel) return;
   return createXirsysProvider({ ident, secret, channel });
 }

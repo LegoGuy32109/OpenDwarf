@@ -1,15 +1,18 @@
 // Media for the opendwarf R2 bucket. The repo's media/ folder mirrors the bucket (ADR 0007).
 //
-//   deno task media convert <folder> [--to <dir>]  # writes media/<dir>/<name>.ogg (64 kbps Opus);
+//   bun run media convert <folder> [--to <dir>]  # writes media/<dir>/<name>.ogg (64 kbps Opus);
 //                                                #   <dir> defaults to music; takes .mp3, .ogg, .wav, .flac
-//   deno task media hash [<index>]                 # fills each entry's hash in every index, or one
+//   bun run media hash [<index>]                 # fills each entry's hash in every index, or one
 //                                                #   such as sfx.v1.json
-//   deno task media upload [<prefix>...] [--dry-run]  # sends every changed file in media/ (or
+//   bun run media upload [<prefix>...] [--dry-run]  # sends every changed file in media/ (or
 //                                                #   those under the prefixes) to the bucket
 //
 // media/index/*.json is tracked in git; the rest of media/ is git-ignored. Conversion skips a
 // track whose .ogg exists. Upload skips a file whose bucket copy has the same MD5. The R2 keys
 // come from .env: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_ENDPOINT, R2_BUCKET.
+
+import { runCommand } from "./run-command.ts";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 
 const MEDIA = new URL("../media/", import.meta.url);
 const BITRATE = "64k";
@@ -26,18 +29,7 @@ async function run(
   args: string[],
   input?: string,
 ): Promise<{ ok: boolean; out: string }> {
-  const child = new Deno.Command(command, {
-    args,
-    stdin: input === undefined ? "null" : "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  if (input !== undefined) {
-    const writer = child.stdin.getWriter();
-    await writer.write(new TextEncoder().encode(input));
-    await writer.close();
-  }
-  const result = await child.output();
+  const result = await runCommand(command, args, { input: input });
   const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
   return {
     ok: result.success,
@@ -62,18 +54,18 @@ async function pool<T>(
 }
 
 async function exists(url: URL): Promise<boolean> {
-  return await Deno.stat(url).then(() => true, () => false);
+  return await stat(url).then(() => true, () => false);
 }
 
 /** Every file under media/, as media keys such as `music/ACelticTale.ogg`. */
 async function keys(dir = MEDIA, prefix = ""): Promise<string[]> {
   const found: string[] = [];
-  for await (const entry of Deno.readDir(dir)) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
     if (entry.name.startsWith(".")) continue;
     const key = prefix + entry.name;
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       found.push(...await keys(new URL(`${entry.name}/`, dir), `${key}/`));
-    } else if (entry.isFile) found.push(key);
+    } else if (entry.isFile()) found.push(key);
   }
   return found.sort();
 }
@@ -87,11 +79,11 @@ async function md5(url: URL): Promise<string> {
 async function convert(source: string | undefined, to = "music") {
   if (!source) throw new Error("convert needs a folder of audio files");
   const names: string[] = [];
-  for await (const entry of Deno.readDir(source)) {
-    if (entry.isFile && AUDIO.test(entry.name)) names.push(entry.name);
+  for (const entry of await readdir(source, { withFileTypes: true })) {
+    if (entry.isFile() && AUDIO.test(entry.name)) names.push(entry.name);
   }
   const dir = new URL(`${to.replace(/\/+$/, "")}/`, MEDIA);
-  await Deno.mkdir(dir, { recursive: true });
+  await mkdir(dir, { recursive: true });
   let made = 0;
   await pool(names, navigator.hardwareConcurrency || 4, async (name) => {
     const out = new URL(name.replace(AUDIO, ".ogg"), dir);
@@ -122,12 +114,12 @@ async function convert(source: string | undefined, to = "music") {
 /** Update one index without uploading media. */
 async function hashIndex(key: string) {
   const url = new URL(key, MEDIA);
-  const index = JSON.parse(await Deno.readTextFile(url));
+  const index = JSON.parse(await readFile(url, "utf8"));
   let changed = 0;
   for (const list of Object.values(index)) {
     if (Array.isArray(list)) changed += await hashEntries(list, key);
   }
-  await Deno.writeTextFile(url, JSON.stringify(index, null, 2) + "\n");
+  await writeFile(url, JSON.stringify(index, null, 2) + "\n");
   console.log(`${key}: ${changed} hashes changed`);
 }
 
@@ -165,7 +157,7 @@ async function hash(only?: string) {
 }
 
 function env(name: string): string {
-  const value = Deno.env.get(name);
+  const value = process.env[name];
   if (!value) throw new Error(`Set ${name} in .env`);
   return value;
 }
@@ -233,26 +225,27 @@ async function upload(prefixes: string[], dryRun: boolean) {
 }
 
 if (import.meta.main) {
-  const [command, arg] = Deno.args;
-  const toAt = Deno.args.indexOf("--to");
+  const commandArgs = process.argv.slice(2);
+  const [command, arg] = commandArgs;
+  const toAt = commandArgs.indexOf("--to");
   try {
     if (command === "convert") {
-      await convert(arg, toAt >= 0 ? Deno.args[toAt + 1] : undefined);
+      await convert(arg, toAt >= 0 ? commandArgs[toAt + 1] : undefined);
     } else if (command === "hash") await hash(arg);
     else if (command === "upload") {
-      const rest = Deno.args.slice(1);
+      const rest = commandArgs.slice(1);
       await upload(
         rest.filter((arg) => !arg.startsWith("--")),
         rest.includes("--dry-run"),
       );
     } else {
       console.error(
-        "Usage: deno task media <convert <folder> [--to <dir>]|hash [<index>]|upload [<prefix>...] [--dry-run]>",
+        "Usage: bun run media <convert <folder> [--to <dir>]|hash [<index>]|upload [<prefix>...] [--dry-run]>",
       );
-      Deno.exit(2);
+      process.exit(2);
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
-    Deno.exit(1);
+    process.exit(1);
   }
 }

@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { createSoundEvents } from "../../src/client/sound-events.js";
 import { LATE_MS } from "../../src/client/sfx.js";
@@ -57,7 +58,7 @@ function setup() {
   };
 }
 
-Deno.test("validated action success plays one fixed own sound and rejects stale or malformed results", () => {
+test("validated action success plays one fixed own sound and rejects stale or malformed results", () => {
   const { sounds, played } = setup();
   const receive = (value: unknown) => {
     const result = decodeActionResult(value, "current");
@@ -89,7 +90,7 @@ Deno.test("validated action success plays one fixed own sound and rejects stale 
   assert(played.every((call) => call.options === undefined));
 });
 
-Deno.test("a heard event plays at its presentation time, muffled when unseen", () => {
+test("a heard event plays at its presentation time, muffled when unseen", () => {
   const { sounds, played, setHeardAt } = setup();
   const at = performance.now() + 100;
   setHeardAt(at);
@@ -105,7 +106,7 @@ Deno.test("a heard event plays at its presentation time, muffled when unseen", (
   );
 });
 
-Deno.test("an event later than LATE_MS is dropped, and one with no clock plays now", () => {
+test("an event later than LATE_MS is dropped, and one with no clock plays now", () => {
   const { sounds, played, setHeardAt } = setup();
   const event = {
     tags: ["pickup"],
@@ -124,7 +125,7 @@ Deno.test("an event later than LATE_MS is dropped, and one with no clock plays n
   assertEquals(played.length, 1);
 });
 
-Deno.test("own steps play at once, from predicted motion only", () => {
+test("own steps play at once, from predicted motion only", () => {
   const { sounds, played, player } = setup();
   sounds.ownSteps(false);
   player.x = 4.5;
@@ -141,7 +142,7 @@ Deno.test("own steps play at once, from predicted motion only", () => {
   assert(sounds.log.every((entry) => entry.own && !entry.muffled));
 });
 
-Deno.test("own mining hits at the start and every 500 ms, then breaks", () => {
+test("own mining hits at the start and every 500 ms, then breaks", () => {
   const { sounds, played, scene, listeners, world } = setup();
   const entry = { id: "me", x: 6, y: 5, z: 1, progress: 0 };
   scene.mining = [entry];
@@ -163,7 +164,7 @@ Deno.test("own mining hits at the start and every 500 ms, then breaks", () => {
   assertEquals(listeners.length, 6);
 });
 
-Deno.test("cancelled mining makes no break, and another's mining is not ours", () => {
+test("cancelled mining makes no break, and another's mining is not ours", () => {
   const { sounds, played, scene } = setup();
   scene.mining = [
     { id: "other", x: 6, y: 5, z: 1, progress: 0.9 },
@@ -175,7 +176,7 @@ Deno.test("cancelled mining makes no break, and another's mining is not ours", (
   assertEquals(played.map((call) => call.tags[1]), ["hit"]);
 });
 
-Deno.test("mining cancelled late, with the tile still solid, makes no break", () => {
+test("mining cancelled late, with the tile still solid, makes no break", () => {
   const { sounds, played, scene } = setup();
   scene.mining = [{ id: "me", x: 6, y: 5, z: 1, progress: 0.95 }];
   sounds.frame(1000, 0);

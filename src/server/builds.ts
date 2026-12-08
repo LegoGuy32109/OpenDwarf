@@ -1,9 +1,13 @@
 // The shell's build routes (ADR 0004). A build is the client at one commit. `/b/<name>` resolves
 // <name> as a label, then a branch, then a commit SHA, fetches that commit's page from jsDelivr,
 // and rewrites it to load the commit's files from jsDelivr. `/` serves main. The local build serves
-// the working tree and exists only when the shell runs from `deno task dev`.
-import type { Store } from "./store.ts";
+// the working tree and exists only when the shell runs with OD_LOCAL_BUILD=1.
+import { readFile } from "node:fs/promises";
+import { env } from "node:process";
+import { shellRoot } from "./files.ts";
+import type { Fetcher } from "./http.ts";
 import { loadingPage } from "./loading-page.ts";
+import type { Store } from "./store.ts";
 
 const REPO = "LegoGuy32109/OpenDwarf";
 const BRANCH_TTL_MS = 60_000;
@@ -77,7 +81,7 @@ export function parseBranches(advertisement: Uint8Array): BranchHead[] {
 
 export interface BuildOptions {
   store: Store;
-  fetch?: typeof fetch;
+  fetch?: Fetcher;
   /** Sent to the GitHub API when set. */
   githubToken?: string;
   /** The clock, in milliseconds. Tests set it. */
@@ -450,16 +454,17 @@ export function createBuilds(options: BuildOptions): Builds {
 }
 
 function readWorkingTreePage(): Promise<string> {
-  return Deno.readTextFile(
-    new URL("../../public/index.html", import.meta.url),
-  );
+  return readFile(new URL("public/index.html", shellRoot), "utf8");
 }
 
 /** The builds for this process: Turso or memory labels, GitHub, and `OD_LOCAL_BUILD` for the working tree. */
-export function openBuilds(store: Store): Builds {
+export function openBuilds(
+  store: Store,
+  localBuild = env.OD_LOCAL_BUILD === "1",
+): Builds {
   return createBuilds({
     store,
-    githubToken: Deno.env.get("GITHUB_TOKEN") || undefined,
-    localBuild: Deno.env.get("OD_LOCAL_BUILD") === "1",
+    githubToken: env.GITHUB_TOKEN || undefined,
+    localBuild,
   });
 }

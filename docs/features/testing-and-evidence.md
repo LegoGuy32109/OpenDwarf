@@ -1,16 +1,16 @@
 # Testing and evidence
 
 ```sh
-deno task verify
-deno task e2e
-deno task hooks
+bun run verify
+bun run e2e
+bun run hooks
 ```
 
 `verify` checks formatting, lint, types, and deterministic world tests. The Git
 pre-push hook and the merge gate run the same task. A nightly CI run also runs
 Playwright in Chromium. The Playwright tests compare desktop and phone
 screenshots and exercise the WebRTC connection. Run
-`deno task e2e --grep 'host and two joining tabs'` to check one host, two
+`bun run e2e --grep 'host and two joining tabs'` to check one host, two
 joining tabs, and each tab's view of remote movement on this machine. The shared
 tests also replay delayed and reordered snapshots with a fixed schedule. A
 system Chromium installation is used locally when present.
@@ -18,35 +18,32 @@ system Chromium installation is used locally when present.
 ## Unit tests for a diff
 
 ```sh
-deno task test:changed [--base main]
+bun run test:changed [--base main]
 ```
 
-The task runs `deno test --changed=<base>` (default `main`) over the unit test
-folders. Deno follows each test's module graph and runs only the tests that
-reach a file changed in git. It cannot see a file a test reads at run time, such
-as the Markdown the link check scans or the SQL the migration tests load, so
-`tests/lint` and the tests that read files always run too. A doc-only change
-runs only that set. `deno task verify` and the pre-push hook still run every
-unit test.
+The task selects unit tests by tracing imports back to files changed in Git
+against the base (default `main`). It also runs the lint tests and tests that
+load input files at runtime. `bun run verify` and the pre-push hook run the full
+unit suite.
 
 Browser specs are not chosen by diff. They import almost nothing from `src/`, so
 no import graph links client code to a spec, and Playwright's `--only-changed`
 has the same limit. They run in two tiers instead:
 
-- **Smoke** (`deno task e2e:smoke`, about a minute): the specs tagged
+- **Smoke** (`bun run e2e:smoke`, about a minute): the specs tagged
   `{ tag: "@smoke" }`, one per journey: boot and the boot-error page, a join
   through the relay and over WebRTC, the host mining, a guest placing stone, the
   phone layout, reliable chat under loss, a build under `/b/<branch>/`, and a
   phone join link. `.github/workflows/smoke.yml` runs it on every pull request
   and push to main. It is not a required check yet.
-- **Full** (`deno task e2e`): every spec. `.github/workflows/e2e.yml` splits it
+- **Full** (`bun run e2e`): every spec. `.github/workflows/e2e.yml` splits it
   across four runners with `--shard=i/4`, one worker each, nightly on main, by
   hand, and on a pull request with the `e2e` label. A failed nightly run opens
-  or updates an issue. `deno task e2e --shard=1/4` runs one quarter locally. On
+  or updates an issue. `bun run e2e --shard=1/4` runs one quarter locally. On
   a workstation it runs four workers, about 3.5 minutes for the whole suite;
   `E2E_WORKERS=n` changes that.
 
-Neither tier blocks a merge: the merge gate in `ci.yml` is `deno task verify`. A
+Neither tier blocks a merge: the merge gate in `ci.yml` is `bun run verify`. A
 smoke test must stay fast; one that grows past a few seconds moves to the full
 tier. A new or changed spec passes `--repeat-each=5` before it merges. A flaky
 spec gets `test.fixme` and an issue, never retries.
@@ -117,7 +114,7 @@ headless simulation runner.
 For current continuous movement, start a dedicated local server and run:
 
 ```sh
-deno run -A scripts/benchmark-motion.ts --url=http://127.0.0.1:8000 --count=20 --rendered=4 --duration=60 --world=16 --rate=10 --seed=9
+bun --no-env-file scripts/benchmark-motion.ts --url=http://127.0.0.1:8000 --count=20 --rendered=4 --duration=60 --world=16 --rate=10 --seed=9
 ```
 
 The benchmark measures actual x/y movement, both channel queues and payload,
@@ -143,11 +140,11 @@ measures the synchronous channel call. Wire record construction, terrain RLE,
 and visibility packing occur outside `encodeMs`. `encodedChars` counts
 JavaScript string units, not UTF-8 bytes. Use data-channel byte counters for
 payload rates. Reviewed summaries belong in
-[stress-run reports](../stress-runs/README.md). The older `deno task stress`
+[stress-run reports](../stress-runs/README.md). The older `bun run stress`
 runner remains for historical comparisons, but its committed-step movement
 counters do not measure continuous movement correctly.
 
-`deno task capture:sync` records a five-second visual comparison from the host
+`bun run capture:sync` records a five-second visual comparison from the host
 and the 20th peer against the deployed site. All 20 peers use WebRTC, while the
 host and 20th peer render WebGL. The script places players on separate walkable
 cells, uses `/master` and the same zoom on both views, and records randomized

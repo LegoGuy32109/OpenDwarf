@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import {
   alignedPosition,
@@ -20,7 +21,7 @@ function host(): HostMotionSample {
     stats: { connections: [{ playerId: "guest" }] },
   };
 }
-Deno.test("motion evidence aligns a moving host to the observer timestamp", () => {
+test("motion evidence aligns a moving host to the observer timestamp", () => {
   const source = {
     ...position(),
     tick: 5,
@@ -45,7 +46,7 @@ Deno.test("motion evidence aligns a moving host to the observer timestamp", () =
     tick: undefined,
   });
 });
-Deno.test("host motion evidence compares only visible matching movements", () => {
+test("host motion evidence compares only visible matching movements", () => {
   const sample = host();
   assertEquals(hostVisualDeltas(sample).map((d) => d.tiles), [0.5]);
   for (
@@ -60,7 +61,7 @@ Deno.test("host motion evidence compares only visible matching movements", () =>
     assertEquals(hostVisualDeltas(sample), []);
   }
 });
-Deno.test("observer motion evidence fences skew and preserves local prediction regardless of opacity", () => {
+test("observer motion evidence fences skew and preserves local prediction regardless of opacity", () => {
   const sample = host();
   const observed = {
     at: 1050,
@@ -97,7 +98,7 @@ Deno.test("observer motion evidence fences skew and preserves local prediction r
     0,
   );
 });
-Deno.test("observer evidence excludes stale, hidden, absent and idle remote records", () => {
+test("observer evidence excludes stale, hidden, absent and idle remote records", () => {
   for (const remote of [null, { ...position(), opacity: 0 }, position(2, 2)]) {
     const result = observerDeltas(host(), [{
       id: "guest",
@@ -120,7 +121,7 @@ Deno.test("observer evidence excludes stale, hidden, absent and idle remote reco
   }
 });
 
-Deno.test("motion trace analysis reports pauses, jumps and delayed presentation error", () => {
+test("motion trace analysis reports pauses, jumps and delayed presentation error", () => {
   const at = (time: number, x: number) => ({
     at: time,
     positions: { remote: { x, y: 0, z: 0 }, viewer: { x: 99, y: 99, z: 0 } },
@@ -138,7 +139,7 @@ Deno.test("motion trace analysis reports pauses, jumps and delayed presentation 
   assertEquals(report.rawLagTilesP95, 1);
   assertEquals(report.presentationAlignedErrorTilesP95, 0);
 });
-Deno.test("motion trace analysis excludes stale captures, absent peers and large sampling gaps", () => {
+test("motion trace analysis excludes stale captures, absent peers and large sampling gaps", () => {
   const point = { x: 0, y: 0, z: 0 };
   const frames: MotionTraceFrame[] = [
     { at: 0, positions: { remote: point } },

@@ -1,6 +1,8 @@
-// Numbered SQL migrations for the shell's database, run by `deno task db:migrate`. The runner
+// Numbered SQL migrations for the shell's database, run by `bun run db:migrate`. The runner
 // records each applied file and its checksum in `schema_migrations`, so a second run applies
 // nothing and an edited migration is refused. The pattern follows the learn repository.
+
+import { readdir, readFile } from "node:fs/promises";
 
 /** The two calls the runner needs. The Turso client and a test fake both satisfy it. */
 export interface MigrationDb {
@@ -43,14 +45,14 @@ async function sha256(text: string): Promise<string> {
 /** Every migration file in `migrations/`, in order, with its checksum. */
 export async function migrationHistory(): Promise<Migration[]> {
   const names: string[] = [];
-  for await (const entry of Deno.readDir(directory)) {
-    if (entry.isFile && /^\d{3}_[a-z0-9_]+\.sql$/.test(entry.name)) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (entry.isFile() && /^\d{3}_[a-z0-9_]+\.sql$/.test(entry.name)) {
       names.push(entry.name);
     }
   }
   return await Promise.all(
     names.sort().map(async (version) => {
-      const sql = await Deno.readTextFile(new URL(version, directory));
+      const sql = await readFile(new URL(version, directory), "utf8");
       return { version, sql, checksum: await sha256(sql) };
     }),
   );

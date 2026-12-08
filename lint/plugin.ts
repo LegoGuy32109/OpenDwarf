@@ -1,11 +1,8 @@
-/// <reference lib="deno.unstable" />
-// Deno.lint (the plugin API and runPlugin) is declared only in the unstable lib; referencing it here
-// keeps it out of the application's own type check.
-// Project lint rules, loaded by `deno lint` through `lint.plugins` in deno.json.
-//
 // open-dwarf/jsdoc-no-any: browser code is JavaScript typed with JSDoc, and the built-in no-explicit-any
 // rule reads only TypeScript syntax. This rule reads the type expression of every type-bearing JSDoc
 // tag and reports `any`, or the JSDoc wildcard `*`, wherever it appears inside that type.
+
+import type { Rule } from "eslint";
 
 /** JSDoc tags whose `{...}` holds a type expression. */
 const TYPE_TAGS = new Set([
@@ -99,36 +96,35 @@ export function findJsdocAny(text: string): Finding[] {
   return findings.sort((a, b) => a.start - b.start);
 }
 
-const plugin: Deno.lint.Plugin = {
-  name: "open-dwarf",
-  rules: {
-    "jsdoc-no-any": {
-      create(context) {
-        return {
-          Program() {
-            for (const comment of context.sourceCode.getAllComments()) {
-              // A JSDoc comment is a block comment whose text starts with a second `*`.
-              if (comment.type !== "Block" || !comment.value.startsWith("*")) {
-                continue;
-              }
-              // The comment's range starts at `/*`; its text starts two characters later.
-              const base = comment.range[0] + 2;
-              for (const finding of findJsdocAny(comment.value)) {
-                context.report({
-                  range: [base + finding.start, base + finding.end],
-                  message: finding.token === "any"
-                    ? "`any` in a JSDoc type."
-                    : "`*` (any) in a JSDoc type.",
-                  hint:
-                    "Name the type, or use `unknown` and narrow it where the value is read.",
-                });
-              }
-            }
-          },
-        };
+const jsdocNoAny: Rule.RuleModule = {
+  create(context) {
+    return {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          // A JSDoc comment is a block comment whose text starts with a second `*`.
+          if (
+            comment.type !== "Block" || !comment.value.startsWith("*") ||
+            !comment.range
+          ) {
+            continue;
+          }
+          // The comment's range starts at `/*`; its text starts two characters later.
+          const base = comment.range[0] + 2;
+          for (const finding of findJsdocAny(comment.value)) {
+            context.report({
+              loc: {
+                start: context.sourceCode.getLocFromIndex(base + finding.start),
+                end: context.sourceCode.getLocFromIndex(base + finding.end),
+              },
+              message: finding.token === "any"
+                ? "`any` in a JSDoc type."
+                : "`*` (any) in a JSDoc type.",
+            });
+          }
+        }
       },
-    },
+    };
   },
 };
 
-export default plugin;
+export default { rules: { "jsdoc-no-any": jsdocNoAny } };

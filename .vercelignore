@@ -1,0 +1,13 @@
+.env
+.env.*
+.deno/
+.githooks/
+.github/
+docs/
+exports/
+game_engine/
+game_library/
+media/
+prototype/
+tests/
+vendor/

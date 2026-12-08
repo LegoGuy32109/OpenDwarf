@@ -32,7 +32,7 @@ shell deploy. Changes to a build's loading stages need a new client build.
 The shell reads the early loading page and its favicon assets from disk.
 `/favicon.ico` serves the 32px PNG, and the initial page retains its icon links.
 Game assets come from the CDN, except for the build `local` and the admin
-dashboard. `deno task dev` sets `OD_LOCAL_BUILD=1`, so `/` and `/b/local` serve
+dashboard. `bun run dev` sets `OD_LOCAL_BUILD=1`, so `/` and `/b/local` serve
 the working tree, with `/js/`, `/css/`, `/assets/`, and `/src/` read from disk.
 Playwright starts its server the same way, so e2e specs run the working tree.
 `/b/<sha>` still loads from jsDelivr under `dev`, which needs a pushed commit.
@@ -42,8 +42,8 @@ Playwright starts its server the same way, so e2e specs run the working tree.
 A build can be served under a path such as `/b/test/`, with its files on another
 origin ([ADR 0004](../adr/0004-shell-serves-builds-from-commits.md)), so the
 client assumes neither. `public/index.html` names its CSS and scripts with
-relative paths. A `<base href>` in the page says where they live; the Deno
-server serves them from `/`, and the shell sets it to the build's file origin.
+relative paths. A `<base href>` in the page says where they live; the Bun
+shell serves them from `/`, and the shell sets it to the build's file origin.
 The shell also fills `<script id="od-build" type="application/json">` with
 `{"base", "api", "label", "commit"}`. `src/client/build.js` reads it: `base` is
 the page's path prefix and `api` is the API origin. Without that script the base
@@ -52,7 +52,7 @@ is `/` and the API is the page's own origin.
 Routes are read under the base: `<base>` starts a world host, `<base>host` lists
 worlds to join, and `<base>join/<session>` joins one. A join link and its QR
 code carry the base, so a guest opens the host's build. The client calls
-`<api>/api/v1/...`; the Deno server answers the same routes at `/api/v1/` and at
+`<api>/api/v1/...`; the Bun shell answers the same routes at `/api/v1/` and at
 their older `/api/` paths. `/api/v1/qr/<session>` encodes the `link` query
 parameter when it ends in `/join/<session>`, and its own `/join/<session>`
 otherwise. Browser code names no absolute `/css`, `/js`, `/src`, `/assets`, or
@@ -63,8 +63,8 @@ page at `/b/test/` with its files from a second local port.
 
 The shell keeps labels, promotions, shell deploys, sessions, and telemetry
 summaries in Turso (see ADR 0004). `migrations/` holds numbered SQL files.
-`deno task db:migrate` applies the pending ones to the database named by
-`TURSO_DB_URL` and `TURSO_DB_TOKEN` in `.env`, and `deno task db:migrate:prod`
+`bun run db:migrate` applies the pending ones to the database named by
+`TURSO_DB_URL` and `TURSO_DB_TOKEN` in `.env`, and `bun run db:migrate:prod`
 reads `.env.prod`. Each applied file is recorded with its checksum in
 `schema_migrations`, so a second run changes nothing and an edited migration is
 refused. Add a schema change as a new numbered file.
@@ -78,18 +78,18 @@ database, because the cases leave rows behind.
 
 ## Owner CLI
 
-`deno task od <command>` manages labels and main on a shell through `/api/v1`.
+`bun run od <command>` manages labels and main on a shell through `/api/v1`.
 It talks to `http://localhost:8000` by default, to another shell with
 `--base-url`, and to `https://od.joshhale.me` with `--prod`.
 
 ```sh
-deno task od label set <name> <branch|sha>   # a branch label follows the branch
-deno task od label rename <old> <new>
-deno task od label rm <name>
-deno task od labels
-deno task od promote <label|branch|sha> [--note "why"]   # saves the resolved commit
-deno task od promotions
-deno task od status                          # main, labels, live sessions
+bun run od label set <name> <branch|sha>   # a branch label follows the branch
+bun run od label rename <old> <new>
+bun run od label rm <name>
+bun run od labels
+bun run od promote <label|branch|sha> [--note "why"]   # saves the resolved commit
+bun run od promotions
+bun run od status                          # main, labels, live sessions
 ```
 
 Every command has `--help`. Reads are public. Writes need `OD_OWNER_TOKEN`: set
@@ -100,49 +100,34 @@ gets 401.
 
 ## Deploy
 
-Only the shell is deployed, and only when its own code changes. A client change
-needs a push, not a deploy (see
-[ADR 0004](../adr/0004-shell-serves-builds-from-commits.md)).
+The Vercel project `opendwarf` runs the shell on Bun. Only shell changes
+need a deployment. Client pushes remain available through
+`https://od.joshhale.me/b/<branch|sha>`. Git auto-deployments are disabled in
+`vercel.json`, and the root still serves the commit selected with
+`bun run od promote ... --prod`.
 
 ```sh
-deno task deploy --dry-run   # checks the rules, prints the upload and the record
-deno task deploy --note "why"
+npx vercel deploy --environment preview
+bun run deploy --dry-run
+bun run deploy --note "why"
 ```
 
-`deno task deploy` deploys the working tree to the `opendwarf` app in
-`legoguy32109` as production, with `jsr:@deno/deploy` and `--prod`. It restores
-the `deno.json` bytes the CLI rewrites. It refuses when the working tree is
-dirty, or when `od-prod` has a pending migration (run
-`deno task db:migrate:prod` first). After the CLI succeeds it records a Shell
-deploy (commit, Deno revision from the CLI's `--json` output, time, note) in
-`od-prod`. A failed deploy records nothing. It needs `DENO_DEPLOY_TOKEN` in
-`.env` (the task loads it) and `TURSO_DB_URL` and `TURSO_DB_TOKEN` in
-`.env.prod`. Do not print them.
+The Vercel Function in `api/shell.ts` serves the shell HTTP routes. It requires
+Turso and Xirsys. The local Bun server still hosts a relay so Playwright can
+test multiplayer without external credentials.
 
-The upload still includes `public/`, `src/client/`, and `src/shared/`, but
-production serves builds from jsDelivr; those files are served from disk only
-with `OD_LOCAL_BUILD=1`.
+Set `TURSO_DB_URL` and `TURSO_DB_TOKEN` to `od-prod` in Vercel Production.
+Set `OD_OWNER_TOKEN` and the three `XIRSYS_*` and four `R2_*` variables there.
+`GITHUB_TOKEN` is optional and raises the branch lookup rate limit. Use a
+separate Turso database and Xirsys channel in Preview. Environment files stay
+local.
 
-The `deploy` section in `deno.json` uses a dynamic Deno Deploy app with
-`main.ts` as its entrypoint. Set `TURSO_DB_URL` and `TURSO_DB_TOKEN` so the
-shell keeps sessions and telemetry, and `XIRSYS_IDENT`, `XIRSYS_SECRET`, and
-`XIRSYS_CHANNEL` so WebRTC can use TURN when a direct connection is unavailable.
+The release command requires a clean tree. It checks the production Turso
+migration ledger using the credentials in `.env.prod`. Apply any pending migrations with
+`bun run db:migrate:prod`. The command records the commit and Vercel deployment
+ID in the existing shell history after a successful deploy. Old Deno Deploy
+records remain readable. Run `bun run smoke` after deployment and use
+`SMOKE_BASE` to target a preview.
 
-For CLI access to the existing `opendwarf` app, load `DENO_DEPLOY_TOKEN` from
-`~/Projects/work-portal/.env` into the command environment. Do not copy the
-token into this repository.
-
-The GitHub repository is not linked to the `opendwarf` app, so a push deploys
-nothing. A pushed commit is a build at `https://od.joshhale.me/b/<branch|sha>`,
-and `/` serves main, which `deno task od promote ... --prod` changes. The app
-answers on `od.joshhale.me`, `opendwarf.joshhale.me`, and `dwarf.joshhale.me`.
-Add any extra domains in Deno Deploy and DNS manually; the code does not
-register domains. The production variables are `TURSO_DB_URL`, `TURSO_DB_TOKEN`,
-`OD_OWNER_TOKEN`, and the three `XIRSYS_*` values; `GITHUB_TOKEN` is optional
-and raises the GitHub API limit for branch lookups.
-
-See the Deno Deploy
-[build configuration](https://docs.deno.com/deploy/reference/builds/).
-
-The shell also serves `/media/<key>` and each build's `sw.js` loader; see
+The shell also serves `/media/<key>` and each build's `sw.js` loader. See
 [media](media.md).

@@ -1,5 +1,7 @@
 // Markdown links to repository files must resolve, so a moved or renamed doc cannot leave a dead
 // link behind.
+import { readdir, readFile, stat } from "node:fs/promises";
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,9 +27,9 @@ export function relativeLinks(text: string): string[] {
 
 async function markdownFiles(dir: string): Promise<string[]> {
   const files: string[] = [];
-  for await (const entry of Deno.readDir(dir)) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       if (
         !entry.name.startsWith(".") && entry.name !== "node_modules" &&
         entry.name !== "exports"
@@ -39,7 +41,7 @@ async function markdownFiles(dir: string): Promise<string[]> {
   return files;
 }
 
-Deno.test("relativeLinks keeps file links and drops URLs, anchors, and code", () => {
+test("relativeLinks keeps file links and drops URLs, anchors, and code", () => {
   const text = [
     "[a](docs/a.md) [b](../b.md#part) [c](https://example.com/x.md) [d](#here)",
     "`[e](e.md)`",
@@ -50,15 +52,15 @@ Deno.test("relativeLinks keeps file links and drops URLs, anchors, and code", ()
   assertEquals(relativeLinks(text), ["docs/a.md", "../b.md"]);
 });
 
-Deno.test("every relative Markdown link in the repository resolves", async () => {
+test("every relative Markdown link in the repository resolves", async () => {
   const files = await markdownFiles(root);
   assert(files.length > 0);
   const broken: string[] = [];
   for (const file of files) {
-    for (const target of relativeLinks(await Deno.readTextFile(file))) {
+    for (const target of relativeLinks(await readFile(file, "utf8"))) {
       const path = resolve(dirname(file), decodeURIComponent(target));
       try {
-        await Deno.stat(path);
+        await stat(path);
       } catch {
         broken.push(`${relative(root, file)} -> ${target}`);
       }

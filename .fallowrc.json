@@ -6,6 +6,7 @@
     "playwright.config.ts",
     "public/js/*.js",
     "main.ts",
+    "api/*.ts",
     "src/server/admin/admin.{js,css}",
     "prototype/index.html"
   ],
@@ -44,6 +45,7 @@
         "name": "server",
         "patterns": [
           "src/server/**",
+          "api/*.ts",
           "main.ts"
         ]
       }

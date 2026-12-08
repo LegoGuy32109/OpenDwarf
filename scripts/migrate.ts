@@ -1,13 +1,13 @@
 // Applies the numbered migrations to the database named by TURSO_DB_URL and TURSO_DB_TOKEN.
-// `deno task db:migrate` loads `.env`; `deno task db:migrate:prod` loads `.env.prod`.
+// `bun run db:migrate` loads `.env`; `bun run db:migrate:prod` loads `.env.prod`.
 import { createClient } from "@tursodatabase/serverless/compat";
 import { migrateDatabase } from "../src/server/migrations.ts";
 
-const url = Deno.env.get("TURSO_DB_URL");
-const authToken = Deno.env.get("TURSO_DB_TOKEN");
+const url = process.env.TURSO_DB_URL;
+const authToken = process.env.TURSO_DB_TOKEN;
 if (!url || !authToken) {
   console.error("TURSO_DB_URL and TURSO_DB_TOKEN must be set");
-  Deno.exit(1);
+  process.exit(1);
 }
 try {
   const applied = await migrateDatabase(createClient({ url, authToken }));
@@ -19,5 +19,5 @@ try {
   console.error(
     `migration failed: ${error instanceof Error ? error.message : "unknown"}`,
   );
-  Deno.exit(1);
+  process.exit(1);
 }

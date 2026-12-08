@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { createAuthoredWorld } from "../../src/shared/authored-terrain.js";
 import { assert, assertEquals } from "@std/assert";
 import {
@@ -23,7 +24,7 @@ import {
   surfaceAt,
 } from "../../src/shared/surface.js";
 
-Deno.test("one authored chunk has eight reachable levels and solid unknown XY", () => {
+test("one authored chunk has eight reachable levels and solid unknown XY", () => {
   const world = createAuthoredWorld();
   assert(isSolid(world, -1, 7, 0));
   assert(isSolid(world, 16, 7, 7));
@@ -48,7 +49,7 @@ Deno.test("one authored chunk has eight reachable levels and solid unknown XY", 
   assertEquals(startMove(world, "self", -1, 0, 51).ok, false);
 });
 
-Deno.test("expanded authored area has four fixed chunks and solid outer stone", () => {
+test("expanded authored area has four fixed chunks and solid outer stone", () => {
   const world = createAuthoredWorld(32);
   assertEquals([...world.chunks.keys()], ["0,0", "1,0", "0,1", "1,1"]);
   assertEquals(isSolid(world, 20, 7, 0), false);
@@ -58,7 +59,7 @@ Deno.test("expanded authored area has four fixed chunks and solid outer stone", 
   assertEquals(clampCameraAxis(3000, 400, 1, 32), 2184);
 });
 
-Deno.test("pillar blocks a ray, terrain is remembered, entities fade", () => {
+test("pillar blocks a ray, terrain is remembered, entities fade", () => {
   const world = createAuthoredWorld();
   assertEquals(
     hasLineOfSight(world, { x: 7, y: 8, z: 0 }, { x: 9, y: 8, z: 0 }),
@@ -78,7 +79,7 @@ Deno.test("pillar blocks a ray, terrain is remembered, entities fade", () => {
   assertEquals(entityOpacity(player, 7.5, seen), 0);
 });
 
-Deno.test("lower floors turn blue then disappear beyond five levels", () => {
+test("lower floors turn blue then disappear beyond five levels", () => {
   const world = createAuthoredWorld();
   const visibility = createVisibility();
   assertEquals(surfaceAt(world, 2, 13, 5, "master", visibility)?.depth, 5);
@@ -91,12 +92,12 @@ Deno.test("lower floors turn blue then disappear beyond five levels", () => {
   assertEquals(playerOccluded(world, player, 1), true);
 });
 
-Deno.test("camera keeps a full chunk row or column in view", () => {
+test("camera keeps a full chunk row or column in view", () => {
   assertEquals(clampCameraAxis(-1000, 400, 1), -136);
   assertEquals(clampCameraAxis(2000, 400, 1), 1160);
 });
 
-Deno.test("camera pans past terrain narrower than the view, keeping one column on screen", () => {
+test("camera pans past terrain narrower than the view, keeping one column on screen", () => {
   // A 1024 px extent under a 1200 px view: the camera is no longer pinned.
   const left = clampCameraAxis(-5000, 1200, 1, 16, 0);
   const right = clampCameraAxis(5000, 1200, 1, 16, 0);
@@ -110,7 +111,7 @@ Deno.test("camera pans past terrain narrower than the view, keeping one column o
   assertEquals(clampCameraAxis(99999, 1920, 0.25, 64, 0) > 4096, true);
 });
 
-Deno.test("master pan speed on screen is the same at every zoom", () => {
+test("master pan speed on screen is the same at every zoom", () => {
   assertEquals(masterPanStep(1, 100, 1), 100 * MASTER_PAN_SPEED);
   for (const zoom of [0.25, 0.5, 1, 2]) {
     const screen = masterPanStep(1, 1000, zoom) * zoom;
@@ -119,7 +120,7 @@ Deno.test("master pan speed on screen is the same at every zoom", () => {
   assertEquals(masterPanStep(-1, 100, 0.25), -4 * 100 * MASTER_PAN_SPEED);
 });
 
-Deno.test("master view tiles are the rectangle the camera looks at", () => {
+test("master view tiles are the rectangle the camera looks at", () => {
   assertEquals(masterViewTiles({ x: 640, y: 320 }, 1280, 640, 0.5), {
     minX: -10,
     minY: -5,

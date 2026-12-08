@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals, assertThrows } from "@std/assert";
 import { createRelay, type RelaySocket } from "../../src/server/relay.ts";
 import {
@@ -46,7 +47,7 @@ function setup() {
   return { relay, host, guest, other, hostConn, guestConn, otherConn };
 }
 
-Deno.test("a directed message reaches only its target, stamped with the sender", () => {
+test("a directed message reaches only its target, stamped with the sender", () => {
   const { host, guest, other, guestConn } = setup();
   const sent = encodeSignal("x", GUEST, "host", {
     id: "1",
@@ -62,7 +63,7 @@ Deno.test("a directed message reaches only its target, stamped with the sender",
   assertEquals(signals(other.sent), []);
 });
 
-Deno.test("a message without a target reaches every other peer, not the sender", () => {
+test("a message without a target reaches every other peer, not the sender", () => {
   const { host, guest, other, hostConn } = setup();
   const frame = JSON.stringify({
     t: "u",
@@ -75,7 +76,7 @@ Deno.test("a message without a target reaches every other peer, not the sender",
   assertEquals(signals(host.sent), []);
 });
 
-Deno.test("a peer receives the peers frames when it connects", () => {
+test("a peer receives the peers frames when it connects", () => {
   const { host } = setup();
   const kinds = host.sent.map((raw) => JSON.parse(raw).m.o);
   // Its own arrival, the peer list, then each peer that connected after it.
@@ -92,7 +93,7 @@ Deno.test("a peer receives the peers frames when it connects", () => {
   assertEquals(signals(host.sent), []);
 });
 
-Deno.test("frames that are not messages, too large, or malformed are dropped", () => {
+test("frames that are not messages, too large, or malformed are dropped", () => {
   const { guestConn } = setup();
   assertEquals(guestConn.receive("not json"), 0);
   assertEquals(guestConn.receive(JSON.stringify({ t: "x" })), 0);
@@ -117,7 +118,7 @@ Deno.test("frames that are not messages, too large, or malformed are dropped", (
   assertEquals(guestConn.receive(new Uint8Array(4)), 0);
 });
 
-Deno.test("a message to an absent peer is dropped", () => {
+test("a message to an absent peer is dropped", () => {
   const relay = createRelay();
   relay.createChannel("local/s2");
   const only = socket();
@@ -133,7 +134,7 @@ Deno.test("a message to an absent peer is dropped", () => {
   );
 });
 
-Deno.test("an unknown or expired token cannot connect", () => {
+test("an unknown or expired token cannot connect", () => {
   let time = 1000;
   const relay = createRelay({ now: () => time, tokenTtlMs: 60_000 });
   relay.createChannel("local/s3");
@@ -145,13 +146,13 @@ Deno.test("an unknown or expired token cannot connect", () => {
   assertEquals(relay.connect(fresh, socket().fake) !== null, true);
 });
 
-Deno.test("a token cannot be issued for an invalid peer", () => {
+test("a token cannot be issued for an invalid peer", () => {
   const relay = createRelay();
   relay.createChannel("local/s4");
   assertThrows(() => relay.issueToken("local/s4", "someone"));
 });
 
-Deno.test("a reconnect replaces the old socket and the old close changes nothing", () => {
+test("a reconnect replaces the old socket and the old close changes nothing", () => {
   const { relay, host, guest, guestConn } = setup();
   const replacement = socket();
   relay.connect(relay.issueToken("local/s1", GUEST), replacement.fake);
@@ -172,7 +173,7 @@ Deno.test("a reconnect replaces the old socket and the old close changes nothing
   assertEquals(host.isClosed(), true);
 });
 
-Deno.test("deleting a channel closes its sockets and voids its tokens", () => {
+test("deleting a channel closes its sockets and voids its tokens", () => {
   const { relay, host, guest } = setup();
   const token = relay.issueToken("local/s1", GUEST);
   relay.deleteChannel("local/s1");

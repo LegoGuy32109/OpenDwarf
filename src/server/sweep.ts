@@ -1,5 +1,5 @@
 // The sweep deletes the Xirsys session channel of every session that has ended, and prunes old
-// telemetry. Deno Deploy has no cron here, so `maybeRun` is called when a session starts or sends a
+// telemetry. `maybeRun` is called when a session starts or sends a
 // heartbeat and works at most once a minute per isolate. Several isolates may call it at once: each
 // takes a lease on a session in the store before it deletes the channel, so one isolate deletes it.
 import type { SignalingProvider } from "./signaling.ts";

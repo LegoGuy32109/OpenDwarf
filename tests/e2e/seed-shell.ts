@@ -1,8 +1,9 @@
 // A shell for e2e specs that need seeded history: two commit labels, a branch label, two promotions, stubbed branches and pull requests, a shell deploy, and
-// the local build, on the port in the first argument. It uses the in-memory store and the local relay.
+// the local build. It uses the in-memory store and the local relay.
 import { createApp } from "../../src/server/app.ts";
 import { createAdminApi } from "../../src/server/admin-api.ts";
 import { createBuilds } from "../../src/server/builds.ts";
+import { serveLocal } from "../../src/server/local-server.ts";
 import { createRelay } from "../../src/server/relay.ts";
 import { createLocalProvider } from "../../src/server/signaling.ts";
 import { createMemoryStore } from "../../src/server/store.ts";
@@ -42,7 +43,7 @@ const PULLS = [
   },
 ];
 /** GitHub, stubbed: the refs advertisement and the open pull requests. Nothing here leaves the machine. */
-const stubGithub = ((input: Request | URL | string) => {
+const stubGithub = (input: Request | URL | string) => {
   const url = String(input);
   if (url.includes("/info/refs")) {
     const lines = Object.entries(BRANCHES).map(([name, commit]) =>
@@ -60,8 +61,8 @@ const stubGithub = ((input: Request | URL | string) => {
     return Promise.resolve(Response.json(PULLS));
   }
   return Promise.resolve(new Response("{}", { status: 404 }));
-}) as typeof fetch;
-const seeded = Deno.args.includes("--seed");
+};
+const seeded = Bun.argv.includes("--seed");
 const store = createMemoryStore();
 if (seeded) {
   await store.setLabel({
@@ -96,23 +97,26 @@ if (seeded) {
   });
 }
 // Without `--seed` the shell has no branches, so the index shows its empty state.
-const emptyGithub = (() =>
+const emptyGithub = () =>
   Promise.resolve(
     new Response(
       encoder.encode(pkt("# service=git-upload-pack\n") + "0000" + "0000"),
     ),
-  )) as typeof fetch;
+  );
 const builds = createBuilds({
   store,
   localBuild: true,
   fetch: seeded ? stubGithub : emptyGithub,
 });
 const relay = createRelay();
-Deno.serve(
-  { port: Number(Deno.args[0]) },
-  createApp(
+const server = serveLocal({
+  port: 0,
+  hostname: "127.0.0.1",
+  relay,
+  fetch: createApp(
     builds,
     createAdminApi({ store, builds, ownerToken: "e2e-owner-token" }),
     { relay, provider: createLocalProvider(relay), secret: "e2e-secret" },
   ),
-);
+});
+console.log(JSON.stringify({ port: server.port }));

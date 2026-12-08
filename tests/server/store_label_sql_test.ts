@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals, assertRejects } from "@std/assert";
 import { createTursoStore, type Label } from "../../src/server/store.ts";
 
@@ -27,7 +28,7 @@ function labelDatabase(existing: Label | null) {
     batches,
   };
 }
-Deno.test("SQL labels record creation atomically with their history", async () => {
+test("SQL labels record creation atomically with their history", async () => {
   const { store, batches } = labelDatabase(null);
   assertEquals(
     await store.setLabel({ name: "test", kind: "branch", target: "main" }),
@@ -48,7 +49,7 @@ Deno.test("SQL labels record creation atomically with their history", async () =
     100,
   ], ["test", "created", "branch", "main", null, 100]]);
 });
-Deno.test("SQL labels preserve creation time on moves and skip unchanged writes", async () => {
+test("SQL labels preserve creation time on moves and skip unchanged writes", async () => {
   const existing: Label = {
     name: "test",
     kind: "branch",

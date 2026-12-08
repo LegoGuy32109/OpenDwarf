@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import type { Context } from "../../src/client/client-context.js";
 import {
@@ -82,7 +83,7 @@ const point = (
   y = 100,
 ) => ({ phase, x, y, originX: 100, originY: 100 });
 
-Deno.test("placement is one release at the current movement-facing target, never on hold", () => {
+test("placement is one release at the current movement-facing target, never on hold", () => {
   const f = fixture();
   pressAction(f.ctx, "keyboard");
   updateAction(f.ctx);
@@ -95,7 +96,7 @@ Deno.test("placement is one release at the current movement-facing target, never
   assertEquals(f.messages, [{ type: "place", x: 5, y: 6, z: 1 }]);
 });
 
-Deno.test("keyboard and gamepad aim throw once, center cancels, and movement stays independent", () => {
+test("keyboard and gamepad aim throw once, center cancels, and movement stays independent", () => {
   for (const source of ["keyboard", "gamepad"]) {
     for (const neutral of [false, true]) {
       const f = fixture("coin");
@@ -121,7 +122,7 @@ Deno.test("keyboard and gamepad aim throw once, center cancels, and movement sta
   }
 });
 
-Deno.test("coin taps are no-op; pointer vector aims, cancels at origin, and may re-enter", () => {
+test("coin taps are no-op; pointer vector aims, cancels at origin, and may re-enter", () => {
   for (const action of ["tap", "throw", "center", "reenter"]) {
     const f = fixture("coin");
     const pointer = (event: ReturnType<typeof point>) =>
@@ -149,7 +150,7 @@ Deno.test("coin taps are no-op; pointer vector aims, cancels at origin, and may 
   }
 });
 
-Deno.test("mining starts on press, refreshes every four ticks, pins forward, turns and releases", () => {
+test("mining starts on press, refreshes every four ticks, pins forward, turns and releases", () => {
   const f = fixture("pickaxe");
   writeTile(f.world, 6, 5, 1, STONE);
   writeTile(f.world, 5, 4, 1, STONE);
@@ -165,12 +166,10 @@ Deno.test("mining starts on press, refreshes every four ticks, pins forward, tur
   assertEquals(f.messages, [east, east]);
   f.ctx.held.add("KeyE");
   updateAction(f.ctx);
-  assertEquals(f.messages.slice(-2), [{ type: "mine-cancel" }, {
-    type: "mine-hold",
-    x: 5,
-    y: 4,
-    z: 1,
-  }]);
+  assertEquals(f.messages.slice(-2), [
+    { type: "mine-cancel" },
+    { type: "mine-hold", x: 5, y: 4, z: 1 },
+  ]);
   releaseAction(f.ctx, "keyboard");
   assertEquals(f.messages.at(-1), { type: "mine-cancel" });
   f.world.tick += 8;
@@ -178,7 +177,7 @@ Deno.test("mining starts on press, refreshes every four ticks, pins forward, tur
   assertEquals(f.messages.length, 5);
 });
 
-Deno.test("held mining acquires the next adjacent solid after advancing and never auto-picks up", () => {
+test("held mining acquires the next adjacent solid after advancing and never auto-picks up", () => {
   const f = fixture("pickaxe");
   writeTile(f.world, 6, 5, 1, STONE);
   writeTile(f.world, 7, 5, 1, STONE);
@@ -194,16 +193,17 @@ Deno.test("held mining acquires the next adjacent solid after advancing and neve
   assertEquals(f.messages.some((m) => m.type === "pickup"), false);
 });
 
-Deno.test("pickaxe drag ignores aim, remote blocks and closed corners cannot start mining", () => {
+test("pickaxe drag ignores aim, remote blocks and closed corners cannot start mining", () => {
   const f = fixture("pickaxe");
   writeTile(f.world, 6, 5, 1, STONE);
   actionPointer(f.ctx, point("press"), () => {});
   actionPointer(f.ctx, point("move", 100, 40), () => {});
   assertEquals(f.scene.actionGesture.aiming, false);
   actionPointer(f.ctx, point("release", 100, 40), () => {});
-  assertEquals(f.messages, [{ type: "mine-hold", x: 6, y: 5, z: 1 }, {
-    type: "mine-cancel",
-  }]);
+  assertEquals(f.messages, [
+    { type: "mine-hold", x: 6, y: 5, z: 1 },
+    { type: "mine-cancel" },
+  ]);
   f.messages.length = 0;
   f.player.facing = { x: 1, y: 1 };
   writeTile(f.world, 5, 6, 1, STONE);
@@ -212,7 +212,7 @@ Deno.test("pickaxe drag ignores aim, remote blocks and closed corners cannot sta
   assertEquals(f.messages, []);
 });
 
-Deno.test("pointer cancellation, item changes, panels, missing player, and explicit interruption never release", () => {
+test("pointer cancellation, item changes, panels, missing player, and explicit interruption never release", () => {
   for (
     const reason of [
       "pointer",
@@ -242,7 +242,7 @@ Deno.test("pointer cancellation, item changes, panels, missing player, and expli
   }
 });
 
-Deno.test("a consumed pickup press cannot arm or repeat a terrain action", () => {
+test("a consumed pickup press cannot arm or repeat a terrain action", () => {
   const f = fixture();
   f.ctx.scene.itemFeed = [{
     x: 6,
@@ -263,7 +263,7 @@ Deno.test("a consumed pickup press cannot arm or repeat a terrain action", () =>
   }]);
 });
 
-Deno.test("a failed transport cancels held mining and does not retry on reconnect", () => {
+test("a failed transport cancels held mining and does not retry on reconnect", () => {
   const f = fixture("pickaxe");
   writeTile(f.world, 6, 5, 1, STONE);
   f.ctx.guest!.send = () => false;
@@ -278,7 +278,7 @@ Deno.test("a failed transport cancels held mining and does not retry on reconnec
   assertEquals(f.messages, []);
 });
 
-Deno.test("feature interruptions cancel mining once and require a new press", async () => {
+test("feature interruptions cancel mining once and require a new press", async () => {
   const { cancelPendingAction } = await import(
     "../../src/client/action-cancellation.js"
   );
@@ -288,24 +288,24 @@ Deno.test("feature interruptions cancel mining once and require a new press", as
   cancelPendingAction(f.ctx);
   cancelPendingAction(f.ctx);
   releaseAction(f.ctx, "keyboard");
-  assertEquals(f.messages, [{ type: "mine-hold", x: 6, y: 5, z: 1 }, {
-    type: "mine-cancel",
-  }]);
+  assertEquals(f.messages, [
+    { type: "mine-hold", x: 6, y: 5, z: 1 },
+    { type: "mine-cancel" },
+  ]);
   pressAction(f.ctx, "keyboard");
   assertEquals(f.messages.at(-1), { type: "mine-hold", x: 6, y: 5, z: 1 });
 });
 
-Deno.test("host input uses the same action intents as guest input", () => {
+test("host input uses the same action intents as guest input", () => {
   const f = fixture("pickaxe", false);
   writeTile(f.world, 6, 5, 1, STONE);
   pressAction(f.ctx, "keyboard");
   f.world.tick += 4;
   updateAction(f.ctx);
   releaseAction(f.ctx, "keyboard");
-  assertEquals(f.messages, [{ type: "mine-hold", x: 6, y: 5, z: 1 }, {
-    type: "mine-hold",
-    x: 6,
-    y: 5,
-    z: 1,
-  }, { type: "mine-cancel" }]);
+  assertEquals(f.messages, [
+    { type: "mine-hold", x: 6, y: 5, z: 1 },
+    { type: "mine-hold", x: 6, y: 5, z: 1 },
+    { type: "mine-cancel" },
+  ]);
 });

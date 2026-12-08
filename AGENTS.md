@@ -4,13 +4,12 @@ Read `README.md` and `docs/architecture.md` before changing the client or
 network code, then the `docs/features/` file for your area. A ticket documents
 its feature in its own `docs/features/` file (and adds one line to the README
 index for a new file); it does not extend `README.md` or `docs/architecture.md`.
-`main` is the client first Deno demo. Older periods of the project live on
+`main` is the client-first Bun demo. Older periods of the project live on
 `legacy/*` branches, which the admin panel does not list. A detached
 `legacy/webgl-version` worktree may be used for comparison, but the Rust engine
 stays on that branch.
 
-Keep browser code in plain JavaScript with JSDoc types. Keep server code in Deno
-TypeScript. Serve browser files without a build step. Use custom CSS and keep
+Keep browser code in plain JavaScript with JSDoc types. Keep server code in TypeScript on Bun. Serve browser files without a build step. Use custom CSS and keep
 runtime dependencies small.
 
 ## Code quality
@@ -39,39 +38,39 @@ Apply these principles when changing code. Fallow checks are optional. See
 Use findings and scores to identify questions worth investigating. Choose
 changes based on the code's purpose and supporting evidence.
 
-Run `deno task verify` before pushing. The local pre-push hook can be installed
-with `deno task hooks`. Browser specs are optional: `deno task e2e:smoke` runs
-the smoke tier in about a minute, and `deno task e2e <spec>` runs one spec. Run
+Run `bun run verify` before pushing. The local pre-push hook can be installed
+with `bun run hooks`. Browser specs are optional: `bun run e2e:smoke` runs
+the smoke tier in about a minute, and `bun run e2e <spec>` runs one spec. Run
 them when asked, or when a change to rendering, controls, or networking needs a
 browser check; the full suite runs nightly. Specs wait in world ticks, never in
 time (`docs/features/testing-and-evidence.md`), and a new or changed spec passes
 `--repeat-each=5`. When several worktrees run e2e at once, set a distinct `PORT`
-for each, such as `PORT=8112 deno task e2e`, because Playwright reuses any
+for each, such as `PORT=8112 bun run e2e`, because Playwright reuses any
 server already on its port.
 
 ## Deploy
 
 Client changes never need a deploy. Deploy only when shell code changes, with
-`deno task deploy` (try `--dry-run` first). It refuses on a dirty tree or a
+`bun run deploy` (try `--dry-run` first). It refuses on a dirty tree or a
 pending `od-prod` migration, and it records a Shell deploy. Never deploy from a
 worker without being asked.
 
 A pushed branch is a preview: `https://od.joshhale.me/b/<branch>` (no slashes in
 the branch name). Production `/` serves main, which changes only with
-`deno task od promote <label|branch|sha> --prod`. After a promotion or a shell
-deploy, run `deno task smoke`: a headless host and guest must join on production
+`bun run od promote <label|branch|sha> --prod`. After a promotion or a shell
+deploy, run `bun run smoke`: a headless host and guest must join on production
 with no page errors.
 
 ## Evidence
 
 A ticket with a visible change needs screenshots, and an interaction needs a
 short video. In an e2e spec, call `evidenceShot(page, "<name>")` from
-`tests/e2e/evidence.ts`. Run the spec with `EVIDENCE=1 deno task e2e <spec>`.
+`tests/e2e/evidence.ts`. Run the spec with `EVIDENCE=1 bun run e2e <spec>`.
 Screenshots go to `exports/evidence/`, and Playwright records each test's
 `video.webm` under `exports/playwright-results/`. Publish them with:
 
 ```sh
-deno task evidence:publish <issue>-<slug> exports/evidence/<name>.png \
+bun run evidence:publish <issue>-<slug> exports/evidence/<name>.png \
   exports/playwright-results/<test>/video.webm=<name>.webm
 ```
 
@@ -85,9 +84,9 @@ they get is `docs/orca/worker-brief.md`. The coordinator uses:
 
 ```sh
 export ORCA_RUN=<run id>
-deno task orca start --issue <n> --slug <slug> --title "<title>" [--base <branch>] [--notes notes.md]
-deno task orca wait     # one waiter per run; returns only worker reports
-deno task orca merge --pr <n> [--comment "..."] [--map <n> --decision "- [Title](url) — gist"]
+bun run orca start --issue <n> --slug <slug> --title "<title>" [--base <branch>] [--notes notes.md]
+bun run orca wait     # one waiter per run; returns only worker reports
+bun run orca merge --pr <n> [--comment "..."] [--map <n> --decision "- [Title](url) — gist"]
 ```
 
 `merge` squash-merges, deletes the branch, releases the worker, removes its
@@ -103,6 +102,6 @@ waiting on each other. Keep a ticket to one session; split anything larger.
 Music and other large assets live in the `opendwarf` R2 bucket, and the shell
 serves them at `/media/<key>` (ADR 0007). The `media/` folder mirrors the
 bucket: `media/index/*.json` is tracked, and everything else in it is
-git-ignored. `deno task media convert <folder>` turns mp3s into 64 kbps Opus,
-`deno task media hash` fills the index hashes, and `deno task media upload`
+git-ignored. `bun run media convert <folder>` turns mp3s into 64 kbps Opus,
+`bun run media hash` fills the index hashes, and `bun run media upload`
 sends changed files (R2 keys in `.env`). New content never needs a shell deploy.

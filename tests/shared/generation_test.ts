@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import {
   CHUNK_CELLS,
@@ -40,7 +41,7 @@ function survey(seed: number, size: number) {
   return counts;
 }
 
-Deno.test("the same seed always gives the same chunk, and other seeds differ", () => {
+test("the same seed always gives the same chunk, and other seeds differ", () => {
   const a = generateChunkData(12345, 3, -4);
   const b = generateChunkData(12345, 3, -4);
   assertEquals(a.length, CHUNK_CELLS);
@@ -51,7 +52,7 @@ Deno.test("the same seed always gives the same chunk, and other seeds differ", (
   assertNotEquals(seedFromText("session-a"), seedFromText("session-b"));
 });
 
-Deno.test("chunk order does not change generated terrain", () => {
+test("chunk order does not change generated terrain", () => {
   const forward = createChunkGenerator(7);
   const backward = createChunkGenerator(7);
   const first = forward(1, 1);
@@ -60,7 +61,7 @@ Deno.test("chunk order does not change generated terrain", () => {
   assertEquals(backward(1, 1), first);
 });
 
-Deno.test("generated terrain has permanent stone support and unused air levels", () => {
+test("generated terrain has permanent stone support and unused air levels", () => {
   const counts = survey(99, 12);
   const total = 144 * 256;
   assertEquals(counts[0], new Map([[STONE, total]]));
@@ -69,7 +70,7 @@ Deno.test("generated terrain has permanent stone support and unused air levels",
   assert(open > 0.15 && open < 0.7, `play plane is ${open} open`);
 });
 
-Deno.test("caves continue across chunk borders", () => {
+test("caves continue across chunk borders", () => {
   const left = generateChunkData(5, 0, 0);
   const right = generateChunkData(5, 1, 0);
   let joined = 0;
@@ -84,7 +85,7 @@ Deno.test("caves continue across chunk borders", () => {
   assert(joined > 0, "an open tile at the border has an open neighbor");
 });
 
-Deno.test("all seven ores occur only on the plane at conservative frequencies", () => {
+test("all seven ores occur only on the plane at conservative frequencies", () => {
   const counts = survey(2026, 24);
   const ores = [COAL, IRON_ORE, GOLD_ORE, LAPIS, REDSTONE, DIAMOND, EMERALD];
   assertNoOre(counts, [0, 2, 3, 4, 5, 6, 7], ores);
@@ -101,7 +102,7 @@ Deno.test("all seven ores occur only on the plane at conservative frequencies", 
   );
 });
 
-Deno.test("ores come in clusters", () => {
+test("ores come in clusters", () => {
   let clustered = 0;
   let ores = 0;
   for (let cx = 0; cx < 20; cx++) {
@@ -136,7 +137,7 @@ Deno.test("ores come in clusters", () => {
   assert(clustered / ores > 0.7, `${clustered} of ${ores} coal tiles touch`);
 });
 
-Deno.test("generateAround creates missing chunks near a tile, nearest first, within the budget", () => {
+test("generateAround creates missing chunks near a tile, nearest first, within the budget", () => {
   const world = createWorld();
   world.generateChunk = createChunkGenerator(1);
   assertEquals(generateAround(world, [{ x: 8, y: 8 }], 2), 2);
@@ -149,7 +150,7 @@ Deno.test("generateAround creates missing chunks near a tile, nearest first, wit
   assert(world.chunks.has("-2,-2"));
 });
 
-Deno.test("generation never replaces the authored area", () => {
+test("generation never replaces the authored area", () => {
   const world = createAuthoredWorld(32);
   const before = new Map(
     [...world.chunks].map(([key, data]) => [key, data.slice()]),
@@ -163,13 +164,13 @@ Deno.test("generation never replaces the authored area", () => {
   assert(world.chunks.has("2,2"));
 });
 
-Deno.test("without a generator nothing is created", () => {
+test("without a generator nothing is created", () => {
   const world = createWorld();
   assertEquals(generateAround(world, [{ x: 8, y: 8 }]), 0);
   assertEquals(world.chunks.size, 1);
 });
 
-Deno.test("generating a chunk takes a measured time", () => {
+test("generating a chunk takes a measured time", () => {
   const generate = createChunkGenerator(2026);
   generate(0, 0); // warm up the JIT
   const warm = generate.stats.chunks;
@@ -185,7 +186,7 @@ Deno.test("generating a chunk takes a measured time", () => {
   assert(mean < 10, `mean ${mean} ms`);
 });
 
-Deno.test("generateInView fills the master view nearest the center first, within the budget", () => {
+test("generateInView fills the master view nearest the center first, within the budget", () => {
   const world = createWorld();
   world.generateChunk = createChunkGenerator(1);
   // A view 3 chunks wide (4 to 6) and 2 high (5 and 6), centered nearest chunk 5,5.
@@ -209,7 +210,7 @@ Deno.test("generateInView fills the master view nearest the center first, within
   assertEquals(generateInView(world, view, 0), 0);
 });
 
-Deno.test("generateInView creates nothing without a generator", () => {
+test("generateInView creates nothing without a generator", () => {
   const world = createWorld();
   const view = { minX: 100, minY: 100, maxX: 200, maxY: 200 };
   assertEquals(generateInView(world, view), 0);

@@ -3,43 +3,9 @@ import { expect, test } from "./fixtures.ts";
 import { readFile } from "node:fs/promises";
 import process from "node:process";
 import { evidenceShot } from "./evidence.ts";
+import { proxyBuildApi, serveBuildAssets } from "./build-fixture.ts";
 import { clickUi, hasUi, qrUrl, ready, uiState } from "./ui.ts";
 const GAME_ORIGIN = `http://127.0.0.1:${process.env.PORT ?? "8000"}`;
-const TYPES: Record<string, string> = {
-  ".css": "text/css",
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".png": "image/png",
-};
-/** Serve the build's files like jsDelivr does: another origin, with CORS. */
-function serveAssets() {
-  const server = Deno.serve({ port: 0, onListen() {} }, async (request) => {
-    const path = new URL(request.url).pathname;
-    const roots: Record<string, string> = {
-      "/assets/": "public",
-      "/css/": "public",
-      "/js/": "public",
-      "/src/": ".",
-    };
-    const root = Object.keys(roots).find((prefix) => path.startsWith(prefix));
-    if (!root || path.includes("..")) {
-      return new Response("Not found", { status: 404 });
-    }
-    try {
-      const body = await Deno.readFile(`${roots[root]}${path}`);
-      const extension = path.slice(path.lastIndexOf("."));
-      return new Response(body, {
-        headers: {
-          "content-type": TYPES[extension] ?? "application/octet-stream",
-          "access-control-allow-origin": "*",
-        },
-      });
-    } catch {
-      return new Response("Not found", { status: 404 });
-    }
-  });
-  return { origin: `http://127.0.0.1:${server.addr.port}`, server };
-}
 /**
  * Act as the shell: serve the page at /b/test/ and under it with the build's
  * config, and pass /api/ on to the game server. Chromium blocks a page the
@@ -51,34 +17,34 @@ async function serveShell(assets: string) {
     `<base href="${assets}/">
     <script id="od-build" type="application/json">__CONFIG__</script>`,
   );
-  const server = Deno.serve({ port: 0, onListen() {} }, (request) => {
-    const url = new URL(request.url);
-    if (url.pathname.startsWith("/api/")) {
-      return fetch(`${GAME_ORIGIN}${url.pathname}${url.search}`, {
-        method: request.method,
-        headers: request.headers,
-        body: request.body,
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch(request) {
+      const url = new URL(request.url);
+      if (url.pathname.startsWith("/api/")) {
+        return proxyBuildApi(request, GAME_ORIGIN);
+      }
+      if (!/^\/b\/test\/(join\/[a-zA-Z0-9_-]+)?$/.test(url.pathname)) {
+        return new Response("Not found", { status: 404 });
+      }
+      const config = JSON.stringify({
+        base: "/b/test/",
+        // As the shell does: an empty api means the page's own origin, not the base's.
+        api: "",
+        label: "test",
+        commit: "0123456",
       });
-    }
-    if (!/^\/b\/test\/(join\/[a-zA-Z0-9_-]+)?$/.test(url.pathname)) {
-      return new Response("Not found", { status: 404 });
-    }
-    const config = JSON.stringify({
-      base: "/b/test/",
-      // As the shell does: an empty api means the page's own origin, not the base's.
-      api: "",
-      label: "test",
-      commit: "0123456",
-    });
-    return new Response(html.replace("__CONFIG__", config), {
-      headers: { "content-type": "text/html" },
-    });
+      return new Response(html.replace("__CONFIG__", config), {
+        headers: { "content-type": "text/html" },
+      });
+    },
   });
-  return { origin: `http://127.0.0.1:${server.addr.port}`, server };
+  return { origin: `http://127.0.0.1:${server.port}`, server };
 }
 async function startBuild() {
-  const assets = serveAssets();
-  const shell = await serveShell(assets.origin);
+  const assets = serveBuildAssets();
+  const shell = await serveShell(assets.url.origin);
   return { assets, shell: shell.server, PAGE_ORIGIN: shell.origin };
 }
 const sceneOf = (page: import("@playwright/test").Page) =>
@@ -138,8 +104,8 @@ test(
       ).toBe(1);
     } finally {
       await context.close();
-      await assets.server.shutdown();
-      await shell.shutdown();
+      await assets.stop(true);
+      await shell.stop(true);
     }
   },
 );
@@ -158,7 +124,7 @@ test("the build under /b/test/ shows its join QR code", async ({ browser }) => {
     await evidenceShot(page, "base-path-test-qr");
   } finally {
     await context.close();
-    await assets.server.shutdown();
-    await shell.shutdown();
+    await assets.stop(true);
+    await shell.stop(true);
   }
 });

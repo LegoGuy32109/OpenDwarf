@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import {
   createBuild,
@@ -6,7 +7,7 @@ import {
   routeOf,
 } from "../../src/client/build.js";
 
-Deno.test("a missing build config is a build at / on the same origin", () => {
+test("a missing build config is a build at / on the same origin", () => {
   assertEquals(parseBuildConfig(null), {
     base: "/",
     api: "",
@@ -17,7 +18,7 @@ Deno.test("a missing build config is a build at / on the same origin", () => {
   assertEquals(parseBuildConfig("{not json"), parseBuildConfig(null));
 });
 
-Deno.test("a build config sets base, API origin, label, and commit", () => {
+test("a build config sets base, API origin, label, and commit", () => {
   assertEquals(
     parseBuildConfig(JSON.stringify({
       base: "/b/test",
@@ -34,7 +35,7 @@ Deno.test("a build config sets base, API origin, label, and commit", () => {
   );
 });
 
-Deno.test("a base that is not a path on this origin falls back to /", () => {
+test("a base that is not a path on this origin falls back to /", () => {
   for (
     const base of ["//evil.example/", "https://evil.example/", "b/test", 7]
   ) {
@@ -46,7 +47,7 @@ Deno.test("a base that is not a path on this origin falls back to /", () => {
   );
 });
 
-Deno.test("routes are read under the base", () => {
+test("routes are read under the base", () => {
   const session = "abcdefgh-1234";
   assertEquals(routeOf("/", "/"), { kind: "play" });
   assertEquals(routeOf("/host", "/"), { kind: "host" });
@@ -68,7 +69,7 @@ Deno.test("routes are read under the base", () => {
   assertEquals(routeOf("/join/short", "/"), { kind: "play" });
 });
 
-Deno.test("join links and API URLs carry the build's base and origin", () => {
+test("join links and API URLs carry the build's base and origin", () => {
   const session = "abcdefgh-1234";
   const root = createBuild(parseBuildConfig(null), "http://localhost:8000");
   assertEquals(
@@ -91,7 +92,7 @@ Deno.test("join links and API URLs carry the build's base and origin", () => {
   );
 });
 
-Deno.test("a same-origin API is a full URL on the page's origin, not the files' base", () => {
+test("a same-origin API is a full URL on the page's origin, not the files' base", () => {
   // The shell serves /b/<name>/ with <base href> on jsDelivr and an empty api.
   const build = createBuild(
     parseBuildConfig(JSON.stringify({ base: "/b/main/", api: "" })),
@@ -103,7 +104,7 @@ Deno.test("a same-origin API is a full URL on the page's origin, not the files' 
   );
 });
 
-Deno.test("a build reports its commit and label for a session, and the working tree reports local", () => {
+test("a build reports its commit and label for a session, and the working tree reports local", () => {
   const remote = createBuild(
     parseBuildConfig(JSON.stringify({ commit: "abc1234", label: "demo" })),
   );
@@ -112,7 +113,7 @@ Deno.test("a build reports its commit and label for a session, and the working t
   assertEquals(local.identity, { commit: "local", label: null });
 });
 
-Deno.test("a guest on another build is sent to the host's build, and a guest on the same build stays", () => {
+test("a guest on another build is sent to the host's build, and a guest on the same build stays", () => {
   const session = "abcdefgh-1234";
   const origin = "https://od.example.me";
   const hostBuild = {
@@ -155,7 +156,7 @@ Deno.test("a guest on another build is sent to the host's build, and a guest on 
   );
 });
 
-Deno.test("a join response with no build, or a build path that is not a build path, never redirects", () => {
+test("a join response with no build, or a build path that is not a build path, never redirects", () => {
   const guest = createBuild(
     parseBuildConfig(JSON.stringify({ commit: "b".repeat(40) })),
   );
@@ -174,7 +175,7 @@ Deno.test("a join response with no build, or a build path that is not a build pa
   ) assertEquals(guest.joinRedirect(host, "abcdefgh-1234", origin), null);
 });
 
-Deno.test("a media URL is on the shell origin, with the hash as its version", () => {
+test("a media URL is on the shell origin, with the hash as its version", () => {
   const build = createBuild(
     parseBuildConfig('{"base":"/b/test/","commit":"abc"}'),
     "https://od.example.me",

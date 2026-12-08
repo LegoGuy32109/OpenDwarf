@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { test } from "bun:test";
 import { assertEquals, assertStringIncludes, assertThrows } from "@std/assert";
 import {
   actionableWorkerReports,
@@ -7,7 +9,7 @@ import {
   workerWorktreeId,
 } from "../../scripts/orca.ts";
 
-Deno.test("orca flags are --name value pairs", () => {
+test("orca flags are --name value pairs", () => {
   assertEquals(parseFlags(["--issue", "60", "--slug", "webgl-ui"]), {
     issue: "60",
     slug: "webgl-ui",
@@ -16,9 +18,10 @@ Deno.test("orca flags are --name value pairs", () => {
   assertThrows(() => parseFlags(["60"]));
 });
 
-Deno.test("the worker brief names the branch, base, port, and notes", async () => {
-  const template = await Deno.readTextFile(
+test("the worker brief names the branch, base, port, and notes", async () => {
+  const template = await readFile(
     new URL("../../docs/orca/worker-brief.md", import.meta.url),
+    "utf8",
   );
   const brief = fillBrief(template, {
     issue: 61,
@@ -34,7 +37,7 @@ Deno.test("the worker brief names the branch, base, port, and notes", async () =
   assertEquals(/\{(issue|slug|branch|base|port|notes)\}/.test(brief), false);
 });
 
-Deno.test("worker polling acknowledges prior delivery and bounds the remaining wait", () => {
+test("worker polling acknowledges prior delivery and bounds the remaining wait", () => {
   assertEquals(workerCheckArguments("run", undefined, 5000), [
     "orchestration",
     "check",
@@ -62,7 +65,7 @@ Deno.test("worker polling acknowledges prior delivery and bounds the remaining w
   );
 });
 
-Deno.test("worker reports retain questions, escalations and completion but omit heartbeats", () => {
+test("worker reports retain questions, escalations and completion but omit heartbeats", () => {
   assertEquals(actionableWorkerReports({}), []);
   const report = { type: "worker_done", body: "complete" };
   assertEquals(

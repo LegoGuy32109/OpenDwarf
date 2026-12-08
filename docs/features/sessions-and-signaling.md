@@ -12,7 +12,7 @@ set the practical limit. It ends when the host closes the page. A missed close
 signal leaves the session live until 45 seconds pass without a heartbeat.
 
 The host displays a session-specific QR code for `/join/<session>`, which a
-phone opens to join that world directly. The Deno server generates its SVG with
+phone opens to join that world directly. The Bun shell generates its SVG with
 one server-side dependency; guest browser code still has no build step. `<base>`
 is `/` here and the build's path, such as `/b/test/`, when the page is served as
 a build (see [shell and builds](shell-and-builds.md)).
@@ -47,9 +47,9 @@ The client (`src/client/signaling.js`) opens `signalUrl`
 (`src/shared/signal-frame.js`). It names the sender from the frame's `f`, which
 the channel sets. A token must be used before it expires, but an open socket
 outlives it, so when a socket closes the client asks the shell for a new token.
-`src/server/relay.ts` is the local relay: a WebSocket endpoint on the shell at
-`/v2/<token>` that issues its own tokens and speaks the same frames. The shell
-uses it when the Xirsys values are missing. Session starts and joins are limited
+`src/server/relay.ts` implements the local relay. The Bun development server
+serves it at `/v2/<token>` when Xirsys is absent or local signaling is forced.
+The hosted Vercel shell uses Xirsys. Session starts and joins are limited
 per IP in memory (120 a minute, so a room of phones on one Wi-Fi address fits;
 ICE requests 240 a minute).
 
@@ -60,9 +60,9 @@ retries its join after eight seconds.
 The Xirsys values belong in the server environment; the browser receives a short
 lived signaling token and temporary ICE credentials. Without `XIRSYS_IDENT`,
 `XIRSYS_SECRET`, and `XIRSYS_CHANNEL`, the server runs a local relay that speaks
-the Xirsys frames, so `deno task start`, development, and e2e need no internet
+the Xirsys frames, so `bun run start`, development, and e2e need no internet
 (`SIGNALING=local` forces the relay even with credentials). To use real Xirsys,
-put the values in an ignored `.env` file and run `deno task start:env`.
+put the values in an ignored `.env` file and run `bun run start:env`.
 `tests/e2e/xirsys.spec.ts` connects a host and a guest through real Xirsys and
 skips without the values in the environment.
 
@@ -112,10 +112,10 @@ The client sends `commit` on every event. Its 10 s summary carries `metrics`
 slowest phase in `detail`, at most once a minute, and an error event names the
 error and its file:line in `detail`. See [frame stats](frame-stats.md).
 
-`src/server/sweep.ts` deletes the Xirsys channel of every ended session. Deno
-Deploy has no cron here, so each session start and heartbeat runs the sweep, at
-most once a minute in each isolate. An isolate takes a lease on a session in
-Turso before it deletes the channel, so isolates running at once delete a
+`src/server/sweep.ts` deletes the Xirsys channel of every ended session. A
+session start or heartbeat runs the sweep at most once a minute per server
+instance. The instance takes a lease on a session in Turso before it deletes
+the channel, so concurrent instances delete a
 channel once. A failed delete is tried again after the two minute lease. The
 same run prunes telemetry older than 30 days once an hour. A host that loses its
 heartbeat for 45 seconds, for example in a tab the browser throttles, can lose

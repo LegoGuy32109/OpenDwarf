@@ -1,15 +1,16 @@
+import { test } from "bun:test";
 import { assertEquals, assertNotEquals } from "@std/assert";
 import { cursorParams } from "../../src/client/cursor.js";
 import { CURSOR_ICON_DIM } from "../../src/shared/reach.js";
 import { ITEM_KINDS } from "../../src/shared/items.js";
 
-Deno.test("the cursor outline uses the shared color and opacity", () => {
+test("the cursor outline uses the shared color and opacity", () => {
   const params = cursorParams("pickaxe", "mine");
   assertEquals(params.color, "#ffffff");
   assertEquals(params.opacity, 0.25);
 });
 
-Deno.test("the icon is the held item's sheet frame", () => {
+test("the icon is the held item's sheet frame", () => {
   for (const { kind, frame } of ITEM_KINDS) {
     assertEquals(cursorParams(kind, "place").iconFrame, frame);
   }
@@ -19,14 +20,14 @@ Deno.test("the icon is the held item's sheet frame", () => {
   );
 });
 
-Deno.test("the icon is full when interact would act and dim when it would not", () => {
+test("the icon is full when interact would act and dim when it would not", () => {
   for (const action of ["mine", "place", "pickup", "shop"] as const) {
     assertEquals(cursorParams("stone", action).iconOpacity, 1);
   }
   assertEquals(cursorParams("stone", null).iconOpacity, CURSOR_ICON_DIM);
 });
 
-Deno.test("an unknown held kind has no icon", () => {
+test("an unknown held kind has no icon", () => {
   assertEquals(cursorParams("nothing", null).iconFrame, null);
 });
 
@@ -37,7 +38,7 @@ import { createActionGesture } from "../../src/shared/single-plane.js";
 import { createVisibility } from "../../src/shared/visibility.js";
 import { throwVisible } from "../../src/client/render-items.js";
 
-Deno.test("local facing persists at rest while active movement and aim have independent ordered markers", () => {
+test("local facing persists at rest while active movement and aim have independent ordered markers", () => {
   const world = createFixtureWorld();
   const player = addPlayer(world, "local", { x: 5, y: 5, z: 1 });
   player.facing = { x: 0, y: 1 };
@@ -86,7 +87,7 @@ Deno.test("local facing persists at rest while active movement and aim have inde
   assertEquals(directionMarkers(scene, other), [{ x: 1, y: 0, aiming: false }]);
 });
 
-Deno.test("flight rendering hides unseen, remembered, and other-level throws", () => {
+test("flight rendering hides unseen, remembered, and other-level throws", () => {
   const visibility = createVisibility();
   const scene = {
     viewZ: 1,
@@ -122,7 +123,7 @@ import {
   STONE,
   writeTile,
 } from "../../src/shared/terrain.js";
-Deno.test("guest cursor uses private held and inventory feeds without changing the snapshot player", () => {
+test("guest cursor uses private held and inventory feeds without changing the snapshot player", () => {
   const world = createFixtureWorld();
   setChunk(world, 0, 0, createChunkData(OPEN));
   const player = addPlayer(world, "guest", { x: 5, y: 5, z: 1 });

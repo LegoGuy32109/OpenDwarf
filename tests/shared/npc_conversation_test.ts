@@ -1,5 +1,6 @@
 // NPC conversations on the world host: private choices, the reply queue, the
 // thinking delay, and who picks the reply line.
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import {
   BUY_REPLIES,
@@ -94,7 +95,7 @@ function setup(random = () => 0) {
   return { world, ulgar, ada, bo, conversations, run, heard };
 }
 
-Deno.test("the host picks the reply line, one of the three authored lines", () => {
+test("the host picks the reply line, one of the three authored lines", () => {
   assertEquals(BUY_REPLIES.length, 3);
   for (const [roll, index] of [[0, 0], [0.5, 1], [0.99, 2]]) {
     const { conversations, run, heard } = setup(() => roll);
@@ -106,7 +107,7 @@ Deno.test("the host picks the reply line, one of the three authored lines", () =
   }
 });
 
-Deno.test("every authored reply reads after the asker's name", () => {
+test("every authored reply reads after the asker's name", () => {
   for (const reply of BUY_REPLIES) {
     assert(/^(I\b|[a-z])/.test(reply), reply);
   }
@@ -119,7 +120,7 @@ Deno.test("every authored reply reads after the asker's name", () => {
   );
 });
 
-Deno.test("a confirmed line is spoken by the asker at once", () => {
+test("a confirmed line is spoken by the asker at once", () => {
   const { conversations, world, run, heard } = setup();
   const asked = conversations.ask("ada", "npc-ulgar", BUYS);
   assertEquals(asked, { ok: true });
@@ -134,7 +135,7 @@ Deno.test("a confirmed line is spoken by the asker at once", () => {
   );
 });
 
-Deno.test("a reply waits for the asker's line, thinks, then speaks naming the asker", () => {
+test("a reply waits for the asker's line, thinks, then speaks naming the asker", () => {
   const { conversations, ulgar, ada, run } = setup();
   conversations.ask("ada", "npc-ulgar", BUYS);
   const lineEnd = speechTicks("What do you buy?", "ada");
@@ -149,7 +150,7 @@ Deno.test("a reply waits for the asker's line, thinks, then speaks naming the as
   assertEquals(ada.typing, false);
 });
 
-Deno.test("requests are answered one at a time, in order", () => {
+test("requests are answered one at a time, in order", () => {
   const { conversations, run, heard } = setup();
   assert(conversations.ask("bo", "npc-ulgar", BUYS).ok);
   assert(conversations.ask("ada", "npc-ulgar", BUYS).ok);
@@ -166,7 +167,7 @@ Deno.test("requests are answered one at a time, in order", () => {
   assert(second.tick >= heard[0].endTick);
 });
 
-Deno.test("a player has one unanswered request per NPC", () => {
+test("a player has one unanswered request per NPC", () => {
   const { conversations, run } = setup();
   assert(conversations.ask("ada", "npc-ulgar", BUYS).ok);
   const again = conversations.ask("ada", "npc-ulgar", BUYS);
@@ -179,7 +180,7 @@ Deno.test("a player has one unanswered request per NPC", () => {
   assert(conversations.ask("ada", "npc-ulgar", BUYS).ok);
 });
 
-Deno.test("leaving range stops new requests, and a prepared reply still arrives", () => {
+test("leaving range stops new requests, and a prepared reply still arrives", () => {
   const { conversations, ada, run, heard } = setup();
   assert(conversations.ask("ada", "npc-ulgar", BUYS).ok);
   ada.x = 12;
@@ -191,7 +192,7 @@ Deno.test("leaving range stops new requests, and a prepared reply still arrives"
   assertEquals(heard.map((line) => line.text.split(",")[0]), ["Ada", "Bo"]);
 });
 
-Deno.test("only a trader NPC, a known choice, and a real player are accepted", () => {
+test("only a trader NPC, a known choice, and a real player are accepted", () => {
   const { conversations, world } = setup();
   assertEquals(conversations.ask("nobody", "npc-ulgar", BUYS).ok, false);
   assertEquals(conversations.ask("ada", "ada", BUYS).ok, false);
@@ -202,7 +203,7 @@ Deno.test("only a trader NPC, a known choice, and a real player are accepted", (
   assertEquals(world.players.ada.messages ?? [], []);
 });
 
-Deno.test("I have ore to trade is spoken but takes no reply", () => {
+test("I have ore to trade is spoken but takes no reply", () => {
   const { conversations, world, run, heard } = setup();
   assertEquals(conversations.ask("ada", "npc-ulgar", "sell"), { ok: true });
   assertEquals(world.players.ada.messages?.[0].text, "I have ore to trade");
@@ -211,14 +212,14 @@ Deno.test("I have ore to trade is spoken but takes no reply", () => {
   assertEquals(heard, []);
 });
 
-Deno.test("confirming keeps the thought icon the open menu raised", () => {
+test("confirming keeps the thought icon the open menu raised", () => {
   const { conversations, ada } = setup();
   ada.typing = true;
   conversations.ask("ada", "npc-ulgar", BUYS);
   assertEquals(ada.typing, true);
 });
 
-Deno.test("the thinking delay is one to three seconds and grows with the reply", () => {
+test("the thinking delay is one to three seconds and grows with the reply", () => {
   const short = "Ore.";
   const long = BUY_REPLIES[0].repeat(3);
   for (const text of [short, ...BUY_REPLIES, long]) {
@@ -232,7 +233,7 @@ Deno.test("the thinking delay is one to three seconds and grows with the reply",
   assert(thinkingTicks(short, 0.9) > thinkingTicks(short, 0));
 });
 
-Deno.test("the thinking delay does not choose the reply text", () => {
+test("the thinking delay does not choose the reply text", () => {
   // The first roll picks the reply and the second sets the thinking time.
   const timed = (second: number) => {
     const rolls = [0.5, second];
@@ -251,7 +252,7 @@ Deno.test("the thinking delay does not choose the reply text", () => {
   assert(slow.thinking > quick.thinking);
 });
 
-Deno.test("a talk action runs through the simulation, and the host picks the reply", () => {
+test("a talk action runs through the simulation, and the host picks the reply", () => {
   const sim = createSimulation(roomRecipe(), { random: () => 0 });
   const ulgar = sim.world.players["npc-ulgar"];
   const joined = sim.join("ada");
@@ -302,7 +303,7 @@ const ROLLS = [[0, 0], [0.5, 1], [0.99, 2]];
 const stacksOf = (world: ReturnType<typeof setup>["world"], id: string) =>
   inventoryOf(world.players[id]).map(({ kind, count }) => ({ kind, count }));
 
-Deno.test("each sale outcome has three authored lines that read after the asker's name", () => {
+test("each sale outcome has three authored lines that read after the asker's name", () => {
   for (const [outcome, lines] of Object.entries(SALE_REPLIES)) {
     assertEquals(lines.length, 3, outcome);
     for (const line of lines) {
@@ -312,7 +313,7 @@ Deno.test("each sale outcome has three authored lines that read after the asker'
   }
 });
 
-Deno.test("a per-kind sale sells at once and Ulgar's reply, from its own line set, has the real numbers", () => {
+test("a per-kind sale sells at once and Ulgar's reply, from its own line set, has the real numbers", () => {
   for (const [roll, index] of ROLLS) {
     const { conversations, world, run, heard } = setup(() => roll);
     addStack(inventoryOf(world.players.ada), "coal", 3);
@@ -338,7 +339,7 @@ Deno.test("a per-kind sale sells at once and Ulgar's reply, from its own line se
   }
 });
 
-Deno.test("an all-ore sale sells every ore kind and Ulgar's reply states the real count and coins", () => {
+test("an all-ore sale sells every ore kind and Ulgar's reply states the real count and coins", () => {
   for (const [roll, index] of ROLLS) {
     const { conversations, world, run, heard } = setup(() => roll);
     addStack(inventoryOf(world.players.ada), "coal", 3);
@@ -359,7 +360,7 @@ Deno.test("an all-ore sale sells every ore kind and Ulgar's reply states the rea
   }
 });
 
-Deno.test("selling with nothing to sell is spoken and answered, and changes nothing", () => {
+test("selling with nothing to sell is spoken and answered, and changes nothing", () => {
   for (const sale of [{ all: true }, { kind: "coal" }]) {
     for (const [roll, index] of ROLLS) {
       const { conversations, world, run, heard } = setup(() => roll);
@@ -377,7 +378,7 @@ Deno.test("selling with nothing to sell is spoken and answered, and changes noth
   }
 });
 
-Deno.test("a full coin stack refuses the sale, keeps the ore, and Ulgar says what it owes", () => {
+test("a full coin stack refuses the sale, keeps the ore, and Ulgar says what it owes", () => {
   for (const [roll, index] of ROLLS) {
     const { conversations, world, run, heard } = setup(() => roll);
     addStack(inventoryOf(world.players.ada), COIN, MAX_STACK_COUNT - 1);
@@ -399,7 +400,7 @@ Deno.test("a full coin stack refuses the sale, keeps the ore, and Ulgar says wha
   }
 });
 
-Deno.test("a refused sale request changes nothing and speaks nothing", () => {
+test("a refused sale request changes nothing and speaks nothing", () => {
   const { conversations, world, ada } = setup();
   addStack(inventoryOf(ada), "coal", 3);
   const before = stacksOf(world, "ada");
@@ -433,7 +434,7 @@ Deno.test("a refused sale request changes nothing and speaks nothing", () => {
   assertEquals(conversations.waiting("npc-ulgar"), []);
 });
 
-Deno.test("a sale is a request: one unanswered request per player, and its reply joins the same queue", () => {
+test("a sale is a request: one unanswered request per player, and its reply joins the same queue", () => {
   const { conversations, world, run, heard } = setup();
   addStack(inventoryOf(world.players.ada), "coal", 3);
   addStack(inventoryOf(world.players.bo), "lapis", 1);
@@ -456,7 +457,7 @@ Deno.test("a sale is a request: one unanswered request per player, and its reply
   assertEquals(heard[1].text.includes("1 lapis"), true);
 });
 
-Deno.test("walking away does not cancel a confirmed sale or its reply", () => {
+test("walking away does not cancel a confirmed sale or its reply", () => {
   const { conversations, world, ada, run, heard } = setup();
   addStack(inventoryOf(ada), "coal", 3);
   assert(conversations.ask("ada", "npc-ulgar", SALE, { all: true }).ok);
@@ -467,7 +468,7 @@ Deno.test("walking away does not cancel a confirmed sale or its reply", () => {
   assertEquals(heard.length, 1);
 });
 
-Deno.test("a sale talk action runs through the simulation and returns the seller's line", () => {
+test("a sale talk action runs through the simulation and returns the seller's line", () => {
   const sim = createSimulation(roomRecipe(), { random: () => 0 });
   const ulgar = sim.world.players["npc-ulgar"];
   const joined = sim.join("ada");
@@ -486,7 +487,7 @@ Deno.test("a sale talk action runs through the simulation and returns the seller
   assertEquals(results, [{ ok: true, line: "Sold emerald ×2 for 30 coins" }]);
 });
 
-Deno.test("per-kind sale lines count the items in plain words", () => {
+test("per-kind sale lines count the items in plain words", () => {
   const spoken = (name: string, count: number) =>
     SALE_REPLIES.kind.map((line) => line({ name, count, coins: 20 }));
   assert(spoken("coal", 1).every((text) => text.includes("1 coal")));

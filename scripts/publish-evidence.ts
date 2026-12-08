@@ -1,24 +1,29 @@
 // Publish screenshots and videos for a ticket to the orphan `evidence` branch
 // and print Markdown that embeds them in an issue or pull request.
 //
-// deno task evidence:publish <ticket-dir> <file>...
-// Example: deno task evidence:publish 12-mining exports/evidence/mining.png
+// bun run evidence:publish <ticket-dir> <file>...
+// Example: bun run evidence:publish 12-mining exports/evidence/mining.png
 // Rename a file with path=name, because Playwright names every video
 // video.webm: exports/playwright-results/<test>/video.webm=mining.webm
 //
 // Each video also gets a GIF preview, because a raw video link may download
 // instead of playing in the GitHub mobile app.
 
+import { runCommand } from "./run-command.ts";
+import { copyFile, mkdir, mkdtemp, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 const MEDIA = /\.(png|jpe?g|gif|webp|webm|mp4)$/i;
 const VIDEO = /\.(webm|mp4)$/i;
 
-const [ticket, ...files] = Deno.args;
+const [ticket, ...files] = process.argv.slice(2);
 if (!ticket || !/^[a-z0-9][a-z0-9-]{0,79}$/.test(ticket) || !files.length) {
   console.error(
-    "Usage: deno task evidence:publish <ticket-dir> <file>...\n" +
+    "Usage: bun run evidence:publish <ticket-dir> <file>...\n" +
       "<ticket-dir> is lowercase, such as 12-mining.",
   );
-  Deno.exit(2);
+  process.exit(2);
 }
 const inputs = files.map((arg) => {
   const [file, rename] = arg.split("=");
@@ -28,16 +33,15 @@ const inputs = files.map((arg) => {
   }
   return { file, name };
 });
-for (const { file } of inputs) await Deno.stat(file);
+for (const { file } of inputs) await stat(file);
 
 /** Run a command and return its trimmed standard output. */
 async function run(cmd: string, args: string[], cwd?: string) {
-  const result = await new Deno.Command(cmd, {
-    args,
+  const result = await runCommand(cmd, args, {
     cwd,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+    stdout: "pipe",
+    stderr: "pipe",
+  });
   const out = new TextDecoder().decode(result.stdout).trim();
   if (!result.success) {
     const err = new TextDecoder().decode(result.stderr).trim();
@@ -51,13 +55,14 @@ const slug = /github\.com[:/](.+?)(?:\.git)?$/.exec(remote)?.[1];
 if (!slug) throw new Error(`Origin is not a GitHub remote: ${remote}`);
 const rawBase = `https://raw.githubusercontent.com/${slug}/evidence/${ticket}`;
 
-const dir = await Deno.makeTempDir({ prefix: "od-evidence-" });
+const dir = await mkdtemp(join(tmpdir(), "od-evidence-"));
 let orphan = "";
-const exists = await new Deno.Command("git", {
-  args: ["fetch", "--quiet", "origin", "evidence"],
-  stdout: "null",
-  stderr: "null",
-}).output();
+const exists = await runCommand("git", [
+  "fetch",
+  "--quiet",
+  "origin",
+  "evidence",
+], { stdout: "ignore", stderr: "ignore" });
 try {
   if (exists.success) {
     await run("git", ["worktree", "add", "--detach", dir, "FETCH_HEAD"]);
@@ -67,10 +72,10 @@ try {
     await run("git", ["switch", "--orphan", orphan], dir);
   }
   const target = `${dir}/${ticket}`;
-  await Deno.mkdir(target, { recursive: true });
+  await mkdir(target, { recursive: true });
   const published: string[] = [];
   for (const { file, name } of inputs) {
-    await Deno.copyFile(file, `${target}/${name}`);
+    await copyFile(file, `${target}/${name}`);
     published.push(name);
     if (VIDEO.test(name)) {
       const gif = name.replace(VIDEO, ".gif");
@@ -92,12 +97,12 @@ try {
   // Workers publish at the same time. Their folders differ, so a rebase onto
   // the newer branch is always clean.
   for (let attempt = 1;; attempt++) {
-    const push = await new Deno.Command("git", {
-      args: ["push", "--quiet", "origin", "HEAD:refs/heads/evidence"],
-      cwd: dir,
-      stdout: "null",
-      stderr: "piped",
-    }).output();
+    const push = await runCommand("git", [
+      "push",
+      "--quiet",
+      "origin",
+      "HEAD:refs/heads/evidence",
+    ], { cwd: dir, stdout: "ignore", stderr: "pipe" });
     if (push.success) break;
     if (attempt === 5) {
       throw new Error(new TextDecoder().decode(push.stderr));

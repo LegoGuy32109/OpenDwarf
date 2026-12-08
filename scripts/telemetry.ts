@@ -1,18 +1,7 @@
-import { restoreConfig } from "./config-restore.ts";
-// Reads client telemetry from the shell's Deno Deploy log and summarizes it per session.
-//
-//   deno task telemetry [--start <ISO|-2h>] [--end <ISO>] [--session <id prefix>] [--all]
-//   deno task telemetry --file <saved.jsonl> [--session <id prefix>]
-//   deno task telemetry --follow --save <file.jsonl>     # tail live logs into a file
-//
-// `--save` keeps the raw log lines so a test can be analyzed again after Deno Deploy drops them
-// (the log reaches back about a day). Without `--all`, sessions flagged as tests are left out.
-// Requires DENO_DEPLOY_TOKEN in the environment unless `--file` is given.
-
-const ORG = "legoguy32109";
-const APP = "opendwarf";
-const CONFIG = new URL("../deno.json", import.meta.url);
-const CLI = "jsr:@deno/deploy@0.0.9904";
+// Read Vercel runtime logs and summarize Open Dwarf client telemetry by session.
+import { appendFile, readFile } from "node:fs/promises";
+import { runCommand } from "./run-command.ts";
+import { VERCEL_PACKAGE } from "./shell-deploy.ts";
 
 /** One telemetry line the shell logs (`src/server/app.ts`), plus the log timestamp. */
 export type Event = {
@@ -35,7 +24,7 @@ export type Event = {
   metrics?: Record<string, number>;
 };
 
-/** Telemetry events from `deno deploy logs --json` output, oldest first, each line once. */
+/** Read Vercel runtime logs and old Deno captures, oldest first, each line once. */
 export function parseLog(text: string): Event[] {
   const events: Event[] = [];
   // Saved captures overlap; a line seen twice counts once.
@@ -45,9 +34,14 @@ export function parseLog(text: string): Event[] {
     seen.add(line);
     try {
       const row = JSON.parse(line);
-      const body = JSON.parse(String(row.body).trim());
+      const log = row.type === "log" ? row.data : row;
+      const body = JSON.parse(String(log.message ?? log.body).trim());
       if (body?.event === "open-dwarf-client") {
-        events.push({ ...body, ts: row.timestamp ?? body.at });
+        const timestamp = log.timestamp ?? body.at;
+        const date = new Date(timestamp);
+        if (Number.isFinite(date.valueOf())) {
+          events.push({ ...body, ts: date.toISOString() });
+        }
       }
     } catch {
       // Not a telemetry line.
@@ -219,18 +213,65 @@ export function sessionReport(events: Event[]): string {
   return out.join("\n");
 }
 
-/** Runs the deploy CLI and puts deno.json back, which the CLI rewrites. */
-async function deployCli(args: string[], stdout: "piped" | "inherit") {
-  const before = await Deno.readFile(CONFIG);
-  try {
-    const child = new Deno.Command("deno", {
-      args: ["run", "-A", "--no-lock", CLI, ...args],
-      stdout,
-      stderr: "inherit",
-    }).spawn();
-    return await child.output();
-  } finally {
-    await restoreConfig(CONFIG, before);
+async function runtimeLogs(since: string, until?: string): Promise<string> {
+  const flags = [
+    "--environment",
+    "production",
+    "--query",
+    '"open-dwarf-client"',
+    "--since",
+    since,
+  ];
+  if (until) flags.push("--until", until);
+  const pages: string[] = [];
+  const cursors = new Set<string>();
+  let next: string | undefined;
+  do {
+    const result = await runCommand("npx", [
+      "--yes",
+      VERCEL_PACKAGE,
+      "logs",
+      "runtime",
+      "--json",
+      "--limit",
+      "1000",
+      ...(next ? ["--next", next] : flags),
+    ], { stderr: "inherit" });
+    if (!result.success) {
+      throw new Error(`Vercel logs exited with ${result.code}`);
+    }
+    const lines = new TextDecoder().decode(result.stdout).trimEnd().split("\n");
+    const summary = JSON.parse(lines.pop() ?? "{}");
+    if (summary.type !== "summary") {
+      throw new Error("Vercel log summary missing");
+    }
+    pages.push(...lines);
+    next = summary.pagination?.next;
+    if (next && cursors.has(next)) {
+      throw new Error("Vercel log cursor repeated");
+    }
+    if (next) cursors.add(next);
+  } while (next);
+  return pages.length ? pages.join("\n") + "\n" : "";
+}
+
+/** Vercel exposes a log query, so follow queries overlapping windows for late logs. */
+async function followLogs(save: string) {
+  let last = Date.now();
+  let seen = new Set<string>();
+  console.log(`Saving runtime logs to ${save}. Stop with Ctrl+C.`);
+  for (;;) {
+    const now = Date.now();
+    const logs = await runtimeLogs(
+      new Date(last - 30_000).toISOString(),
+      new Date(now).toISOString(),
+    );
+    const recent = new Set(logs.trimEnd().split("\n").filter(Boolean));
+    const fresh = [...recent].filter((line) => !seen.has(line));
+    if (fresh.length) await appendFile(save, fresh.join("\n") + "\n");
+    seen = recent;
+    last = now;
+    await Bun.sleep(10_000);
   }
 }
 
@@ -245,64 +286,32 @@ function startTime(value: string) {
 if (import.meta.main) {
   /** `--name value` flags and `--name` switches. */
   const args: Record<string, string | boolean | undefined> = {};
-  for (let i = 0; i < Deno.args.length; i++) {
-    const name = Deno.args[i].replace(/^--/, "");
-    const next = Deno.args[i + 1];
+  const commandArgs = process.argv.slice(2);
+  for (let i = 0; i < commandArgs.length; i++) {
+    const name = commandArgs[i].replace(/^--/, "");
+    const next = commandArgs[i + 1];
     if (["all", "follow", "help"].includes(name)) args[name] = true;
-    else if (next !== undefined) args[name] = Deno.args[++i];
+    else if (next !== undefined) args[name] = commandArgs[++i];
   }
   const text = (name: string) =>
     typeof args[name] === "string" ? args[name] as string : undefined;
   if (args.help) {
     console.log(
-      "deno task telemetry [--start <ISO|-2h>] [--end <ISO>] [--session <prefix>] [--all] [--file <jsonl>] [--save <jsonl>] [--follow]",
+      "bun run telemetry [--start <ISO|-2h>] [--end <ISO>] [--session <prefix>] [--all] [--file <jsonl>] [--save <jsonl>] [--follow]",
     );
-    Deno.exit(0);
+    process.exit(0);
   }
-  const base = [
-    "logs",
-    "--org",
-    ORG,
-    "--app",
-    APP,
-    "--json",
-    "--non-interactive",
-  ];
   if (args.follow) {
     const save = text("save");
     if (!save) throw new Error("--follow needs --save <file.jsonl>");
-    console.log(`Tailing live logs into ${save}; stop with Ctrl+C.`);
-    const file = await Deno.open(save, {
-      append: true,
-      create: true,
-      write: true,
-    });
-    const before = await Deno.readFile(CONFIG);
-    const child = new Deno.Command("deno", {
-      args: ["run", "-A", "--no-lock", CLI, ...base],
-      stdout: "piped",
-      stderr: "inherit",
-    }).spawn();
-    try {
-      await child.stdout.pipeTo(file.writable);
-    } finally {
-      await Deno.writeFile(CONFIG, before);
-    }
-    Deno.exit(0);
+    await followLogs(save);
   }
-  let log: string;
   const file = text("file");
-  if (file) log = await Deno.readTextFile(file);
-  else {
-    const range = ["--once", "--start", startTime(text("start") ?? "-1h")];
-    const end = text("end");
-    if (end) range.push("--end", end);
-    const result = await deployCli([...base, ...range], "piped");
-    if (!result.success) Deno.exit(result.code);
-    log = new TextDecoder().decode(result.stdout);
-    const save = text("save");
-    if (save) await Deno.writeTextFile(save, log, { append: true });
-  }
+  const log = file
+    ? await readFile(file, "utf8")
+    : await runtimeLogs(startTime(text("start") ?? "-1h"), text("end"));
+  const save = text("save");
+  if (!file && save) await appendFile(save, log);
   const events = parseLog(log);
   const sessions = new Map<string, Event[]>();
   for (const event of events) {

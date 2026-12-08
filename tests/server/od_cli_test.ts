@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { commitResponse } from "./network_fakes.ts";
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { createApp } from "../../src/server/app.ts";
@@ -68,7 +69,7 @@ const withShell = (
   name: string,
   body: (s: Awaited<ReturnType<typeof shell>>) => Promise<void>,
 ) =>
-  Deno.test(name, async () => {
+  test(name, async () => {
     const s = shell();
     await body(s);
   });
@@ -279,7 +280,7 @@ withShell(
   },
 );
 
-Deno.test("without OD_OWNER_TOKEN set, write routes answer 403 even with a bearer token", async () => {
+test("without OD_OWNER_TOKEN set, write routes answer 403 even with a bearer token", async () => {
   const s = shell({ ownerToken: null });
   for (const token of [TOKEN, "", undefined]) {
     const response = await s.request("/api/v1/promotions", {
@@ -325,7 +326,7 @@ withShell(
     ) {
       s.lines.length = 0;
       assertEquals(await s.od([...args, "--help"]), 0);
-      assertStringIncludes(s.lines.join("\n"), "Usage: deno task od");
+      assertStringIncludes(s.lines.join("\n"), "Usage: bun run od");
     }
     assertEquals(await s.od(["--help"]), 0);
     assertStringIncludes(s.lines.at(-1)!, "Commands:");
@@ -336,7 +337,7 @@ withShell(
   },
 );
 
-Deno.test("--prod targets the production shell", async () => {
+test("--prod targets the production shell", async () => {
   const urls: string[] = [];
   const code = await runOd(["--prod", "labels"], {
     fetch: ((input: Request | URL | string) => {

@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { createAuthoredWorld } from "../../src/shared/authored-terrain.js";
 import { assert, assertEquals } from "@std/assert";
 import { createPresentation } from "../../src/client/presentation.js";
@@ -132,7 +133,7 @@ function assertContinuousTravel(traces: MotionFixture["traces"]) {
   }
 }
 
-Deno.test("three peers present continuous movement through delayed and reordered snapshots", () => {
+test("three peers present continuous movement through delayed and reordered snapshots", () => {
   const fixture = motionFixture();
   for (let tick = 0; tick <= 42; tick++) replayTick(fixture, tick);
   assertContinuousTravel(fixture.traces);

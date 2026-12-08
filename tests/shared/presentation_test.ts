@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { createAuthoredWorld } from "../../src/shared/authored-terrain.js";
 import { assert, assertAlmostEquals, assertEquals } from "@std/assert";
 import { createPresentation } from "../../src/client/presentation.js";
@@ -10,7 +11,7 @@ import {
 import { createVisibility } from "../../src/shared/visibility.js";
 import { enableLocomotion } from "../../src/shared/locomotion.js";
 
-Deno.test("sight transition fades a removed player at the last visible position", () => {
+test("sight transition fades a removed player at the last visible position", () => {
   const world = createAuthoredWorld();
   const local = addPlayer(world, "local", { x: 1, y: 1, z: 0 });
   const remote = addPlayer(world, "remote", { x: 2.25, y: 1, z: 0 });
@@ -53,7 +54,7 @@ Deno.test("sight transition fades a removed player at the last visible position"
   assertEquals(gone.length, 1);
 });
 
-Deno.test("remote player and NPC follow their current simulation positions", () => {
+test("remote player and NPC follow their current simulation positions", () => {
   const world = createAuthoredWorld();
   addPlayer(world, "admin", { x: 2, y: 4, z: 0 });
   addPlayer(world, "npc-corner", { x: 2, y: 2, z: 0 });
@@ -71,7 +72,7 @@ Deno.test("remote player and NPC follow their current simulation positions", () 
   }
 });
 
-Deno.test("back-to-back remote moves remain smooth and close to authority", () => {
+test("back-to-back remote moves remain smooth and close to authority", () => {
   const world = createAuthoredWorld();
   addPlayer(world, "npc-corner", { x: 2, y: 2, z: 0 });
   const visual = createPresentation();
@@ -95,7 +96,7 @@ Deno.test("back-to-back remote moves remain smooth and close to authority", () =
   assert(previous.x > 2.9 && previous.y > 2.9);
 });
 
-Deno.test("an interrupted path cannot build a visual move backlog", () => {
+test("an interrupted path cannot build a visual move backlog", () => {
   const world = createAuthoredWorld();
   const player = addPlayer(world, "npc-corner", { x: 2, y: 2, z: 0 });
   const visual = createPresentation();
@@ -120,7 +121,7 @@ Deno.test("an interrupted path cannot build a visual move backlog", () => {
   assertAlmostEquals(final.y, player.y, 0.01);
 });
 
-Deno.test("newer remote positions replace unfinished visual paths", () => {
+test("newer remote positions replace unfinished visual paths", () => {
   const world = createAuthoredWorld();
   const player = addPlayer(world, "peer", { x: 2, y: 2, z: 0 });
   const visual = createPresentation();
@@ -143,7 +144,7 @@ Deno.test("newer remote positions replace unfinished visual paths", () => {
   assert(visual.positionAt(player, 12, false).x > 3.4);
 });
 
-Deno.test("remote delay recovers after the simulation falls behind the clock", () => {
+test("remote delay recovers after the simulation falls behind the clock", () => {
   const world = createAuthoredWorld();
   const npc = enableLocomotion(addPlayer(world, "npc", { x: 2, y: 2, z: 0 }));
   const visual = createPresentation();

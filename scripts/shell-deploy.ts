@@ -1,22 +1,14 @@
-// The rules of a Shell deploy (CONTEXT.md), separated from the commands that carry them out so
-// tests can stub every command. `scripts/deploy.ts` supplies the real commands.
-//
-// A Shell deploy is refused when the working tree is dirty or when `od-prod` has a pending
-// migration: the shell never runs a migration itself (`deno task db:migrate:prod`), and a deploy
-// that needs a table `od-prod` lacks fails on every request. A deploy is recorded in the store
-// only after the deploy command succeeds and reports a Deno revision id.
-
+// The production release checks and deploy history, with commands injected for tests.
 import type { Store } from "../src/server/store.ts";
 
-export const ORG = "legoguy32109";
-export const APP = "opendwarf";
-/** Pinned the way learn pins it; the CLI rewrites deno.json when it runs. */
-export const DEPLOY_CLI = "jsr:@deno/deploy@0.0.9904";
+export const VERCEL_PACKAGE = "vercel@68.9.0";
+export const VERCEL_SCOPE = "legoguy32109s-projects";
+export const VERCEL_PROJECT = "opendwarf";
 
 export interface DeployResult {
   success: boolean;
   code: number;
-  /** What the CLI printed with `--json`. */
+  /** The deployment returned by the CLI. */
   stdout: string;
 }
 
@@ -33,9 +25,9 @@ export interface DeployCommands {
   pendingProductionMigrations(): Promise<string[] | null>;
   /** The files that would be uploaded, before exclusions. */
   trackedFiles(): Promise<string[]>;
-  /** The `deploy.exclude` entries of deno.json. */
+  /** The repository upload exclusions. */
   excludes(): Promise<string[]>;
-  /** Runs the deploy CLI and puts deno.json back the way it found it. */
+  /** Runs the deploy CLI using the operator’s authenticated Vercel session. */
   deploy(args: string[]): Promise<DeployResult>;
   /** The store of `od-prod`. Not called in a dry run. */
   store(): Store;
@@ -44,7 +36,6 @@ export interface DeployCommands {
 export interface DeployOptions {
   dryRun: boolean;
   note: string;
-  hasToken: boolean;
 }
 
 export class DeployRefused extends Error {}
@@ -52,22 +43,20 @@ export class DeployRefused extends Error {}
 /** The arguments of the deploy CLI. */
 export function deployArgs(): string[] {
   return [
-    "run",
-    "-A",
-    "--no-lock",
-    DEPLOY_CLI,
-    "--json",
-    "--non-interactive",
-    "--org",
-    ORG,
-    "--app",
-    APP,
+    "--yes",
+    VERCEL_PACKAGE,
+    "deploy",
+    "--project",
+    VERCEL_PROJECT,
+    "--scope",
+    VERCEL_SCOPE,
     "--prod",
-    ".",
+    "--yes",
+    "--json",
   ];
 }
 
-/** True when a deploy.exclude entry removes `path`. An entry is a path prefix or a `*` pattern. */
+/** True when an upload exclusion matches a path prefix or a `*` pattern. */
 export function isExcluded(path: string, excludes: string[]): boolean {
   return excludes.some((entry) => {
     const bare = entry.replace(/^\.\//, "").replace(/\/$/, "");
@@ -83,25 +72,30 @@ export function isExcluded(path: string, excludes: string[]): boolean {
   });
 }
 
-/** The revision id and production URL in the last JSON line the CLI printed. */
+/** Read Vercel's deployment response without depending on progress output. */
 export function parseDeployOutput(
   stdout: string,
 ): { revisionId?: string; productionUrl?: string } {
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(stdout.trim().split("\n").at(-1) ?? "");
-    if (typeof parsed !== "object" || parsed === null) return {};
-    const record = parsed as Record<string, unknown>;
-    return {
-      revisionId: typeof record.revisionId === "string" && record.revisionId
-        ? record.revisionId
-        : undefined,
-      productionUrl: typeof record.productionUrl === "string"
-        ? record.productionUrl
-        : undefined,
-    };
+    parsed = JSON.parse(stdout);
   } catch {
     return {};
   }
+  if (typeof parsed !== "object" || parsed === null) return {};
+  const result = parsed as {
+    deployment?: { id?: unknown; url?: unknown };
+    id?: unknown;
+    url?: unknown;
+  };
+  const id = result.deployment?.id ?? result.id;
+  const url = result.deployment?.url ?? result.url;
+  return {
+    revisionId: typeof id === "string" && /^dpl_[a-zA-Z0-9]+$/.test(id)
+      ? id
+      : undefined,
+    productionUrl: typeof url === "string" && url ? url : undefined,
+  };
 }
 
 /**
@@ -112,9 +106,6 @@ export async function runShellDeploy(
   commands: DeployCommands,
   options: DeployOptions,
 ): Promise<string[]> {
-  if (!options.dryRun && !options.hasToken) {
-    throw new DeployRefused("DENO_DEPLOY_TOKEN must be set; load .env.prod");
-  }
   const dirty = await commands.dirtyFiles();
   if (dirty.length) {
     throw new DeployRefused(
@@ -134,7 +125,7 @@ export async function runShellDeploy(
     throw new DeployRefused(
       `Refusing to deploy: od-prod has not applied ${pending.length} migration(s) this checkout carries: ${
         pending.join(", ")
-      }.\nRun \`deno task db:migrate:prod\` first, then deploy again.`,
+      }.\nRun \`bun run db:migrate:prod\` first, then deploy again.`,
     );
   }
   const commit = await commands.headCommit();
@@ -148,13 +139,13 @@ export async function runShellDeploy(
       pending === null
         ? `Migration check skipped: .env.prod is missing. A real deploy refuses without it.`
         : `Migration check: od-prod has no pending migration.`,
-      `Would deploy commit ${commit} to ${APP} in ${ORG} as production.`,
-      `Command: deno ${deployArgs().join(" ")}`,
-      `Upload: ${files.length} tracked file(s) (the CLI also honors .gitignore); excluded: ${
+      `Would deploy commit ${commit} to ${VERCEL_SCOPE}/${VERCEL_PROJECT} as production.`,
+      `Command: npx ${deployArgs().join(" ")}`,
+      `Upload: ${files.length} eligible tracked file(s) before Vercel defaults; excluded: ${
         excludes.join(", ") || "(none)"
       }.`,
       ...files.map((path) => `  ${path}`),
-      `Would record a Shell deploy: commit ${commit}, Deno revision from the CLI's --json output, note ${
+      `Would record a Shell deploy: commit ${commit}, Vercel deployment ID, note ${
         JSON.stringify(options.note)
       }.`,
     ];
@@ -163,13 +154,13 @@ export async function runShellDeploy(
   const result = await commands.deploy(deployArgs());
   if (!result.success) {
     throw new Error(
-      `deno deploy exited with ${result.code}; no Shell deploy was recorded.\n${result.stdout}`,
+      `Vercel deploy exited with ${result.code}; no Shell deploy was recorded.\n${result.stdout}`,
     );
   }
   const { revisionId, productionUrl } = parseDeployOutput(result.stdout);
   if (!revisionId) {
     throw new Error(
-      `The deploy succeeded but the CLI printed no revision id, so no Shell deploy was recorded.\n${result.stdout}`,
+      `The deploy succeeded but the CLI printed no deployment ID, so no Shell deploy was recorded.\n${result.stdout}`,
     );
   }
   const record = await commands.store().recordShellDeploy({

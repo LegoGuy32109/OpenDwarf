@@ -4,7 +4,7 @@ Fallow 3.33.1 checks unused code, duplication, architecture, and function
 health. Its separate security command identifies candidates that require review.
 
 ```sh
-deno task arch
+bun run arch
 npx --yes fallow@3.33.1 --score
 npx --yes fallow@3.33.1 security
 npx --yes fallow@3.33.1 viz --out exports/handoff/fallow-viz.html
@@ -25,7 +25,7 @@ A passing architecture baseline check means no new violations. An unbaselined
 architecture run checks the whole graph. The cleanup removes the old violations
 and reduces the architecture baseline to an empty file.
 
-## Runtime entrypoints and Deno dependencies
+## Runtime entrypoints and dependencies
 
 The prototype HTML page is an entrypoint. It imports its stylesheet, and its
 local server serves the page and files from a fixed allowlist.
@@ -34,10 +34,8 @@ local server serves the page and files from a fixed allowlist.
 hook. The Playwright driver imports it through a URL inside browser evaluation,
 which static export tracking cannot resolve.
 
-Fallow's dependency accounting looks for npm manifests. The following packages
-are declared in `deno.json` and resolved through Deno's lockfile:
-`@playwright/test`, `@tursodatabase/serverless`, and `qrcode-svg`.
-`ignoreDependencies` lists only those package names.
+Runtime and test dependencies are declared in `package.json` and pinned in
+`bun.lock`.
 
 The two unresolved admin asset URLs, `/admin/admin.css` and `/admin/admin.js`,
 are explicit routes in `server/admin-page.ts`. `ignoreUnresolvedImports` lists
@@ -50,22 +48,13 @@ estimates coverage from the static test graph. Browser evaluation, injected
 services, and dynamically imported modules can make that graph incomplete.
 
 ```sh
-deno task test:coverage
-FALLOW_BROWSER_COVERAGE=exports/coverage/browser PORT=8126 deno task e2e
+bun run test:coverage
+FALLOW_BROWSER_COVERAGE=exports/coverage/browser PORT=8126 bun run e2e
 ```
 
-`test:coverage` runs the unit tests and wraps Deno's per-script V8 profiles in
-Fallow's input format. JavaScript offsets refer to the original source.
-TypeScript profiles use Deno's cached emitted JavaScript and embedded source
-maps. The adapter checks emitted lengths and original source contents before
-mapping them. It decodes Unicode source maps as UTF-8.
-
-Deno produces separate profiles for test isolates. `scripts/fallow-v8.ts` merges
-those profiles by source and function range. It sums the most specific count at
-each segment, including a parent's count when another isolate has no child range
-there. Passing separate profiles directly to Fallow can change coverage results.
-Unit tests cover nested ranges, isolate counts, Unicode maps, and stale source
-rejection.
+`test:coverage` runs the unit tests and writes an LCOV report to
+`exports/coverage/bun/lcov.info`. Use the LCOV report for measured unit coverage.
+Fallow's static checks remain available independently.
 
 The optional browser fixture captures JavaScript coverage before pages close,
 including pages created directly by a test. It records local application modules

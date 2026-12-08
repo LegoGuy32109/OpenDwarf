@@ -1,24 +1,31 @@
 // learn/jsdoc-no-any: every `any` inside a JSDoc type is reported at its own position, and nothing
 // outside a type is.
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
+import { Linter } from "eslint";
 import plugin, { findJsdocAny } from "../../lint/plugin.ts";
+
+function diagnostics(source: string) {
+  return new Linter().verify(source, {
+    plugins: { "open-dwarf": plugin },
+    rules: { "open-dwarf/jsdoc-no-any": "error" },
+  });
+}
 
 /** The source text each report points at, in order. */
 function reported(source: string): string[] {
-  return Deno.lint.runPlugin(plugin, "sample.js", source).map((diagnostic) =>
-    source.slice(diagnostic.range[0], diagnostic.range[1])
+  const lines = source.split("\n");
+  return diagnostics(source).map(({ line, column, endColumn }) =>
+    lines[line - 1].slice(column - 1, endColumn! - 1)
   );
 }
 
 /** Report positions as 1-based `line:column`. */
 function positions(source: string): string[] {
-  return Deno.lint.runPlugin(plugin, "sample.js", source).map((diagnostic) => {
-    const before = source.slice(0, diagnostic.range[0]).split("\n");
-    return `${before.length}:${before.at(-1)!.length + 1}`;
-  });
+  return diagnostics(source).map(({ line, column }) => `${line}:${column}`);
 }
 
-Deno.test("any is reported in every type-bearing tag, at its own position", () => {
+test("any is reported in every type-bearing tag, at its own position", () => {
   const source = [
     "// @ts-check",
     "/**",
@@ -53,7 +60,7 @@ Deno.test("any is reported in every type-bearing tag, at its own position", () =
   ]);
 });
 
-Deno.test("the JSDoc wildcard * is reported where it stands for a whole type", () => {
+test("the JSDoc wildcard * is reported where it stands for a whole type", () => {
   assertEquals(findJsdocAny("* @type {*} "), [{
     start: 9,
     end: 10,
@@ -65,7 +72,7 @@ Deno.test("the JSDoc wildcard * is reported where it stands for a whole type", (
   assertEquals(findJsdocAny("* @param {*[]} x").map((f) => f.token), ["*"]);
 });
 
-Deno.test("a multi-line type is read across its continuation lines without flagging their *", () => {
+test("a multi-line type is read across its continuation lines without flagging their *", () => {
   const text = [
     "*",
     " * @typedef {{ valid: true, fingerprint: string,",
@@ -77,7 +84,7 @@ Deno.test("a multi-line type is read across its continuation lines without flagg
   assertEquals(findJsdocAny(text).map((finding) => finding.token), ["any"]);
 });
 
-Deno.test("prose, names containing any, string literal types and plain comments are not reported", () => {
+test("prose, names containing any, string literal types and plain comments are not reported", () => {
   const source = [
     "/**",
     " * Accepts any value; returns anything but `any`.",
@@ -94,6 +101,6 @@ Deno.test("prose, names containing any, string literal types and plain comments 
   assertEquals(reported(source), []);
 });
 
-Deno.test("an unclosed type is skipped rather than read past the comment", () => {
+test("an unclosed type is skipped rather than read past the comment", () => {
   assertEquals(findJsdocAny("* @param {Array<any a"), []);
 });

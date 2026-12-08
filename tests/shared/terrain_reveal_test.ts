@@ -1,4 +1,5 @@
 // Pending reveal and incremental terrain sync (ADR 0005).
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { createAuthoredWorld } from "../../src/shared/authored-terrain.js";
 import { createChunkGenerator } from "../../src/shared/generation.js";
@@ -66,7 +67,7 @@ function tilesIn(reveal: Map<string, Uint8Array>) {
   return count;
 }
 
-Deno.test("a reveal holds only the tiles that changed since the last packet", () => {
+test("a reveal holds only the tiles that changed since the last packet", () => {
   const world = createAuthoredWorld();
   addPlayer(world, "guest", { x: 7, y: 8, z: 0 });
   const guest = hostGuest();
@@ -81,7 +82,7 @@ Deno.test("a reveal holds only the tiles that changed since the last packet", ()
   assertEquals(after.get("0,0")![chunkIndex(6, 8, 0)], STONE);
 });
 
-Deno.test("material 0 leaves the guest's tile unchanged", () => {
+test("material 0 leaves the guest's tile unchanged", () => {
   const guestWorld = { chunks: new Map<string, Uint8Array>() };
   const full = new Uint8Array(CHUNK_CELLS).fill(OPEN);
   applyReveal(guestWorld, new Map([["0,0", full]]));
@@ -94,7 +95,7 @@ Deno.test("material 0 leaves the guest's tile unchanged", () => {
   assertEquals(chunk[CHUNK_CELLS - 1], OPEN);
 });
 
-Deno.test("a packet holds at most MAX_REVEAL_CHUNKS chunks and the rest go out next", () => {
+test("a packet holds at most MAX_REVEAL_CHUNKS chunks and the rest go out next", () => {
   const remembered = new Map<string, Uint8Array>();
   const pending = createPendingReveal();
   const total = MAX_REVEAL_CHUNKS + 8;
@@ -111,7 +112,7 @@ Deno.test("a packet holds at most MAX_REVEAL_CHUNKS chunks and the rest go out n
   assertEquals(pending.size, 0);
 });
 
-Deno.test("a full packet stays well under the packet cap", () => {
+test("a full packet stays well under the packet cap", () => {
   const remembered = new Map<string, Uint8Array>();
   const pending = createPendingReveal();
   for (let i = 0; i < MAX_REVEAL_CHUNKS; i++) {
@@ -126,7 +127,7 @@ Deno.test("a full packet stays well under the packet cap", () => {
   assert(bytes < MAX_PACKET_BYTES, `${bytes} bytes`);
 });
 
-Deno.test("a rejoin resends everything the host holds for the guest", () => {
+test("a rejoin resends everything the host holds for the guest", () => {
   const world = createAuthoredWorld();
   addPlayer(world, "guest", { x: 7, y: 8, z: 0 });
   const guest = hostGuest();
@@ -143,7 +144,7 @@ Deno.test("a rejoin resends everything the host holds for the guest", () => {
   }
 });
 
-Deno.test("a mined tile reaches a guest that sees it, but not one that does not", () => {
+test("a mined tile reaches a guest that sees it, but not one that does not", () => {
   const world = createAuthoredWorld(32);
   addPlayer(world, "near", { x: 7, y: 8, z: 0 });
   addPlayer(world, "far", { x: 30, y: 30, z: 0 });
@@ -163,7 +164,7 @@ Deno.test("a mined tile reaches a guest that sees it, but not one that does not"
   assertEquals(seen.get("0,0")![chunkIndex(6, 8, 0)], STONE);
 });
 
-Deno.test("master view sends the loaded chunks near the player and no others", () => {
+test("master view sends the loaded chunks near the player and no others", () => {
   const world = createAuthoredWorld();
   // Authored chunk 0,0 is loaded. 2,0 is within reach and loaded; 1,0 is
   // within reach but unloaded; 9,0 is loaded but far away.
@@ -190,7 +191,7 @@ Deno.test("master view sends the loaded chunks near the player and no others", (
   assertEquals(guest.pending.size, 0, "nothing new to send");
 });
 
-Deno.test("a guest that walks across 40 chunks and back keeps its packets bounded", () => {
+test("a guest that walks across 40 chunks and back keeps its packets bounded", () => {
   const world = createAuthoredWorld();
   world.generateChunk = createChunkGenerator(20260606);
   const player = addPlayer(world, "guest", { x: 8, y: 8, z: 0 });

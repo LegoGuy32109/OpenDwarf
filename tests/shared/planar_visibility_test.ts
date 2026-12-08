@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { buildWorld, worldBuilder } from "../../src/shared/world-builder.js";
 import { OPEN, STONE } from "../../src/shared/terrain.js";
@@ -5,7 +6,7 @@ import {
   createVisibility,
   recomputeVisibility,
 } from "../../src/shared/visibility.js";
-Deno.test("planar sight reveals play cells and support without upper-level or floor-ray leaks", () => {
+test("planar sight reveals play cells and support without upper-level or floor-ray leaks", () => {
   const { world } = buildWorld(
     worldBuilder().planar().base(OPEN).fill({
       minX: 0,

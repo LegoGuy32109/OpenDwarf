@@ -275,8 +275,8 @@ promotion.
 **Promotion**: Making a build main. Each promotion is recorded with the commit
 and the label it came from.
 
-**Shell deploy**: One recorded deploy of the shell to Deno Deploy, with its
-commit and time.
+**Shell deploy**: A recorded deployment of the shell, with its commit,
+deployment ID, and time.
 
 **Session channel**: The Xirsys signaling sub-channel created for one session.
 Peers in a session exchange offers, answers, and ICE candidates through it, not

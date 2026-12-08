@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals, assertThrows } from "@std/assert";
 import {
   packVisibility,
@@ -5,7 +6,7 @@ import {
 } from "../../src/shared/visibility-wire.js";
 import { createVisibility, tileKey } from "../../src/shared/visibility.js";
 
-Deno.test("visibility masks preserve visible boundary tiles", () => {
+test("visibility masks preserve visible boundary tiles", () => {
   const original = createVisibility();
   original.visible.add(tileKey(-1, -1, -1));
   original.visible.add(tileKey(16, 16, 8));
@@ -24,7 +25,7 @@ Deno.test("visibility masks preserve visible boundary tiles", () => {
   assertThrows(() => packVisibility(original), RangeError);
 });
 
-Deno.test("expanded view bit mask reaches all four authored chunks", () => {
+test("expanded view bit mask reaches all four authored chunks", () => {
   const original = createVisibility();
   original.visible.add(tileKey(31, 31, 7));
   original.sample = tileKey(20, 20, 0);
@@ -32,7 +33,7 @@ Deno.test("expanded view bit mask reaches all four authored chunks", () => {
   assertEquals(unpackVisibility(packed), { ...original, fromTerrain: true });
 });
 
-Deno.test("visibility masks keep tiles across negative chunk borders", () => {
+test("visibility masks keep tiles across negative chunk borders", () => {
   const original = createVisibility();
   for (const [x, y] of [[-1, -1], [-16, -17], [-17, 0], [15, -1], [16, 16]]) {
     original.visible.add(tileKey(x, y, 3));
@@ -41,7 +42,7 @@ Deno.test("visibility masks keep tiles across negative chunk borders", () => {
   assertEquals(restored, { ...original, fromTerrain: true });
 });
 
-Deno.test("visibility masks reject malformed chunk keys and sizes", () => {
+test("visibility masks reject malformed chunk keys and sizes", () => {
   const packed = packVisibility(createVisibility());
   for (
     const visible of [{ "0,0": "AA==" }, { "-0,0": "" }, { x: "" }] as Record<

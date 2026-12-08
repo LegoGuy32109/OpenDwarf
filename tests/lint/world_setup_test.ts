@@ -1,5 +1,7 @@
+import { readdir, readFile } from "node:fs/promises";
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
-Deno.test("scripted browser tests use the world driver instead of the manual __od tool", async () => {
+test("scripted browser tests use the world driver instead of the manual __od tool", async () => {
   const failures: string[] = [];
   const folder = new URL("../e2e/", import.meta.url);
   for (const { name, source } of await typescriptSources(folder)) {
@@ -11,7 +13,7 @@ Deno.test("scripted browser tests use the world driver instead of the manual __o
     "Use tests/e2e/world.ts to configure fixtures and observe the game",
   );
 });
-Deno.test("unit world fixtures use the shared builder", async () => {
+test("unit world fixtures use the shared builder", async () => {
   const failures: string[] = [];
   for (const dir of ["client", "shared"]) {
     const folder = new URL(`../${dir}/`, import.meta.url);
@@ -31,11 +33,11 @@ Deno.test("unit world fixtures use the shared builder", async () => {
 
 async function typescriptSources(folder: URL) {
   const sources: { name: string; source: string }[] = [];
-  for await (const entry of Deno.readDir(folder)) {
+  for (const entry of await readdir(folder, { withFileTypes: true })) {
     if (!entry.name.endsWith(".ts")) continue;
     sources.push({
       name: entry.name,
-      source: await Deno.readTextFile(new URL(entry.name, folder)),
+      source: await readFile(new URL(entry.name, folder), "utf8"),
     });
   }
   return sources;

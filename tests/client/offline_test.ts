@@ -1,8 +1,23 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import { isOffline, registerWorker } from "../../src/client/offline.js";
 import { withGlobals } from "../support/globals.ts";
 
-Deno.test("resource capture survives timing-buffer eviction and clears on a skipped worker", async () => {
+const offlineSource = await Bun.file(
+  new URL("../../src/client/offline.js", import.meta.url),
+).text();
+let offlineInstance = 0;
+
+/** Evaluate a fresh copy because these cases exercise module initialization. */
+function loadOffline() {
+  const source = `${offlineSource}\n// init case ${offlineInstance++}`;
+  const url = `data:text/javascript;base64,${
+    Buffer.from(source).toString("base64")
+  }`;
+  return import(url) as Promise<typeof import("../../src/client/offline.js")>;
+}
+
+test("resource capture survives timing-buffer eviction and clears on a skipped worker", async () => {
   let entries = [{ name: "https://od.test/js/early.js" }];
   let record:
     | ((list: { getEntries(): { name: string }[] }) => void)
@@ -40,7 +55,7 @@ Deno.test("resource capture survives timing-buffer eviction and clears on a skip
     performance: { getEntriesByType: () => entries },
     PerformanceObserver: Observer,
   }, async () => {
-    const fresh = await import("../../src/client/offline.js?resources");
+    const fresh = await loadOffline();
     record!({
       getEntries: () => [{ name: "https://od.test/assets/last.png" }],
     });
@@ -54,32 +69,30 @@ Deno.test("resource capture survives timing-buffer eviction and clears on a skip
       "https://od.test/assets/last.png",
     ]);
     assertEquals(disconnected, 1);
-    const skipped = await import(
-      "../../src/client/offline.js?resources-skipped"
-    );
+    const skipped = await loadOffline();
     record!({
       getEntries: () => [{ name: "https://od.test/assets/discard.png" }],
     });
     assertEquals(
-      await skipped.registerWorker({ base: "/" }, {
-        search: "?sw=0",
-        serviceWorker,
-      }),
+      await skipped.registerWorker(
+        { base: "/" },
+        { search: "?sw=0", serviceWorker },
+      ),
       false,
     );
     assertEquals(disconnected, 2);
     assertEquals(
-      await skipped.registerWorker({ base: "/" }, {
-        search: "",
-        serviceWorker,
-      }),
+      await skipped.registerWorker(
+        { base: "/" },
+        { search: "", serviceWorker },
+      ),
       true,
     );
     assertEquals(posted[1].files, []);
   });
 });
 
-Deno.test("an unsupported resource observer cannot break module startup", async () => {
+test("an unsupported resource observer cannot break module startup", async () => {
   await withGlobals({
     document: {},
     PerformanceObserver: class {
@@ -89,9 +102,7 @@ Deno.test("an unsupported resource observer cannot break module startup", async 
       }
     },
   }, async () => {
-    const fresh = await import(
-      "../../src/client/offline.js?unsupported-observer"
-    );
+    const fresh = await loadOffline();
     assertEquals(
       await fresh.registerWorker({ base: "/" }, { search: "?sw=0" }),
       false,
@@ -99,7 +110,7 @@ Deno.test("an unsupported resource observer cannot break module startup", async 
   });
 });
 
-Deno.test("first-visit caching waits for the new worker and completed world assets", async () => {
+test("first-visit caching waits for the new worker and completed world assets", async () => {
   let ready = false;
   let observe: (() => void) | undefined;
   let disconnected = false;
@@ -134,16 +145,19 @@ Deno.test("first-visit caching waits for the new worker and completed world asse
       }
     },
   }, async () => {
-    const pending = registerWorker({ base: "/b/demo/" }, {
-      search: "",
-      serviceWorker: {
-        register: () =>
-          Promise.resolve({
-            active: { postMessage: () => posted.push("old worker") },
-            installing: worker,
-          } as unknown as ServiceWorkerRegistration),
+    const pending = registerWorker(
+      { base: "/b/demo/" },
+      {
+        search: "",
+        serviceWorker: {
+          register: () =>
+            Promise.resolve({
+              active: { postMessage: () => posted.push("old worker") },
+              installing: worker,
+            } as unknown as ServiceWorkerRegistration),
+        },
       },
-    });
+    );
     await Promise.resolve();
     assertEquals(posted, []);
     worker.state = "activated";
@@ -163,14 +177,14 @@ Deno.test("first-visit caching waits for the new worker and completed world asse
   });
 });
 
-Deno.test("the browser says offline only when onLine is false", () => {
+test("the browser says offline only when onLine is false", () => {
   assertEquals(isOffline({ onLine: false }), true);
   assertEquals(isOffline({ onLine: true }), false);
   assertEquals(isOffline({}), false);
   assertEquals(isOffline(undefined), false);
 });
 
-Deno.test("failed or missing cache acknowledgments fail quietly", async () => {
+test("failed or missing cache acknowledgments fail quietly", async () => {
   for (const reply of [false, "missing"] as const) {
     let cleared = false;
     await withGlobals({
@@ -190,22 +204,25 @@ Deno.test("failed or missing cache acknowledgments fail quietly", async () => {
         : {}),
     }, async () => {
       assertEquals(
-        await registerWorker({ base: "/" }, {
-          search: "",
-          serviceWorker: {
-            register: () =>
-              Promise.resolve({
-                active: {
-                  postMessage: (_message: unknown, ports: MessagePort[]) => {
-                    if (reply !== "missing") {
-                      ports[0].postMessage({ ok: reply });
-                    }
-                    ports[0].close();
+        await registerWorker(
+          { base: "/" },
+          {
+            search: "",
+            serviceWorker: {
+              register: () =>
+                Promise.resolve({
+                  active: {
+                    postMessage: (_message: unknown, ports: MessagePort[]) => {
+                      if (reply !== "missing") {
+                        ports[0].postMessage({ ok: reply });
+                      }
+                      ports[0].close();
+                    },
                   },
-                },
-              } as unknown as ServiceWorkerRegistration),
+                } as unknown as ServiceWorkerRegistration),
+            },
           },
-        }),
+        ),
         false,
       );
       if (reply === "missing") assertEquals(cleared, true);
@@ -213,7 +230,7 @@ Deno.test("failed or missing cache acknowledgments fail quietly", async () => {
   }
 });
 
-Deno.test("a build registers its worker at its own base", async () => {
+test("a build registers its worker at its own base", async () => {
   const calls: unknown[][] = [];
   const serviceWorker = {
     register: (...args: unknown[]) => {
@@ -228,7 +245,7 @@ Deno.test("a build registers its worker at its own base", async () => {
   assertEquals(calls, [["/b/test/sw.js", { scope: "/b/test/" }]]);
 });
 
-Deno.test("a bare preview entry enters its worker scope without losing query or hash", async () => {
+test("a bare preview entry enters its worker scope without losing query or hash", async () => {
   const page = new URL("https://od.test/b/demo?seed=one#view");
   const state = { test: true };
   const calls: unknown[] = [];
@@ -240,19 +257,22 @@ Deno.test("a bare preview entry enters its worker scope without losing query or 
     },
   }, async () => {
     assertEquals(
-      await registerWorker({ base: "/b/demo/" }, {
-        search: page.search,
-        serviceWorker: {
-          register: () => Promise.resolve({} as ServiceWorkerRegistration),
+      await registerWorker(
+        { base: "/b/demo/" },
+        {
+          search: page.search,
+          serviceWorker: {
+            register: () => Promise.resolve({} as ServiceWorkerRegistration),
+          },
         },
-      }),
+      ),
       true,
     );
     assertEquals(calls, [[state, "", "https://od.test/b/demo/?seed=one#view"]]);
   });
 });
 
-Deno.test("?sw=0, no support, or a failed register means no worker", async () => {
+test("?sw=0, no support, or a failed register means no worker", async () => {
   const serviceWorker = {
     register: () => Promise.reject(new Error("blocked")),
   };

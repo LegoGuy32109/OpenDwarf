@@ -1,37 +1,10 @@
 import { openWorld, readWorld } from "./world.ts";
 import { expect, test } from "./fixtures.ts";
-import { type ChildProcess, spawn } from "node:child_process";
 import process from "node:process";
 import { ready } from "./ui.ts";
-/** Start tests/e2e/seed-shell.ts on a free port beside the suite's own, and wait until it answers. */
-let nextPort = Number(process.env.PORT ?? "8000") + 20;
-async function startShell(seed: boolean) {
-  const port = nextPort++;
-  const child: ChildProcess = spawn("deno", [
-    "run",
-    "-A",
-    "tests/e2e/seed-shell.ts",
-    String(port),
-    ...(seed ? ["--seed"] : []),
-  ], { env: { ...process.env, OD_LOCAL_BUILD: "1" }, stdio: "ignore" });
-  const origin = `http://127.0.0.1:${port}`;
-  try {
-    await expect.poll(async () => {
-      try {
-        await (await fetch(`${origin}/api/v1/status`)).body?.cancel();
-        return true;
-      } catch {
-        return false;
-      }
-    }, {
-      message: "the seeded shell did not start",
-      intervals: [100],
-    }).toBe(true);
-  } catch (error) {
-    child.kill();
-    throw error;
-  }
-  return { origin, stop: () => child.kill() };
+import { startShellProcess } from "./shell-process.ts";
+function startShell(seed: boolean) {
+  return startShellProcess("seed-shell.ts", seed ? ["--seed"] : []);
 }
 test("the dashboard shows an empty state for every section", async ({ page }) => {
   const { stop, origin } = await startShell(false);
@@ -51,7 +24,7 @@ test("the dashboard shows an empty state for every section", async ({ page }) =>
     );
     await expect(page.locator("form, input, button")).toHaveCount(0);
   } finally {
-    stop();
+    await stop();
   }
 });
 for (
@@ -159,7 +132,7 @@ for (
       await ready(guest);
     } finally {
       await context.close();
-      stop();
+      await stop();
     }
   });
 }

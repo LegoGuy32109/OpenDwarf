@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { encodeIncoming } from "../../src/shared/signal-frame.js";
 import { PROTOCOL_VERSION } from "../../src/shared/wire.js";
@@ -112,7 +113,9 @@ async function fixture() {
   const fetchBefore = globalThis.fetch, errorBefore = console.error;
   const errors: unknown[] = [];
   console.error = (error) => errors.push(error);
-  globalThis.fetch = (_input) => {
+  const fetch: (
+    ...args: Parameters<typeof fetchBefore>
+  ) => ReturnType<typeof fetchBefore> = (_input) => {
     if (String(_input).endsWith("/ice")) {
       const request = deferred<Response>();
       requests.push(request);
@@ -122,6 +125,9 @@ async function fixture() {
       Response.json({ signalUrl: "ws://signal.test", channel: "channel" }),
     );
   };
+  globalThis.fetch = Object.assign(fetch, {
+    preconnect: fetchBefore.preconnect,
+  });
   let cancellations = 0;
   const scene = {
     world: { tick: 0, players: {}, chunks: new Map() },
@@ -169,7 +175,7 @@ async function fixture() {
   };
 }
 
-Deno.test("obsolete attempt ICE rejection cannot cancel the new attempt", async () => {
+test("obsolete attempt ICE rejection cannot cancel the new attempt", async () => {
   const f = await fixture();
   try {
     const attemptA = f.attempt();
@@ -193,7 +199,7 @@ Deno.test("obsolete attempt ICE rejection cannot cancel the new attempt", async 
     f.close();
   }
 });
-Deno.test("obsolete ICE success cannot replace a newer peer, even for duplicate offers in one attempt", async () => {
+test("obsolete ICE success cannot replace a newer peer, even for duplicate offers in one attempt", async () => {
   const f = await fixture();
   try {
     f.offer();
@@ -214,7 +220,7 @@ Deno.test("obsolete ICE success cannot replace a newer peer, even for duplicate 
   }
 });
 for (const step of ["remote", "answer", "local"] as const) {
-  Deno.test(`superseded same-attempt ${step} failure cannot cancel the replacement peer`, async () => {
+  test(`superseded same-attempt ${step} failure cannot cancel the replacement peer`, async () => {
     const f = await fixture();
     try {
       const wait = deferred<void>();
@@ -242,7 +248,7 @@ for (const step of ["remote", "answer", "local"] as const) {
     }
   });
 }
-Deno.test("current ICE failure still cancels the action and schedules retry", async () => {
+test("current ICE failure still cancels the action and schedules retry", async () => {
   const f = await fixture();
   try {
     f.offer();
@@ -256,7 +262,7 @@ Deno.test("current ICE failure still cancels the action and schedules retry", as
     f.close();
   }
 });
-Deno.test("closing the guest invalidates an unresolved offer failure", async () => {
+test("closing the guest invalidates an unresolved offer failure", async () => {
   const f = await fixture();
   try {
     f.offer();
@@ -272,7 +278,7 @@ Deno.test("closing the guest invalidates an unresolved offer failure", async () 
   }
 });
 
-Deno.test("current peer negotiation failure still cancels and retries", async () => {
+test("current peer negotiation failure still cancels and retries", async () => {
   const f = await fixture();
   try {
     const wait = deferred<void>();
@@ -290,7 +296,7 @@ Deno.test("current peer negotiation failure still cancels and retries", async ()
     f.close();
   }
 });
-Deno.test("superseded peer success stops before later negotiation operations", async () => {
+test("superseded peer success stops before later negotiation operations", async () => {
   const f = await fixture();
   try {
     const wait = deferred<void>();

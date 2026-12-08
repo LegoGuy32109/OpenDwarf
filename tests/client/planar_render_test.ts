@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import {
   buildTerrainMesh,
@@ -43,7 +44,7 @@ function planarWorld() {
   world.planeZ = PLAY_Z;
   return world;
 }
-Deno.test("planar surfaces use play/support levels and play-cell sight, ignoring upper solids", () => {
+test("planar surfaces use play/support levels and play-cell sight, ignoring upper solids", () => {
   const world = planarWorld(), sight = createVisibility();
   world.chunks.get("0,0")![7 * 256 + 5 * 16 + 5] = STONE;
   sight.visible.add("4,4,1");
@@ -52,12 +53,10 @@ Deno.test("planar surfaces use play/support levels and play-cell sight, ignoring
   const floor = surfaceAt(world, 5, 5, 7, "entity", sight)!;
   assertEquals(surfaceColor(wall, true), [1, 1, 1, 1]);
   assertEquals(surfaceColor(floor, true), [0.62, 0.62, 0.62, 1]);
-  assertEquals([wall.z, wall.depth, floor.z, floor.depth], [
-    PLAY_Z,
-    0,
-    FLOOR_Z,
-    0,
-  ]);
+  assertEquals(
+    [wall.z, wall.depth, floor.z, floor.depth],
+    [PLAY_Z, 0, FLOOR_Z, 0],
+  );
   assertEquals(surfaceAt(world, 6, 5, 7, "entity", sight), null);
   sight.visible.clear();
   sight.memory.add("5,5,1");
@@ -74,7 +73,7 @@ Deno.test("planar surfaces use play/support levels and play-cell sight, ignoring
   assertEquals(REMEMBERED_TINT, [1, 0.95, 0.78, 1]);
   assertEquals(ceilingMask(world, 4, 4, 1, "master", sight), 0);
 });
-Deno.test("cached planar mesh matches dynamic UV/colors and omits depth passes", () => {
+test("cached planar mesh matches dynamic UV/colors and omits depth passes", () => {
   const world = planarWorld(), sight = createVisibility();
   const mesh = buildTerrainMesh(world, 0, 0, 7, sight);
   assertEquals(mesh.parts.terrain.length / FLOATS_PER_QUAD, 256);
@@ -95,7 +94,7 @@ Deno.test("cached planar mesh matches dynamic UV/colors and omits depth passes",
   world.planeZ = undefined;
   assert(!meshIsFresh(mesh, world, 0, 0, 7));
 });
-Deno.test("terrain patches are coherent across chunk edges and deterministic after unload", () => {
+test("terrain patches are coherent across chunk edges and deterministic after unload", () => {
   const { world } = buildWorld(roomRecipe());
   ensureChunk(world, -2, -2);
   const frames = [];
@@ -136,7 +135,7 @@ Deno.test("terrain patches are coherent across chunk edges and deterministic aft
   }
 });
 
-Deno.test("natural palette contains only stone, andesite, diorite and granite with measured dominant stone", () => {
+test("natural palette contains only stone, andesite, diorite and granite with measured dominant stone", () => {
   assertEquals(NATURAL_TERRAIN_TEXTURES, [
     "stone",
     "andesite",
@@ -173,7 +172,7 @@ Deno.test("natural palette contains only stone, andesite, diorite and granite wi
     );
   }
 });
-Deno.test("fixed dark paving covers the spawn interior floor and is shared by both paths", () => {
+test("fixed dark paving covers the spawn interior floor and is shared by both paths", () => {
   const { world } = buildWorld(roomRecipe());
   const visibility = createVisibility();
   const meshes = new Map<string, ReturnType<typeof buildTerrainMesh>>();

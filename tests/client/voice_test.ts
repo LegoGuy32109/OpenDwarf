@@ -1,4 +1,5 @@
 // Chatter audio (ADR 0006): the gain rules, the player, and the synthesizer.
+import { test } from "bun:test";
 import { assert, assertAlmostEquals, assertEquals } from "@std/assert";
 import {
   chatterDistanceGain,
@@ -91,14 +92,14 @@ function textRecord(id: string, blocks: number, extra = {}) {
   };
 }
 
-Deno.test("distance gain is full to 2 blocks and falls to 30% at 5", () => {
+test("distance gain is full to 2 blocks and falls to 30% at 5", () => {
   assertEquals(chatterDistanceGain(0), 1);
   assertEquals(chatterDistanceGain(2), 1);
   assertAlmostEquals(chatterDistanceGain(5), 0.3);
   assert(chatterDistanceGain(3.5) < 1 && chatterDistanceGain(3.5) > 0.3);
 });
 
-Deno.test("gain at 0, 2, and 5 blocks, and for your own messages", () => {
+test("gain at 0, 2, and 5 blocks, and for your own messages", () => {
   const { chatter } = player();
   const now = performance.now();
   chatter.update(
@@ -125,7 +126,7 @@ Deno.test("gain at 0, 2, and 5 blocks, and for your own messages", () => {
   assertEquals(chatter.log[0].length, "Hello there".length);
 });
 
-Deno.test("a talking record with syllables plays a quiet filtered murmur", () => {
+test("a talking record with syllables plays a quiet filtered murmur", () => {
   const { chatter, audio } = player();
   const record = {
     id: "far",
@@ -156,7 +157,7 @@ Deno.test("a talking record with syllables plays a quiet filtered murmur", () =>
   assertEquals(chatter.log.length, 1);
 });
 
-Deno.test("a bubble plays once", () => {
+test("a bubble plays once", () => {
   const { chatter } = player();
   const now = performance.now();
   const record = textRecord("a", 1);
@@ -174,7 +175,7 @@ Deno.test("a bubble plays once", () => {
   assertEquals(chatter.log.length, 2);
 });
 
-Deno.test("a bubble waits for its start time, then plays at the right offset", () => {
+test("a bubble waits for its start time, then plays at the right offset", () => {
   const { chatter, audio } = player();
   const now = performance.now();
   const bubble = {
@@ -190,7 +191,7 @@ Deno.test("a bubble waits for its start time, then plays at the right offset", (
   assertAlmostEquals(audio.started[0].offset, 0.3, 1e-6);
 });
 
-Deno.test("a bubble that started longer ago than its speech is skipped", () => {
+test("a bubble that started longer ago than its speech is skipped", () => {
   const { chatter } = player();
   const now = performance.now();
   const length = speechSchedule("Hello there", voiceFromId("a")).duration;
@@ -206,7 +207,7 @@ Deno.test("a bubble that started longer ago than its speech is skipped", () => {
   assertEquals(chatter.log.length, 0);
 });
 
-Deno.test("six voices play at once and the nearest are kept", () => {
+test("six voices play at once and the nearest are kept", () => {
   const { chatter, audio } = player();
   const now = performance.now();
   const near = Array.from(
@@ -226,7 +227,7 @@ Deno.test("six voices play at once and the nearest are kept", () => {
   assertEquals(audio.started[MAX_VOICES - 1].stopped, true);
 });
 
-Deno.test("Voices Off plays nothing, and chatter stops while the tab is hidden", () => {
+test("Voices Off plays nothing, and chatter stops while the tab is hidden", () => {
   const off = player("off");
   const now = performance.now();
   off.chatter.update([textRecord("a", 1)], "me", listener, now);
@@ -248,7 +249,7 @@ Deno.test("Voices Off plays nothing, and chatter stops while the tab is hidden",
   assertEquals(chatter.log.length, 0);
 });
 
-Deno.test("nothing plays before the first user gesture creates the audio context", () => {
+test("nothing plays before the first user gesture creates the audio context", () => {
   const audio = fakeAudio();
   const chatter = createChatter({
     createContext: () => audio.context as unknown as AudioContext,
@@ -262,13 +263,13 @@ Deno.test("nothing plays before the first user gesture creates the audio context
   assertEquals(audio.context.resumed, 2);
 });
 
-Deno.test("a bubble with no start time starts when it first appears", () => {
+test("a bubble with no start time starts when it first appears", () => {
   const { chatter, audio } = player();
   chatter.update([textRecord("a", 1)], "me", listener, performance.now());
   assertEquals(audio.started[0].offset, 0);
 });
 
-Deno.test("the Voices setting is saved and read back", () => {
+test("the Voices setting is saved and read back", () => {
   const stored = new Map<string, string>();
   const storage = {
     getItem: (key: string) => stored.get(key) ?? null,
@@ -286,7 +287,7 @@ Deno.test("the Voices setting is saved and read back", () => {
   assertEquals(chatter.level, "25");
 });
 
-Deno.test("voices at 50 use a 10% gain, below the former low preset", () => {
+test("voices at 50 use a 10% gain, below the former low preset", () => {
   const { chatter, audio } = player();
   chatter.update([textRecord("me", 0)], "me", listener, performance.now());
   assertEquals(audio.started[0].volume, 0.1);
@@ -295,7 +296,7 @@ Deno.test("voices at 50 use a 10% gain, below the former low preset", () => {
   assertEquals(audio.started[1].volume, 0.2);
 });
 
-Deno.test("a voice's vowel tables are built once", () => {
+test("a voice's vowel tables are built once", () => {
   const voice = voiceFromId("cache-test");
   const before = tableBuilds.count;
   const first = vowelTables(voice, 8000);
@@ -325,7 +326,7 @@ function startedText(id: string, startTick: number, startAt: number) {
   });
 }
 
-Deno.test("unlock sets audioSession.type to playback when present", () => {
+test("unlock sets audioSession.type to playback when present", () => {
   const navigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   const session = { type: "auto" };
   Object.defineProperty(globalThis, "navigator", {
@@ -341,7 +342,7 @@ Deno.test("unlock sets audioSession.type to playback when present", () => {
   }
 });
 
-Deno.test("unlock plays a silent element once when there is no audioSession", () => {
+test("unlock plays a silent element once when there is no audioSession", () => {
   const navigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   const audioDescriptor = Object.getOwnPropertyDescriptor(globalThis, "Audio");
   const played: string[] = [];
@@ -371,7 +372,7 @@ Deno.test("unlock plays a silent element once when there is no audioSession", ()
   }
 });
 
-Deno.test("unlock never throws", () => {
+test("unlock never throws", () => {
   const navigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   const audioDescriptor = Object.getOwnPropertyDescriptor(globalThis, "Audio");
   Object.defineProperty(globalThis, "navigator", {
@@ -403,7 +404,7 @@ Deno.test("unlock never throws", () => {
   }
 });
 
-Deno.test("text then murmur of one message plays once", () => {
+test("text then murmur of one message plays once", () => {
   const { chatter, now } = speakingText();
   chatter.update(
     [murmurRecord("a", 100, { startAt: now + 5 })],
@@ -415,7 +416,7 @@ Deno.test("text then murmur of one message plays once", () => {
   assertEquals(chatter.log[0].murmur, false);
 });
 
-Deno.test("murmur then text of one message plays once", () => {
+test("murmur then text of one message plays once", () => {
   const { chatter } = player();
   const now = performance.now();
   chatter.update(
@@ -429,7 +430,7 @@ Deno.test("murmur then text of one message plays once", () => {
   assertEquals(chatter.log[0].murmur, true);
 });
 
-Deno.test("two different messages each play", () => {
+test("two different messages each play", () => {
   const { chatter, now } = speakingText();
   chatter.update(
     [murmurRecord("a", 140, { startAt: now + 100 })],
@@ -441,7 +442,7 @@ Deno.test("two different messages each play", () => {
   assertEquals(chatter.log.map((entry) => entry.murmur), [false, true, false]);
 });
 
-Deno.test("a late murmur starts at its offset, and is skipped once the speech is over", () => {
+test("a late murmur starts at its offset, and is skipped once the speech is over", () => {
   const { chatter, audio } = player();
   const now = performance.now();
   chatter.update(
@@ -468,10 +469,10 @@ function restoreAudioGlobals(
   audio: PropertyDescriptor | undefined,
 ) {
   for (
-    const [key, descriptor] of [["navigator", navigator], [
-      "Audio",
-      audio,
-    ]] as const
+    const [key, descriptor] of [
+      ["navigator", navigator],
+      ["Audio", audio],
+    ] as const
   ) {
     if (descriptor) Object.defineProperty(globalThis, key, descriptor);
     else Reflect.deleteProperty(globalThis, key);

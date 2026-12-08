@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import {
   revealedLength,
@@ -12,7 +13,7 @@ import { synthesize } from "../../prototype/voice.js";
 
 const text = "Welcome, traveler! Is something moving beneath the mountain?";
 
-Deno.test("syllables keep the exact text and end at their offsets", () => {
+test("syllables keep the exact text and end at their offsets", () => {
   const units = syllables(text);
   assertEquals(units.map((unit) => unit.text).join(""), text);
   for (const unit of units) {
@@ -27,7 +28,7 @@ Deno.test("syllables keep the exact text and end at their offsets", () => {
   assertEquals(syllableCount("..."), 0);
 });
 
-Deno.test("a seeded voice is stable and inside the ranges", () => {
+test("a seeded voice is stable and inside the ranges", () => {
   assertEquals(voiceFromId("peer-abc"), voiceFromId("peer-abc"));
   for (const id of ["host", "peer-1", "peer-2", "npc-corner", "x".repeat(40)]) {
     const voice = voiceFromId(id);
@@ -43,7 +44,7 @@ Deno.test("a seeded voice is stable and inside the ranges", () => {
   );
 });
 
-Deno.test("the schedule matches the prototype's audio timing", () => {
+test("the schedule matches the prototype's audio timing", () => {
   const voice = { pitch: 155, formant: 1.02, speed: 1.02, seed: 59 };
   const context = {
     sampleRate: 8000,
@@ -65,7 +66,7 @@ Deno.test("the schedule matches the prototype's audio timing", () => {
   );
 });
 
-Deno.test("the reveal grows by syllable and ends with the whole text", () => {
+test("the reveal grows by syllable and ends with the whole text", () => {
   const voice = voiceFromId("peer-reveal");
   const schedule = speechSchedule(text, voice);
   const total = speechDurationMs(text, voice);

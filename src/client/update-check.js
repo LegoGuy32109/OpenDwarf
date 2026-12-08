@@ -12,10 +12,10 @@ export const CHECK_MS = 120_000;
  * @param {{label:string|null,commit:string}} options.build the build this page runs
  * @param {string} options.url the shell's status address
  * @param {()=>void} options.onNewer called once, when main's commit differs
- * @param {typeof fetch} [options.fetch]
+ * @param {(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>} [options.fetch]
  * @param {{hidden:boolean,addEventListener:Function,removeEventListener:Function}} [options.document]
- * @param {(fn:()=>void,ms:number)=>ReturnType<typeof setInterval>} [options.setInterval]
- * @param {(id:ReturnType<typeof setInterval>)=>void} [options.clearInterval]
+ * @param {(fn:()=>void,ms:number)=>number|ReturnType<typeof setInterval>} [options.setInterval]
+ * @param {(id:number|ReturnType<typeof setInterval>)=>void} [options.clearInterval]
  * @returns {{stop:()=>void,check:()=>Promise<boolean>}}
  */
 export function startUpdateCheck(options) {
@@ -30,7 +30,7 @@ export function startUpdateCheck(options) {
     return { stop() {}, check: () => Promise.resolve(false) };
   }
   let found = false;
-  /** @type {ReturnType<typeof setInterval>|undefined} */
+  /** @type {number|ReturnType<typeof setInterval>|undefined} */
   let timer;
 
   /** Read the status once. A failed request, or a reply with no commit, changes nothing. */

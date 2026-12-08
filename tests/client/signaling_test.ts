@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals, assertRejects } from "@std/assert";
 import { createSignaling } from "../../src/client/signaling.js";
 import { encodeIncoming, readSignal } from "../../src/shared/signal-frame.js";
@@ -48,7 +49,7 @@ function setup(onPeer?: (peer: string) => void) {
   return { signaling, sockets, received, tokens: () => tokens };
 }
 
-Deno.test("a signal sent before the socket opens goes out when it does", async () => {
+test("a signal sent before the socket opens goes out when it does", async () => {
   const { signaling, sockets } = setup();
   await tick();
   const sent = signaling.send("peer-x", "offer", { a: 1 });
@@ -63,7 +64,7 @@ Deno.test("a signal sent before the socket opens goes out when it does", async (
   signaling.close();
 });
 
-Deno.test("a lost socket reconnects with a new token", async () => {
+test("a lost socket reconnects with a new token", async () => {
   const { signaling, sockets, tokens } = setup();
   await tick();
   sockets[0].open();
@@ -79,7 +80,7 @@ Deno.test("a lost socket reconnects with a new token", async () => {
   signaling.close();
 });
 
-Deno.test("received signals are read once and other frames are ignored", async () => {
+test("received signals are read once and other frames are ignored", async () => {
   const { signaling, sockets, received } = setup();
   await tick();
   sockets[0].open();
@@ -100,13 +101,13 @@ Deno.test("received signals are read once and other frames are ignored", async (
   signaling.close();
 });
 
-Deno.test("send rejects after close", async () => {
+test("send rejects after close", async () => {
   const { signaling } = setup();
   signaling.close();
   await assertRejects(() => signaling.send("host", "x", {}));
 });
 
-Deno.test("a peer_connected frame reaches onPeer and is not a signal", async () => {
+test("a peer_connected frame reaches onPeer and is not a signal", async () => {
   const peers: string[] = [];
   const { signaling, sockets, received } = setup((peer) => peers.push(peer));
   await tick();

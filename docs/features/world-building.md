@@ -214,9 +214,9 @@ when reloaded. Fixed worlds have no generator and do not unload.
 ## Running without a browser
 
 ```sh
-deno task simulate --recipe=test --ticks=10000
-deno task simulate --recipe=room --ticks=10000
-deno task simulate path/to/world.json --ticks=10000
+bun run simulate --recipe=test --ticks=10000
+bun run simulate --recipe=room --ticks=10000
+bun run simulate path/to/world.json --ticks=10000
 ```
 
 The command reports tick count, elapsed time, throughput, loaded chunks,

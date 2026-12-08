@@ -1,10 +1,11 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import {
   MESSAGE_PIECE_LIMIT,
   messagePieces,
 } from "../../src/shared/message-pieces.js";
 
-Deno.test("message pieces prefer sentence, clause, then space boundaries", () => {
+test("message pieces prefer sentence, clause, then space boundaries", () => {
   assertEquals(messagePieces("One. Two three four five six seven eight nine"), [
     "One. ",
     "Two three four five six seven eight nine",
@@ -19,7 +20,7 @@ Deno.test("message pieces prefer sentence, clause, then space boundaries", () =>
   ]);
 });
 
-Deno.test("message pieces use syllable hyphens and hard breaks for long tokens", () => {
+test("message pieces use syllable hyphens and hard breaks for long tokens", () => {
   const syllabic = messagePieces(`${"mountain".repeat(6)} end`);
   assertEquals(syllabic.slice(0, 2), [
     `${"mountain".repeat(4)}moun-`,
@@ -31,7 +32,7 @@ Deno.test("message pieces use syllable hyphens and hard breaks for long tokens",
   assertEquals(messagePieces(url)[0], `${url.slice(0, 39)}-`);
 });
 
-Deno.test("message pieces move fitting words when the current piece is half full", () => {
+test("message pieces move fitting words when the current piece is half full", () => {
   assertEquals(messagePieces(`${"a".repeat(25)} enormouslylongword`), [
     "a".repeat(25) + " ",
     "enormouslylongword",
@@ -59,7 +60,7 @@ Deno.test("message pieces move fitting words when the current piece is half full
   );
 });
 
-Deno.test("piece boundaries keep spaces and punctuation out of a new bubble", () => {
+test("piece boundaries keep spaces and punctuation out of a new bubble", () => {
   for (
     const input of [
       `${"a".repeat(38)}   word`,
@@ -75,7 +76,7 @@ Deno.test("piece boundaries keep spaces and punctuation out of a new bubble", ()
   }
 });
 
-Deno.test("pieces stay bounded, have no leading space or lone punctuation, and preserve text", () => {
+test("pieces stay bounded, have no leading space or lone punctuation, and preserve text", () => {
   for (
     const input of [
       "  A sentence, and a second sentence!  ",

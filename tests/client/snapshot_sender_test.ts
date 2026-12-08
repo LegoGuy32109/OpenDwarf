@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import { createSnapshotSender } from "../../src/client/snapshot-sender.js";
 
@@ -12,7 +13,7 @@ class Channel extends EventTarget {
   }
 }
 
-Deno.test("backed-up snapshots coalesce to the newest state", () => {
+test("backed-up snapshots coalesce to the newest state", () => {
   const channel = new Channel();
   let tick = 0;
   const sender = createSnapshotSender(

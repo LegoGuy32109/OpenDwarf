@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 const root = new URL("./", import.meta.url);
 const types: Record<string, string> = {
   html: "text/html",
@@ -5,7 +7,7 @@ const types: Record<string, string> = {
   css: "text/css",
   md: "text/plain",
 };
-Deno.serve({ hostname: "0.0.0.0", port: 8067 }, async (request) => {
+async function serve(request: Request): Promise<Response> {
   const path = new URL(request.url).pathname;
   const name = path === "/" ? "index.html" : path.slice(1);
   if (
@@ -25,7 +27,7 @@ Deno.serve({ hostname: "0.0.0.0", port: 8067 }, async (request) => {
   }
   try {
     return new Response(
-      await Deno.readFile(
+      await readFile(
         new URL(name.startsWith("src/") ? `../${name}` : name, root),
       ),
       {
@@ -38,4 +40,6 @@ Deno.serve({ hostname: "0.0.0.0", port: 8067 }, async (request) => {
   } catch {
     return new Response("Not found", { status: 404 });
   }
-});
+}
+
+Bun.serve({ hostname: "0.0.0.0", port: 8067, fetch: serve });

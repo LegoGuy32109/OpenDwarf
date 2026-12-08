@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import {
   createSpawnRoomWorld,
@@ -43,7 +44,7 @@ function walk(
   return { x: player.x, y: player.y, z: player.z };
 }
 
-Deno.test("spawn room is 9 by 7, enclosed, with one doorway into stone", () => {
+test("spawn room is 9 by 7, enclosed, with one doorway into stone", () => {
   const world = createSpawnRoomWorld();
   assertEquals(ROOM.maxX - ROOM.minX + 1, 9);
   assertEquals(ROOM.maxY - ROOM.minY + 1, 7);
@@ -75,7 +76,7 @@ Deno.test("spawn room is 9 by 7, enclosed, with one doorway into stone", () => {
   assertEquals(world.changes?.size ?? 0, 0);
 });
 
-Deno.test("another seed changes the caves but keeps the room whole", () => {
+test("another seed changes the caves but keeps the room whole", () => {
   const world = createSpawnRoomWorld(seedFromText("another world"));
   assertEquals(isSolid(world, 16, 15, ROOM_Z), false);
   assertEquals(isSolid(world, 16, 15, ROOM_Z + 1), false);
@@ -124,14 +125,14 @@ function walkable(world: ReturnType<typeof createSpawnRoomWorld>, r: number) {
   return { tiles: seen.size, levels };
 }
 
-Deno.test("the flat tunnel opens into a useful connected cave network", () => {
+test("the flat tunnel opens into a useful connected cave network", () => {
   const { tiles, levels } = walkable(createSpawnRoomWorld(), 3);
   // Connected room, tunnel and cave stay on the playing plane.
   assert(tiles > 500, `only ${tiles} tiles are walkable from spawn`);
   assertEquals([...levels].sort(), [1]);
 });
 
-Deno.test("every spawn tile and the shopkeeper tile are open room floor", () => {
+test("every spawn tile and the shopkeeper tile are open room floor", () => {
   const world = createSpawnRoomWorld();
   for (let ordinal = 0; ordinal < 12; ordinal++) {
     const tile = roomSpawnTile(ordinal);
@@ -148,13 +149,18 @@ Deno.test("every spawn tile and the shopkeeper tile are open room floor", () => 
   );
 });
 
-Deno.test("a player walks from spawn into the flat east tunnel without stairs", () => {
+test("a player walks from spawn into the flat east tunnel without stairs", () => {
   const world = createSpawnRoomWorld();
   addPlayer(world, "self", roomSpawnTile(0));
-  walk(world, "self", [[1, 0], [1, 0], [1, 0], [1, 0], [0, -1], [0, -1], [
-    0,
-    -1,
-  ]]);
+  walk(world, "self", [
+    [1, 0],
+    [1, 0],
+    [1, 0],
+    [1, 0],
+    [0, -1],
+    [0, -1],
+    [0, -1],
+  ]);
   assertEquals(walk(world, "self", Array(6).fill([1, 0])), {
     x: TUNNEL.maxX,
     y: TUNNEL.y,
@@ -167,7 +173,7 @@ Deno.test("a player walks from spawn into the flat east tunnel without stairs", 
   });
 });
 
-Deno.test("several players may spawn on one tile", () => {
+test("several players may spawn on one tile", () => {
   const world = createSpawnRoomWorld();
   const spawn = roomSpawnTile(0);
   addPlayer(world, "a", spawn);
@@ -178,7 +184,7 @@ Deno.test("several players may spawn on one tile", () => {
   );
 });
 
-Deno.test("the corner NPC walks its square inside the room", () => {
+test("the corner NPC walks its square inside the room", () => {
   const world = createSpawnRoomWorld();
   const tick = createCornerNpc(world, NPC_ORIGIN);
   const npc = world.players["npc-corner"];
@@ -194,7 +200,7 @@ Deno.test("the corner NPC walks its square inside the room", () => {
   assert(moved);
 });
 
-Deno.test("harness pages keep the test layout unless they ask for the room", () => {
+test("harness pages keep the test layout unless they ask for the room", () => {
   const layout = (query: string) =>
     layoutFromParams(new URLSearchParams(query));
   assertEquals(layout(""), "room");
@@ -204,7 +210,7 @@ Deno.test("harness pages keep the test layout unless they ask for the room", () 
   assertEquals(layout("layout=test"), "test");
 });
 
-Deno.test("the tunnel walls hold coal and iron, with gold near the end", () => {
+test("the tunnel walls hold coal and iron, with gold near the end", () => {
   const world = createSpawnRoomWorld();
   for (const { x, y, z, material } of TUNNEL_ORES) {
     assertEquals(readTile(world, x, y, z), material);

@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { createAuthoredWorld } from "../../src/shared/authored-terrain.js";
 import { addTrader } from "./fixtures.ts";
@@ -9,7 +10,7 @@ import {
   tileKey,
 } from "../../src/shared/visibility.js";
 
-Deno.test("stationary entity keeps spatial opacity near sight corner", () => {
+test("stationary entity keeps spatial opacity near sight corner", () => {
   const seen = new Set(["0,0,0", "1,0,0", "0,1,0"]);
   const visible = (x: number, y: number, z: number) =>
     seen.has(`${x},${y},${z}`);
@@ -103,14 +104,14 @@ function assertLegalNextTilesVisible(world: SightWorld, walkable: SightTile[]) {
   }
 }
 
-Deno.test("same-level sight is reciprocal and every legal next tile is visible", () => {
+test("same-level sight is reciprocal and every legal next tile is visible", () => {
   const world = createAuthoredWorld();
   const walkable = walkableFloors(world);
   assertReciprocalSight(world, walkable);
   assertLegalNextTilesVisible(world, walkable);
 });
 
-Deno.test("guest snapshot excludes hidden entities and undiscovered terrain", () => {
+test("guest snapshot excludes hidden entities and undiscovered terrain", () => {
   const world = createAuthoredWorld();
   addPlayer(world, "viewer", { x: 7, y: 8, z: 0 });
   addPlayer(world, "hidden", { x: 9, y: 8, z: 0 }).name = "secret";
@@ -126,7 +127,7 @@ Deno.test("guest snapshot excludes hidden entities and undiscovered terrain", ()
   assert(!JSON.stringify(snapshot).includes("secret"));
 });
 
-Deno.test("a trader NPC out of sight is absent from the guest snapshot, like any entity", () => {
+test("a trader NPC out of sight is absent from the guest snapshot, like any entity", () => {
   const world = createAuthoredWorld();
   addPlayer(world, "viewer", { x: 7, y: 8, z: 0 });
   addTrader(world, { x: 9, y: 8, z: 0 }, "hidden-trader");
@@ -137,7 +138,7 @@ Deno.test("a trader NPC out of sight is absent from the guest snapshot, like any
   assert(!JSON.stringify(snapshot).includes("hidden-trader"));
 });
 
-Deno.test("a crossing entity never sends a hidden move endpoint", () => {
+test("a crossing entity never sends a hidden move endpoint", () => {
   const world = createAuthoredWorld();
   addPlayer(world, "viewer", { x: 6, y: 6, z: 0 });
   const crossing = addPlayer(world, "crossing", { x: 9, y: 7, z: 0 });
@@ -187,7 +188,7 @@ Deno.test("a crossing entity never sends a hidden move endpoint", () => {
   assert(viewMotionPosition(entryMotion, 6).y < 7.5);
 });
 
-Deno.test("remembered terrain stays stale until seen again, including after master travel", () => {
+test("remembered terrain stays stale until seen again, including after master travel", () => {
   const world = createAuthoredWorld();
   const viewer = addPlayer(world, "viewer", { x: 7, y: 8, z: 0 });
   const sight = createVisibility();

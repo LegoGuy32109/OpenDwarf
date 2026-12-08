@@ -1,6 +1,8 @@
 // E2E specs wait on world ticks, drawn frames, or game state (tests/e2e/time.ts), never on the
 // wall clock: a fixed sleep or a time limit lets less of the game happen on a slow machine, which
 // made specs flaky.
+import { readdir, readFile } from "node:fs/promises";
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 
 const DIR = new URL("../e2e/", import.meta.url);
@@ -15,12 +17,12 @@ const BANNED =
 /** A spec that tests real time itself says why on the line or the line above. */
 const EXCUSE = /\/\/ wall-clock: \S/;
 
-Deno.test("e2e specs do not sleep or read the clock", async () => {
+test("e2e specs do not sleep or read the clock", async () => {
   const found: string[] = [];
-  for await (const entry of Deno.readDir(DIR)) {
-    if (!entry.isFile || !entry.name.endsWith(".ts")) continue;
+  for (const entry of await readdir(DIR, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".ts")) continue;
     if (ALLOWED_FILES.has(entry.name)) continue;
-    const lines = (await Deno.readTextFile(new URL(entry.name, DIR))).split(
+    const lines = (await readFile(new URL(entry.name, DIR), "utf8")).split(
       "\n",
     );
     lines.forEach((line, index) => {

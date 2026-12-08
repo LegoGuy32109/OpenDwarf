@@ -1,12 +1,12 @@
 # Voice forge
 
 A standalone Open Dwarf voice editor. Plain browser JavaScript, custom CSS, and
-a small Deno static server. No build step or runtime dependencies.
+a small Bun static server. No build step or runtime dependencies.
 
 From the repository root:
 
 ```sh
-deno run --allow-net --allow-read prototype/server.ts
+bun --no-env-file prototype/server.ts
 ```
 
 Open http://localhost:8067/. Load Borin, Pip, or Mara to restore that voice's

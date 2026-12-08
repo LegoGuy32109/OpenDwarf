@@ -1,8 +1,13 @@
+import { env } from "node:process";
 import { objectBody as body } from "./http.ts";
 import { PEER_PATTERN } from "../shared/signal-frame.js";
 import { createRateLimiter, type RateLimiter } from "./rate-limit.ts";
 import { createRelay, type Relay } from "./relay.ts";
-import { signalingFromEnv, type SignalingProvider } from "./signaling.ts";
+import {
+  createLocalProvider,
+  openXirsys,
+  type SignalingProvider,
+} from "./signaling.ts";
 import {
   LOCAL_COMMIT,
   openStore,
@@ -146,9 +151,9 @@ function sameText(a: string, b: string): boolean {
 }
 
 /**
- * The session routes of the shell: start, join, ICE servers, end, and the
- * local relay's WebSocket. `handle` returns null for a request that is none of
- * them. `path` is the request path with `/api/v1/` already read as `/api/`.
+ * The session routes of the shell: start, join, ICE servers, and end.
+ * `handle` returns null for a request outside those routes. `path` is the
+ * request path with `/api/v1/` already read as `/api/`.
  *
  * A start records the session, a heartbeat from its host (proved by the host key) keeps it live,
  * and an end marks it ended and deletes its channel. A session with no heartbeat for 45 seconds
@@ -156,14 +161,14 @@ function sameText(a: string, b: string): boolean {
  * Public reads list live and recent sessions and one session's telemetry.
  */
 export function createSessionRoutes(options: SessionRoutesOptions = {}) {
-  const relay = options.relay ?? createRelay();
-  const provider = options.provider ?? signalingFromEnv(relay);
+  const provider = options.provider ?? openXirsys() ??
+    createLocalProvider(options.relay ?? createRelay());
   // Phones at a live session often share one Wi-Fi address, so the limit allows a full room.
   const startLimiter = options.startLimiter ??
     createRateLimiter({ limit: 120, windowMs: 60_000 });
   const iceLimiter = options.iceLimiter ??
     createRateLimiter({ limit: 240, windowMs: 60_000 });
-  const secret = options.secret ?? Deno.env.get("XIRSYS_SECRET") ??
+  const secret = options.secret ?? env.XIRSYS_SECRET ??
     crypto.randomUUID();
   const store = options.store ?? openStore();
   const sweeper = createSweeper({
@@ -365,19 +370,6 @@ export function createSessionRoutes(options: SessionRoutesOptions = {}) {
     return json({ ok: true });
   }
 
-  function socketResponse(request: Request, token: string): Response {
-    const { socket, response } = Deno.upgradeWebSocket(request);
-    let connection: ReturnType<Relay["connect"]> = null;
-    socket.onopen = () => {
-      connection = relay.connect(token, socket);
-      // A stale or unknown token cannot connect.
-      if (!connection) socket.close(4401, "invalid token");
-    };
-    socket.onmessage = (event) => connection?.receive(event.data);
-    socket.onclose = () => connection?.disconnect();
-    return response;
-  }
-
   const routes = [
     { method: "POST", pattern: /^\/api\/sessions$/, handle: startSession },
     {
@@ -414,7 +406,6 @@ export function createSessionRoutes(options: SessionRoutesOptions = {}) {
   ];
 
   return {
-    relay,
     sweeper,
     async handle(
       request: Request,
@@ -422,13 +413,6 @@ export function createSessionRoutes(options: SessionRoutesOptions = {}) {
       info?: { remoteAddr?: { hostname?: string } },
     ): Promise<Response | null> {
       const url = new URL(request.url);
-      const socketPath = /^\/v2\/([a-zA-Z0-9_-]{8,80})$/.exec(url.pathname);
-      if (
-        socketPath && request.method === "GET" &&
-        request.headers.get("upgrade")?.toLowerCase() === "websocket"
-      ) {
-        return socketResponse(request, socketPath[1]);
-      }
       const ip = clientIp(request, info);
       for (const route of routes) {
         if (route.method !== request.method) continue;

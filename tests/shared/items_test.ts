@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { createOpenField as field } from "./fixtures.ts";
 import { assert, assertEquals } from "@std/assert";
 import { addPlayer, advanceTicks } from "../../src/shared/world.js";
@@ -49,7 +50,7 @@ import {
 
 const tile = { x: 6, y: 5, z: 1 };
 
-Deno.test("every material's item kind is an item kind with its own frame", () => {
+test("every material's item kind is an item kind with its own frame", () => {
   for (const info of MATERIALS) {
     if (info.itemKind !== null) assert(isItemKind(info.itemKind), info.name);
   }
@@ -61,15 +62,15 @@ Deno.test("every material's item kind is an item kind with its own frame", () =>
   assert(!isItemKind("dirt") && !isItemKind(undefined));
 });
 
-Deno.test("stacks merge by kind and refuse bad counts", () => {
+test("stacks merge by kind and refuse bad counts", () => {
   const stacks: { kind: string; count: number }[] = [];
   assert(addStack(stacks, "coal"));
   assert(addStack(stacks, "stone", 3));
   assert(addStack(stacks, "coal", 2));
-  assertEquals(stacks, [{ kind: "coal", count: 3 }, {
-    kind: "stone",
-    count: 3,
-  }]);
+  assertEquals(stacks, [
+    { kind: "coal", count: 3 },
+    { kind: "stone", count: 3 },
+  ]);
   assert(!addStack(stacks, "dirt"));
   assert(!addStack(stacks, "coal", 0));
   assert(!addStack(stacks, "coal", 1.5));
@@ -80,7 +81,7 @@ Deno.test("stacks merge by kind and refuse bad counts", () => {
   assertEquals(stacks, [{ kind: "stone", count: 3 }]);
 });
 
-Deno.test("every entity starts with one pickaxe, held", () => {
+test("every entity starts with one pickaxe, held", () => {
   const world = field();
   const player = addPlayer(world, "self", { x: 5, y: 5, z: 1 });
   assertEquals(inventoryOf(player), [{ kind: PICKAXE, count: 1 }]);
@@ -88,7 +89,7 @@ Deno.test("every entity starts with one pickaxe, held", () => {
   assert(inventoryOf(player) === inventoryOf(player), "one live list");
 });
 
-Deno.test("finished mining drops the material's item kind on the tile", () => {
+test("finished mining drops the material's item kind on the tile", () => {
   const materials = [
     [STONE, "stone"],
     [COAL, "coal"],
@@ -112,7 +113,7 @@ Deno.test("finished mining drops the material's item kind on the tile", () => {
   }
 });
 
-Deno.test("repeated drops on one tile merge counts; kinds share the tile", () => {
+test("repeated drops on one tile merge counts; kinds share the tile", () => {
   const world = field();
   dropItem(world, tile, "stone");
   dropItem(world, tile, "coal");
@@ -126,7 +127,7 @@ Deno.test("repeated drops on one tile merge counts; kinds share the tile", () =>
   assertEquals(droppedEntries(world).length, 1);
 });
 
-Deno.test("mining the same tile twice over a refilled tile merges the stack", () => {
+test("mining the same tile twice over a refilled tile merges the stack", () => {
   const world = field();
   addPlayer(world, "self", { x: 5, y: 5, z: 1 });
   for (let i = 0; i < 2; i++) {
@@ -138,7 +139,7 @@ Deno.test("mining the same tile twice over a refilled tile merges the stack", ()
   assertEquals(droppedAt(world, tile), [{ kind: "stone", count: 2 }]);
 });
 
-Deno.test("pickup moves the named whole stack into the inventory", () => {
+test("pickup moves the named whole stack into the inventory", () => {
   const { world, player } = pickupChoice();
   const result = pickUp(world, "self", tile, "coal");
   assertEquals(result, { ok: true, kind: "coal", count: 3 });
@@ -162,7 +163,7 @@ Deno.test("pickup moves the named whole stack into the inventory", () => {
   assertEquals(inventoryOf(player)[1], { kind: "coal", count: 4 });
 });
 
-Deno.test("pickup takes the chosen stack and leaves the others in place", () => {
+test("pickup takes the chosen stack and leaves the others in place", () => {
   const { world, player } = pickupChoice();
   dropItem(world, tile, "gold ore", 2);
   assertEquals(pickUp(world, "self", tile, "gold ore"), {
@@ -191,7 +192,7 @@ Deno.test("pickup takes the chosen stack and leaves the others in place", () => 
   assertEquals(droppedAt(world, tile).length, 2);
 });
 
-Deno.test("two simultaneous pickups give the stack to one player only", () => {
+test("two simultaneous pickups give the stack to one player only", () => {
   const world = field();
   const first = addPlayer(world, "first", { x: 5, y: 5, z: 1 });
   const second = addPlayer(world, "second", { x: 7, y: 5, z: 1 });
@@ -207,7 +208,7 @@ Deno.test("two simultaneous pickups give the stack to one player only", () => {
   assertEquals(droppedAt(world, tile), []);
 });
 
-Deno.test("the host checks reach, level, and the tile", () => {
+test("the host checks reach, level, and the tile", () => {
   const world = field();
   const player = addPlayer(world, "self", { x: 5, y: 5, z: 1 });
   dropItem(world, { x: 8, y: 5, z: 1 }, "coal");
@@ -232,7 +233,7 @@ Deno.test("the host checks reach, level, and the tile", () => {
   });
 });
 
-Deno.test("a full inventory stack leaves the dropped stack in place", () => {
+test("a full inventory stack leaves the dropped stack in place", () => {
   const world = field();
   const player = addPlayer(world, "self", { x: 5, y: 5, z: 1 });
   inventoryOf(player).push({ kind: "coal", count: MAX_STACK_COUNT });
@@ -244,7 +245,7 @@ Deno.test("a full inventory stack leaves the dropped stack in place", () => {
   assertEquals(droppedAt(world, tile), [{ kind: "coal", count: 1 }]);
 });
 
-Deno.test("dropped items stay until picked up", () => {
+test("dropped items stay until picked up", () => {
   const world = field();
   addPlayer(world, "self", { x: 5, y: 5, z: 1 });
   dropItem(world, tile, "stone");
@@ -252,7 +253,7 @@ Deno.test("dropped items stay until picked up", () => {
   assertEquals(droppedAt(world, tile), [{ kind: "stone", count: 1 }]);
 });
 
-Deno.test("icons on a tile take turns about once a second", () => {
+test("icons on a tile take turns about once a second", () => {
   assertEquals(cycleIndex(0, 5000), 0);
   assertEquals(cycleIndex(1, 5000), 0);
   assertEquals(
@@ -262,12 +263,12 @@ Deno.test("icons on a tile take turns about once a second", () => {
   assertEquals(ICON_CYCLE_MS, 1000);
 });
 
-Deno.test("the pickup line names the kind and count", () => {
+test("the pickup line names the kind and count", () => {
   assertEquals(pickupLine("coal", 1), "Picked up coal ×1");
   assertEquals(pickupLine("iron ore", 12), "Picked up iron ore ×12");
 });
 
-Deno.test("the wire accepts a pickup request, dropped items, and an inventory", () => {
+test("the wire accepts a pickup request, dropped items, and an inventory", () => {
   assert(decodeControl({ type: "pickup", x: 6, y: 5, z: 1, kind: "coal" }));
   assertEquals(decodeControl({ type: "pickup", x: 6, y: 5, z: 1 }), null);
   assertEquals(

@@ -107,7 +107,7 @@ export function effectsDistanceGain(distance) {
  * @property {boolean} [enabled] false plays and downloads nothing
  * @property {() => AudioContext} [createContext]
  * @property {(key:string, hash?:string) => string} [mediaUrl]
- * @property {typeof fetch} [fetch]
+ * @property {(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>} [fetch]
  * @property {{open(name:string):Promise<Cache>}} [caches]
  * @property {() => number} [random]
  * @property {() => number} [now] local ms, as `performance.now()`

@@ -1,5 +1,7 @@
 // The client modules split out of `app.js` share state through `ctx`, not through each other. An
 // import cycle among `src/client/*.js` would bring back the tangle, so it fails here.
+import { readdir, readFile } from "node:fs/promises";
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 
 /** The static relative imports and re-exports of a module's source. */
@@ -42,7 +44,7 @@ export function findCycle(graph: Map<string, string[]>): string[] | null {
   return null;
 }
 
-Deno.test("findCycle reports a cycle and accepts a diamond", () => {
+test("findCycle reports a cycle and accepts a diamond", () => {
   const diamond = new Map([
     ["a.js", ["b.js", "c.js"]],
     ["b.js", ["d.js"]],
@@ -59,7 +61,7 @@ Deno.test("findCycle reports a cycle and accepts a diamond", () => {
   assertEquals(findCycle(new Map([["a.js", ["a.js"]]])), ["a.js", "a.js"]);
 });
 
-Deno.test("importsOf reads static relative imports only", () => {
+test("importsOf reads static relative imports only", () => {
   const source = [
     'import { a } from "./one.js";',
     "import {",
@@ -73,11 +75,11 @@ Deno.test("importsOf reads static relative imports only", () => {
   assertEquals(importsOf(source), ["one.js", "two-x.js", "three.js"]);
 });
 
-Deno.test("src/client/*.js has no import cycle", async () => {
+test("src/client/*.js has no import cycle", async () => {
   const graph = new Map<string, string[]>();
-  for await (const entry of Deno.readDir("src/client")) {
+  for (const entry of await readdir("src/client", { withFileTypes: true })) {
     if (!entry.name.endsWith(".js")) continue;
-    const source = await Deno.readTextFile(`src/client/${entry.name}`);
+    const source = await readFile(`src/client/${entry.name}`, "utf8");
     graph.set(entry.name, importsOf(source));
   }
   const cycle = findCycle(graph);

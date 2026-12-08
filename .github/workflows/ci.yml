@@ -19,7 +19,8 @@ jobs:
       TURSO_DB_TOKEN: ${{ secrets.TURSO_DB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
+      - uses: oven-sh/setup-bun@v2
         with:
-          deno-version: v2.x
-      - run: deno task verify
+          bun-version-file: ".bun-version"
+      - run: bun install --frozen-lockfile
+      - run: bun run verify

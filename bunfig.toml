@@ -1,0 +1,3 @@
+# Commands opt in to their own environment files. Tests inherit only the
+# credentials supplied by their caller, such as CI's scratch Turso database.
+env = false

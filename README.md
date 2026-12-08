@@ -9,11 +9,12 @@ build step or Rust runtime. The
 ## Run
 
 ```sh
-deno task dev      # local shell serving the working tree at http://localhost:8000/
-deno task start    # the same shell without the watcher
-deno task verify   # format, lint, types, unit tests (the pre-push hook)
-deno task e2e      # Playwright browser tests, about two minutes
-deno task hooks    # install the pre-push hook
+bun install
+bun run dev      # local shell serving the working tree at http://localhost:8000/
+bun run start    # the same shell without the watcher
+bun run verify   # format, lint, types, unit tests (the pre-push hook)
+bun run e2e      # Playwright browser tests, about two minutes
+bun run hooks    # install the pre-push hook
 ```
 
 Details are in [testing and evidence](docs/features/testing-and-evidence.md).
@@ -21,8 +22,8 @@ Details are in [testing and evidence](docs/features/testing-and-evidence.md).
 ## Builds, previews, and main
 
 A pushed branch is a preview at `https://od.joshhale.me/b/<branch>`. Production
-`/` serves main, which changes only with `deno task od promote ... --prod`. Only
-shell code needs `deno task deploy`. See
+`/` serves main, which changes only with `bun run od promote ... --prod`. Only
+shell code needs `bun run deploy`. See
 [shell and builds](docs/features/shell-and-builds.md).
 
 ## Controls

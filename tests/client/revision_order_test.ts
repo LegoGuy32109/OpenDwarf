@@ -1,7 +1,8 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import { createRevisionOrder } from "../../src/client/revision-order.js";
 
-Deno.test("future motion waits for sight and stale motion cannot restore old view", () => {
+test("future motion waits for sight and stale motion cannot restore old view", () => {
   const order = createRevisionOrder();
   const stamp = { viewRevision: 0, sightRevision: 0, tick: 5 };
   assertEquals(order.motion(stamp), "hold");
@@ -18,7 +19,7 @@ Deno.test("future motion waits for sight and stale motion cannot restore old vie
   assertEquals(order.motion({ ...stamp, sightRevision: 1, tick: 9 }), "drop");
 });
 
-Deno.test("older reliable snapshot preserves newer motion while applying state", () => {
+test("older reliable snapshot preserves newer motion while applying state", () => {
   const order = createRevisionOrder();
   const stamp = { viewRevision: 0, sightRevision: 0, tick: 10 };
   order.reliable(stamp);

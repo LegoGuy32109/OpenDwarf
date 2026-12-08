@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { createLocalShell } from "./local_shell.ts";
 import { assertEquals } from "@std/assert";
 import { hostKeyFor } from "../../src/server/session-routes.ts";
@@ -45,7 +46,7 @@ function fixture() {
   };
 }
 
-Deno.test("the sweep deletes the channel of an ended session once", async () => {
+test("the sweep deletes the channel of an ended session once", async () => {
   const f = fixture();
   const sweeper = createSweeper({
     store: f.store,
@@ -62,7 +63,7 @@ Deno.test("the sweep deletes the channel of an ended session once", async () => 
   assertEquals(f.closed, ["session-done"]);
 });
 
-Deno.test("the sweep also takes a session whose heartbeat timed out", async () => {
+test("the sweep also takes a session whose heartbeat timed out", async () => {
   const f = fixture();
   const sweeper = createSweeper({
     store: f.store,
@@ -76,7 +77,7 @@ Deno.test("the sweep also takes a session whose heartbeat timed out", async () =
   assertEquals((await sweeper.run()).closed, ["session-quiet"]);
 });
 
-Deno.test("several isolates sweeping at once delete a channel only once", async () => {
+test("several isolates sweeping at once delete a channel only once", async () => {
   const f = fixture();
   const isolates = [1, 2, 3].map(() =>
     createSweeper({ store: f.store, provider: f.provider, now: f.now })
@@ -90,7 +91,7 @@ Deno.test("several isolates sweeping at once delete a channel only once", async 
   assertEquals(results.flatMap((result) => result.closed).length, 3);
 });
 
-Deno.test("a failed delete is retried after the lease, not at once", async () => {
+test("a failed delete is retried after the lease, not at once", async () => {
   const f = fixture();
   const sweeper = createSweeper({
     store: f.store,
@@ -110,7 +111,7 @@ Deno.test("a failed delete is retried after the lease, not at once", async () =>
   assertEquals(f.closed, ["session-fail"]);
 });
 
-Deno.test("maybeRun works at most once a minute and never throws", async () => {
+test("maybeRun works at most once a minute and never throws", async () => {
   const f = fixture();
   const sweeper = createSweeper({
     store: f.store,
@@ -146,7 +147,7 @@ Deno.test("maybeRun works at most once a minute and never throws", async () => {
   }
 });
 
-Deno.test("the sweep deletes the session channel through Xirsys", async () => {
+test("the sweep deletes the session channel through Xirsys", async () => {
   const f = fixture();
   const calls: string[] = [];
   const xirsys = createXirsysProvider({
@@ -164,7 +165,7 @@ Deno.test("the sweep deletes the session channel through Xirsys", async () => {
   assertEquals(calls, ["DELETE /_ns/OpenDwarf/session-xirsys"]);
 });
 
-Deno.test("telemetry older than 30 days is pruned, and newer is kept", async () => {
+test("telemetry older than 30 days is pruned, and newer is kept", async () => {
   const f = fixture();
   const summary = {
     route: "host/host",
@@ -194,7 +195,7 @@ Deno.test("telemetry older than 30 days is pruned, and newer is kept", async () 
   assertEquals((await sweeper.run()).pruned, 2);
 });
 
-Deno.test("a session end and later starts and heartbeats sweep the shell's channels", async () => {
+test("a session end and later starts and heartbeats sweep the shell's channels", async () => {
   let time = 1_000_000;
   const { relay, app } = createLocalShell(() => time);
   const call = async (path: string, init?: RequestInit) => {

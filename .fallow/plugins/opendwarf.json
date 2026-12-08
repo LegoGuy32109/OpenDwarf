@@ -2,7 +2,7 @@
   "name": "opendwarf-runtime-hooks",
   "detection": {
     "type": "fileExists",
-    "pattern": "deno.json"
+    "pattern": "bun.lock"
   },
   "usedExports": [
     {

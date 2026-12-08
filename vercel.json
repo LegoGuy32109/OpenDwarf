@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "bunVersion": "1.x",
+  "git": { "deploymentEnabled": false },
+  "functions": {
+    "api/shell.ts": {
+      "includeFiles": "{public/index.html,public/assets/{icon-32,icon-192,apple-touch-icon}.png,src/server/admin/**}"
+    }
+  },
+  "routes": [
+    { "src": "/(.*)", "dest": "/api/shell?__od_shell_path=/$1" }
+  ]
+}

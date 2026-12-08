@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { createAuthoredWorld } from "../../src/shared/authored-terrain.js";
 import { readTile } from "../../src/shared/terrain.js";
@@ -17,13 +18,13 @@ const empty = createVisibility();
 const seeing = createVisibility();
 recomputeVisibility(world, seeing, { x: 7, y: 8, z: 0 });
 
-Deno.test("surfaceAt reports the material of the surface tile", () => {
+test("surfaceAt reports the material of the surface tile", () => {
   const surface = surfaceAt(world, 2, 13, 5, "master", empty);
   assert(surface);
   assertEquals(surface.material, readTile(world, 2, 13, surface.z));
 });
 
-Deno.test("surfaceGrid matches surfaceAt inside and outside its rectangle", () => {
+test("surfaceGrid matches surfaceAt inside and outside its rectangle", () => {
   for (
     const [mode, visibility] of [["master", empty], ["entity", seeing]] as const
   ) {
@@ -42,7 +43,7 @@ Deno.test("surfaceGrid matches surfaceAt inside and outside its rectangle", () =
   }
 });
 
-Deno.test("masks give equal results with and without a lookup", () => {
+test("masks give equal results with and without a lookup", () => {
   let nonzero = 0;
   for (
     const [mode, visibility] of [["master", empty], ["entity", seeing]] as const

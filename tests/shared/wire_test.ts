@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { addPlayer } from "../../src/shared/world.js";
 import { createFixtureWorld as createWorld } from "../../src/shared/world-builder.js";
@@ -22,7 +23,7 @@ import {
 } from "../../src/shared/wire.js";
 import { MAX_SOUND_ENTRIES, MAX_SOUND_TAGS } from "../../src/shared/sound.js";
 
-Deno.test("wire parser rejects malformed, non-string and UTF8 oversized payloads", () => {
+test("wire parser rejects malformed, non-string and UTF8 oversized payloads", () => {
   assertEquals(parsePacket('{"type":"resync"}'), { type: "resync" });
   assertEquals(parsePacket("{"), null);
   assertEquals(parsePacket("null"), null);
@@ -65,7 +66,7 @@ function snapshot(edge = 16) {
   };
 }
 
-Deno.test("wire snapshots validate both authored areas and master mode", () => {
+test("wire snapshots validate both authored areas and master mode", () => {
   for (const edge of [16, 32]) {
     const packet = snapshot(edge);
     assert(decodeState(packet));
@@ -76,7 +77,7 @@ Deno.test("wire snapshots validate both authored areas and master mode", () => {
   }
 });
 
-Deno.test("wire full-state rejection is atomic for terrain, masks and entities", () => {
+test("wire full-state rejection is atomic for terrain, masks and entities", () => {
   const valid = snapshot();
   const chunk = valid.reveal["0,0"];
   const invalid = [
@@ -125,7 +126,7 @@ Deno.test("wire full-state rejection is atomic for terrain, masks and entities",
   assertEquals(Object.hasOwn(parsed.world, "simulation"), false);
 });
 
-Deno.test("wire rejects coercion, nonfinite positions and unsafe counters", () => {
+test("wire rejects coercion, nonfinite positions and unsafe counters", () => {
   const valid = snapshot();
   const motion = {
     type: "motion",
@@ -164,7 +165,7 @@ Deno.test("wire rejects coercion, nonfinite positions and unsafe counters", () =
   );
 });
 
-Deno.test("motion has full coordinate precision and strips simulation/chat fields", () => {
+test("motion has full coordinate precision and strips simulation/chat fields", () => {
   const world = createWorld();
   const player = addPlayer(world, "guest");
   Object.assign(player, {
@@ -206,7 +207,7 @@ Deno.test("motion has full coordinate precision and strips simulation/chat field
   assertEquals(decoded.players.guest.x, player.x);
 });
 
-Deno.test("motion rejects invalid stair moves and entity key mismatches", () => {
+test("motion rejects invalid stair moves and entity key mismatches", () => {
   const valid = snapshot();
   const motion = {
     type: "motion",
@@ -264,7 +265,7 @@ Deno.test("motion rejects invalid stair moves and entity key mismatches", () => 
   );
 });
 
-Deno.test("chat validates each record and does not accept client expiry clocks", () => {
+test("chat validates each record and does not accept client expiry clocks", () => {
   const record = {
     id: "speaker",
     x: 7,
@@ -321,14 +322,10 @@ Deno.test("chat validates each record and does not accept client expiry clocks",
     ...packet,
     chat: [{
       ...record,
-      bubbles: [{
-        text: "hi",
-        expiresTick: 90,
-        hidden: 1,
-        group: 3,
-        part: 1,
-        parts: 2,
-      }, { text: "hello", expiresTick: 100 }],
+      bubbles: [
+        { text: "hi", expiresTick: 90, hidden: 1, group: 3, part: 1, parts: 2 },
+        { text: "hello", expiresTick: 100 },
+      ],
     }],
   });
   assertEquals(stacked?.chat[0].bubbles, [
@@ -347,7 +344,7 @@ Deno.test("chat validates each record and does not accept client expiry clocks",
   assertEquals(decodeState(state), null);
 });
 
-Deno.test("control requires integer octants, bounded strings, and proper types", () => {
+test("control requires integer octants, bounded strings, and proper types", () => {
   assert(decodeControl({ type: "input", dx: 0, dy: 0, sequence: 20 }));
   assert(decodeControl({
     type: "input",
@@ -389,14 +386,14 @@ Deno.test("control requires integer octants, bounded strings, and proper types",
   ) assertEquals(decodeControl(value), null);
 });
 
-Deno.test("wire state requires an own local-player entry", () => {
+test("wire state requires an own local-player entry", () => {
   const value = snapshot();
   for (const playerId of ["toString", "hasOwnProperty", "__defineGetter__"]) {
     assertEquals(decodeState({ ...value, playerId }), null);
   }
 });
 
-Deno.test("sounds accept bounded events and reject anything malformed", () => {
+test("sounds accept bounded events and reject anything malformed", () => {
   const sound = {
     tags: ["step", "walk", "iron ore"],
     x: 12.5,
@@ -446,7 +443,7 @@ Deno.test("sounds accept bounded events and reject anything malformed", () => {
   assertEquals(bad({ seen: undefined }), null);
 });
 
-Deno.test("a music heartbeat carries the host's position on a tick, both or neither", () => {
+test("a music heartbeat carries the host's position on a tick, both or neither", () => {
   const cue = {
     type: "music",
     key: "music/a.ogg",
@@ -473,7 +470,7 @@ Deno.test("a music heartbeat carries the host's position on a tick, both or neit
   ) assertEquals(decodeMusicCue(bad), null, JSON.stringify(bad));
 });
 
-Deno.test("a music cue needs a media key, a 12 digit hash, and a bounded tick", () => {
+test("a music cue needs a media key, a 12 digit hash, and a bounded tick", () => {
   const good = {
     type: "music",
     key: "music/A Celtic Tale (2).ogg",
@@ -516,7 +513,7 @@ Deno.test("a music cue needs a media key, a 12 digit hash, and a bounded tick", 
   ) assertEquals(decodeMusicCue(bad), null);
 });
 
-Deno.test("authored spawn floor style survives snapshots and rejects unknown or nonplanar styles", () => {
+test("authored spawn floor style survives snapshots and rejects unknown or nonplanar styles", () => {
   const packet = snapshot();
   packet.world.planeZ = 1;
   packet.world.players.guest.z = 1;

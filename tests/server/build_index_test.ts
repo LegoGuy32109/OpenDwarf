@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { test } from "bun:test";
 import { assertEquals, assertRejects } from "@std/assert";
 import {
   type BuildOptions,
@@ -10,7 +12,7 @@ import { createMemoryStore } from "../../src/server/store.ts";
 // A response recorded from the repository's refs endpoint: the service line, HEAD with its
 // capabilities, and the branches of that day plus `evidence`, renamed to today's `main` and
 // `legacy/*` layout.
-const RECORDED = await Deno.readFile(
+const RECORDED = await readFile(
   new URL("./fixtures/info-refs.bin", import.meta.url),
 );
 const MAIN = "f8bdeb5238ae4308f41cc3d89b1b5dd07e9121d2";
@@ -30,7 +32,7 @@ const pull = (
 function github(pulls: () => Response = () => Response.json([])) {
   const calls = { refs: 0, pulls: 0 };
   const headers: Record<string, string>[] = [];
-  const stub = ((input: Request | URL | string, init?: RequestInit) => {
+  const stub = (input: Request | URL | string, init?: RequestInit) => {
     const url = String(input);
     if (url.includes("/info/refs?service=git-upload-pack")) {
       calls.refs++;
@@ -42,7 +44,7 @@ function github(pulls: () => Response = () => Response.json([])) {
       return Promise.resolve(pulls());
     }
     return Promise.resolve(new Response("{}", { status: 404 }));
-  }) as typeof fetch;
+  };
   return { stub, calls, headers };
 }
 
@@ -62,7 +64,7 @@ function setup(
   return { ...net, store, builds, advance: (ms: number) => time += ms };
 }
 
-Deno.test("parseBranches reads the heads from a recorded refs response and skips evidence and legacy/*", () => {
+test("parseBranches reads the heads from a recorded refs response and skips evidence and legacy/*", () => {
   const branches = parseBranches(RECORDED);
   assertEquals(branches.map((branch) => branch.name), [
     "main",
@@ -72,7 +74,7 @@ Deno.test("parseBranches reads the heads from a recorded refs response and skips
   assertEquals(branches[0].commit, MAIN);
 });
 
-Deno.test("parseBranches keeps only branches and survives odd input", () => {
+test("parseBranches keeps only branches and survives odd input", () => {
   const pkt = (text: string) =>
     `${
       (new TextEncoder().encode(text).length + 4).toString(16).padStart(4, "0")
@@ -94,7 +96,7 @@ Deno.test("parseBranches keeps only branches and survives odd input", () => {
   assertEquals(parseBranches(new TextEncoder().encode("not git at all")), []);
 });
 
-Deno.test("branches are cached for 60 s, then fetched again", async () => {
+test("branches are cached for 60 s, then fetched again", async () => {
   const { builds, calls, advance } = setup();
   await builds.branches();
   await builds.branches();
@@ -107,18 +109,18 @@ Deno.test("branches are cached for 60 s, then fetched again", async () => {
   assertEquals(calls.refs, 2);
 });
 
-Deno.test("a refs failure throws and is not cached", async () => {
+test("a refs failure throws and is not cached", async () => {
   let fail = true;
   const store = createMemoryStore();
   let calls = 0;
   const builds = createBuilds({
     store,
-    fetch: (() => {
+    fetch: () => {
       calls++;
       return Promise.resolve(
         fail ? new Response("", { status: 503 }) : new Response(RECORDED),
       );
-    }) as typeof fetch,
+    },
   });
   await assertRejects(() => builds.branches(), Error, "503");
   fail = false;
@@ -126,7 +128,7 @@ Deno.test("a refs failure throws and is not cached", async () => {
   assertEquals(calls, 2);
 });
 
-Deno.test("pull requests keep this repository's branches, are cached for 5 minutes, and send the token", async () => {
+test("pull requests keep this repository's branches, are cached for 5 minutes, and send the token", async () => {
   const { builds, calls, headers, advance } = setup(
     () =>
       Response.json([
@@ -145,7 +147,7 @@ Deno.test("pull requests keep this repository's branches, are cached for 5 minut
   assertEquals(calls.pulls, 2);
 });
 
-Deno.test("a pull request failure is cached briefly and throws each time", async () => {
+test("a pull request failure is cached briefly and throws each time", async () => {
   const { builds, calls, advance } = setup(
     () => new Response("rate limited", { status: 403 }),
   );
@@ -157,7 +159,7 @@ Deno.test("a pull request failure is cached briefly and throws each time", async
   assertEquals(calls.pulls, 2);
 });
 
-Deno.test("GET /api/v1/builds lists every branch with its pull request, labels, and main marker", async () => {
+test("GET /api/v1/builds lists every branch with its pull request, labels, and main marker", async () => {
   const { builds, store } = setup(() =>
     Response.json([pull(9, "t60-webgl-ui")])
   );
@@ -207,7 +209,7 @@ Deno.test("GET /api/v1/builds lists every branch with its pull request, labels, 
   );
 });
 
-Deno.test("a pull request failure does not hide the branch list", async () => {
+test("a pull request failure does not hide the branch list", async () => {
   const { builds, store } = setup(() => new Response("", { status: 500 }));
   const api = createAdminApi({ store, builds });
   const response = await api.handle(new Request("http://shell/api/v1/builds"));
@@ -217,12 +219,11 @@ Deno.test("a pull request failure does not hide the branch list", async () => {
   assertEquals(body.branches.length, 3);
 });
 
-Deno.test("a refs failure answers 502 and leaks nothing", async () => {
+test("a refs failure answers 502 and leaks nothing", async () => {
   const store = createMemoryStore();
   const builds = createBuilds({
     store,
-    fetch: (() =>
-      Promise.resolve(new Response("", { status: 500 }))) as typeof fetch,
+    fetch: () => Promise.resolve(new Response("", { status: 500 })),
   });
   const response = await createAdminApi({ store, builds }).handle(
     new Request("http://shell/api/v1/builds"),

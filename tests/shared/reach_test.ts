@@ -1,4 +1,5 @@
 // Reach and interact preview tests (ADR 0009).
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { addPlayer, type World } from "../../src/shared/world.js";
 import { createFixtureWorld as createWorld } from "../../src/shared/world-builder.js";
@@ -44,7 +45,7 @@ function open(world: World, x: number, y: number, z: number) {
 const reach = (world: World, x: number, y: number, z: number) =>
   pathReach(world, world.players.self, { x, y, z });
 
-Deno.test("same level: orthogonals always, a diagonal needs one open side", () => {
+test("same level: orthogonals always, a diagonal needs one open side", () => {
   const { world } = rock();
   for (const [x, y] of [[6, 5], [4, 5], [5, 6], [5, 4]]) {
     assert(reach(world, x, y, 2), `orthogonal ${x},${y} in solid rock`);
@@ -59,7 +60,7 @@ Deno.test("same level: orthogonals always, a diagonal needs one open side", () =
   assert(reach(world, 5, 5, 2), "the dwarf's own tile");
 });
 
-Deno.test("level above: the tile over the dwarf always, others need headroom", () => {
+test("level above: the tile over the dwarf always, others need headroom", () => {
   const { world } = rock();
   assert(reach(world, 5, 5, 3), "directly above, in solid rock");
   assert(!reach(world, 6, 5, 3), "no headroom");
@@ -71,7 +72,7 @@ Deno.test("level above: the tile over the dwarf always, others need headroom", (
   assert(!reach(world, 7, 5, 3), "two tiles away");
 });
 
-Deno.test("level below: never the floor, others through an open tile above", () => {
+test("level below: never the floor, others through an open tile above", () => {
   const { world } = rock();
   assert(!reach(world, 5, 5, 1), "the tile under the dwarf");
   assert(!reach(world, 6, 5, 1), "closed tile on the dwarf's level above");
@@ -84,7 +85,7 @@ Deno.test("level below: never the floor, others through an open tile above", () 
   assert(!reach(world, 6, 5, 0), "two levels down");
 });
 
-Deno.test("inReach adds sight, and seesFrom reads a visible set", () => {
+test("inReach adds sight, and seesFrom reads a visible set", () => {
   const { world, player } = rock();
   const tile = { x: 6, y: 5, z: 2 };
   assert(inReach(world, player, tile, sees));
@@ -96,7 +97,7 @@ Deno.test("inReach adds sight, and seesFrom reads a visible set", () => {
   assert(seesFrom(visible, true)({ x: 4, y: 5, z: 2 }), "master view");
 });
 
-Deno.test("a dropped item shows when its tile or the floor under it is seen", () => {
+test("a dropped item shows when its tile or the floor under it is seen", () => {
   const visible = new Set([tileKey(6, 5, 1)]);
   assert(itemSeen(visible, { x: 6, y: 5, z: 1 }));
   assert(itemSeen(visible, { x: 6, y: 5, z: 2 }), "the floor under it");
@@ -104,7 +105,7 @@ Deno.test("a dropped item shows when its tile or the floor under it is seen", ()
   assert(!itemSeen(visible, { x: 7, y: 5, z: 1 }));
 });
 
-Deno.test("interactPreview names the action the host would take", () => {
+test("interactPreview names the action the host would take", () => {
   const { world, player } = rock();
   const at = (x: number, y: number, z: number) =>
     interactPreview(world, player, { x, y, z }, sees);
@@ -133,7 +134,7 @@ Deno.test("interactPreview names the action the host would take", () => {
   assertEquals(at(5, 5, 2), "pickup", "the dwarf's own tile");
 });
 
-Deno.test("interactPreview names the conversation when items lie on a trader's tile", () => {
+test("interactPreview names the conversation when items lie on a trader's tile", () => {
   const world = createWorld();
   ensureChunk(world, 0, 0).fill(OPEN);
   addTrader(world, SHOP_TILE);
@@ -146,7 +147,7 @@ Deno.test("interactPreview names the conversation when items lie on a trader's t
   assertEquals(interactPreview(world, player, SHOP_TILE, sees), "shop");
 });
 
-Deno.test("interactPreview names a trader NPC next to the player and not out of reach", () => {
+test("interactPreview names a trader NPC next to the player and not out of reach", () => {
   const world = createWorld();
   ensureChunk(world, 0, 0).fill(OPEN);
   addTrader(world, SHOP_TILE);

@@ -3,46 +3,13 @@ import { expect, test } from "./fixtures.ts";
 import { readFile } from "node:fs/promises";
 import process from "node:process";
 import { evidenceShot } from "./evidence.ts";
+import { proxyBuildApi, serveBuildAssets } from "./build-fixture.ts";
 import { hasUi, ready } from "./ui.ts";
 const GAME_ORIGIN = `http://127.0.0.1:${process.env.PORT ?? "8000"}`;
-const TYPES: Record<string, string> = {
-  ".css": "text/css",
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".png": "image/png",
-};
 /** Two builds: the name of each is its commit. */
 const ALPHA = "aaaaaaa";
 const BRAVO = "bbbbbbb";
 const LABELS: Record<string, string> = { [ALPHA]: "alpha", [BRAVO]: "bravo" };
-/** Serve the build's files like jsDelivr does: another origin, with CORS. */
-function serveAssets() {
-  return Deno.serve({ port: 0, onListen() {} }, async (request) => {
-    const path = new URL(request.url).pathname;
-    const roots: Record<string, string> = {
-      "/assets/": "public",
-      "/css/": "public",
-      "/js/": "public",
-      "/src/": ".",
-    };
-    const root = Object.keys(roots).find((prefix) => path.startsWith(prefix));
-    if (!root || path.includes("..")) {
-      return new Response("Not found", { status: 404 });
-    }
-    try {
-      const body = await Deno.readFile(`${roots[root]}${path}`);
-      const extension = path.slice(path.lastIndexOf("."));
-      return new Response(body, {
-        headers: {
-          "content-type": TYPES[extension] ?? "application/octet-stream",
-          "access-control-allow-origin": "*",
-        },
-      });
-    } catch {
-      return new Response("Not found", { status: 404 });
-    }
-  });
-}
 /**
  * Act as the shell for two builds at /b/aaaaaaa/ and /b/bbbbbbb/: serve each
  * page with its own commit, and pass /api/ on to the game server.
@@ -53,36 +20,36 @@ async function serveShell(assets: string) {
     `<base href="${assets}/">
     <script id="od-build" type="application/json">__CONFIG__</script>`,
   );
-  const server = Deno.serve({ port: 0, onListen() {} }, (request) => {
-    const url = new URL(request.url);
-    if (url.pathname.startsWith("/api/")) {
-      return fetch(`${GAME_ORIGIN}${url.pathname}${url.search}`, {
-        method: request.method,
-        headers: request.headers,
-        body: request.body,
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch(request) {
+      const url = new URL(request.url);
+      if (url.pathname.startsWith("/api/")) {
+        return proxyBuildApi(request, GAME_ORIGIN);
+      }
+      const page = /^\/b\/([0-9a-f]{7})\/(host|join\/[a-zA-Z0-9_-]+)?$/.exec(
+        url.pathname,
+      );
+      if (!page || !LABELS[page[1]]) {
+        return new Response("Not found", { status: 404 });
+      }
+      const config = JSON.stringify({
+        base: `/b/${page[1]}/`,
+        api: url.origin,
+        label: LABELS[page[1]],
+        commit: page[1],
       });
-    }
-    const page = /^\/b\/([0-9a-f]{7})\/(host|join\/[a-zA-Z0-9_-]+)?$/.exec(
-      url.pathname,
-    );
-    if (!page || !LABELS[page[1]]) {
-      return new Response("Not found", { status: 404 });
-    }
-    const config = JSON.stringify({
-      base: `/b/${page[1]}/`,
-      api: url.origin,
-      label: LABELS[page[1]],
-      commit: page[1],
-    });
-    return new Response(html.replace("__CONFIG__", config), {
-      headers: { "content-type": "text/html" },
-    });
+      return new Response(html.replace("__CONFIG__", config), {
+        headers: { "content-type": "text/html" },
+      });
+    },
   });
-  return { origin: `http://127.0.0.1:${server.addr.port}`, server };
+  return { origin: `http://127.0.0.1:${server.port}`, server };
 }
 async function startBuilds() {
-  const assets = serveAssets();
-  const shell = await serveShell(`http://127.0.0.1:${assets.addr.port}`);
+  const assets = serveBuildAssets();
+  const shell = await serveShell(assets.url.origin);
   return { assets, shell: shell.server, origin: shell.origin };
 }
 const sceneOf = (page: import("@playwright/test").Page) =>
@@ -130,8 +97,8 @@ test("a guest opening a join link on another build lands on the host's build", a
     await evidenceShot(guest, "live-sessions-guest-on-host-build");
   } finally {
     await context.close();
-    await assets.shutdown();
-    await shell.shutdown();
+    await assets.stop(true);
+    await shell.stop(true);
   }
 });
 test("a world is a live session until its host leaves, then it is history", async ({ browser, request }) => {
@@ -160,7 +127,7 @@ test("a world is a live session until its host leaves, then it is history", asyn
     await expect.poll(() => listed("sessions/recent")).toBe(true);
   } finally {
     await context.close();
-    await assets.shutdown();
-    await shell.shutdown();
+    await assets.stop(true);
+    await shell.stop(true);
   }
 });

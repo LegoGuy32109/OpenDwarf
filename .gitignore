@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 .deno/
+.vercel/
 node_modules/
 exports/
 _fresh/

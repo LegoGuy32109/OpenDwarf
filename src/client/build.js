@@ -3,7 +3,7 @@
 /**
  * The build's own address. The shell fills a `<script id="od-build"
  * type="application/json">` in the page with these fields. Without it the
- * build lives at `/` and calls its own origin, as the Deno server serves it.
+ * build lives at `/` and calls its own origin, as the local shell serves it.
  * @typedef {{base:string,api:string,label:string,commit:string}} BuildConfig
  */
 

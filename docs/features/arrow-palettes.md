@@ -9,7 +9,7 @@ silhouettes and positions are preserved.
 Export the source without baking colors into the runtime masks:
 
 ```sh
-deno run --allow-read --allow-write --allow-run scripts/export-arrow-masks.ts
+bun --no-env-file scripts/export-arrow-masks.ts
 ```
 
 The exporter uses Aseprite batch mode and ImageMagick. It refuses colors outside

@@ -1,4 +1,5 @@
 // Chunk unloading and edit diffs (ADR 0005).
+import { test } from "bun:test";
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import { createChunkUnloader } from "../../src/shared/chunk-unload.js";
 import {
@@ -39,7 +40,7 @@ function hostWorld() {
 const origin = [{ x: 8, y: 8 }];
 const away = [{ x: FAR, y: FAR }];
 
-Deno.test("a chunk unloads after the grace period with no player near, and not before", () => {
+test("a chunk unloads after the grace period with no player near, and not before", () => {
   const world = hostWorld();
   const unloader = createChunkUnloader();
   ensureChunk(world, 10, 10);
@@ -50,7 +51,7 @@ Deno.test("a chunk unloads after the grace period with no player near, and not b
   assert(!world.chunks.has("10,10"));
 });
 
-Deno.test("a player within the unload radius keeps a chunk loaded", () => {
+test("a player within the unload radius keeps a chunk loaded", () => {
   const world = hostWorld();
   const unloader = createChunkUnloader();
   ensureChunk(world, 10, 10);
@@ -65,7 +66,7 @@ Deno.test("a player within the unload radius keeps a chunk loaded", () => {
   assert(!world.chunks.has("10,10"));
 });
 
-Deno.test("a master-view player, a free mover, keeps chunks around it loaded", () => {
+test("a master-view player, a free mover, keeps chunks around it loaded", () => {
   const world = hostWorld();
   const unloader = createChunkUnloader();
   ensureChunk(world, 10, 10);
@@ -75,7 +76,7 @@ Deno.test("a master-view player, a free mover, keeps chunks around it loaded", (
   assert(world.chunks.has("10,10"));
 });
 
-Deno.test("pinned chunks never unload", () => {
+test("pinned chunks never unload", () => {
   const world = hostWorld();
   const unloader = createChunkUnloader();
   unloader.update(world, away, 0);
@@ -84,7 +85,7 @@ Deno.test("pinned chunks never unload", () => {
   assert(world.pinned!.has("0,0"));
 });
 
-Deno.test("a world with no generator never unloads", () => {
+test("a world with no generator never unloads", () => {
   const world = createWorld();
   const unloader = createChunkUnloader();
   ensureChunk(world, 10, 10);
@@ -93,7 +94,7 @@ Deno.test("a world with no generator never unloads", () => {
   assert(world.chunks.has("10,10"));
 });
 
-Deno.test("a mined tile and a placed stone survive an unload and reload", () => {
+test("a mined tile and a placed stone survive an unload and reload", () => {
   const world = hostWorld();
   const unloader = createChunkUnloader();
   const generated = ensureChunk(world, 10, 10).slice();
@@ -119,7 +120,7 @@ Deno.test("a mined tile and a placed stone survive an unload and reload", () => 
   );
 });
 
-Deno.test("dropped items on an unloaded chunk survive", () => {
+test("dropped items on an unloaded chunk survive", () => {
   const world = hostWorld();
   const unloader = createChunkUnloader();
   ensureChunk(world, 10, 10);
@@ -131,7 +132,7 @@ Deno.test("dropped items on an unloaded chunk survive", () => {
   assertEquals(droppedAt(world, tile).map((s) => s.count), [3]);
 });
 
-Deno.test("readTile after an unload does not return stale cached data", () => {
+test("readTile after an unload does not return stale cached data", () => {
   const world = hostWorld();
   const unloader = createChunkUnloader();
   ensureChunk(world, 10, 10);
@@ -146,7 +147,7 @@ Deno.test("readTile after an unload does not return stale cached data", () => {
   assertNotEquals(world.chunks.has(chunkKey(10, 10)), true);
 });
 
-Deno.test("the authored build leaves no edit diffs", () => {
+test("the authored build leaves no edit diffs", () => {
   const world = createWorld();
   writeTile(world, 3, 3, 1, OPEN);
   world.generateChunk = createChunkGenerator(1);
@@ -156,7 +157,7 @@ Deno.test("the authored build leaves no edit diffs", () => {
   assertEquals(world.edits?.size ?? 0, 0);
 });
 
-Deno.test("sight refreshes when a nearby chunk loads or unloads, without moving", () => {
+test("sight refreshes when a nearby chunk loads or unloads, without moving", () => {
   const world = createWorld();
   world.chunks.get("0,0")!.fill(OPEN);
   world.generateChunk = () => new Uint8Array(CHUNK_CELLS).fill(OPEN);
@@ -174,7 +175,7 @@ Deno.test("sight refreshes when a nearby chunk loads or unloads, without moving"
   assert(!sight.visible.has(far));
 });
 
-Deno.test("unloader keeps every chunk inside a view rectangle", () => {
+test("unloader keeps every chunk inside a view rectangle", () => {
   const world = hostWorld();
   for (let cx = 3; cx <= 8; cx++) ensureChunk(world, cx, 0);
   ensureChunk(world, 20, 0);

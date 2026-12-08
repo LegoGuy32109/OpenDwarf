@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import {
   buildTerrainMesh,
@@ -33,7 +34,7 @@ function loadedWorld() {
   return world;
 }
 
-Deno.test("a mesh holds the tiles and edge shading of its chunk", () => {
+test("a mesh holds the tiles and edge shading of its chunk", () => {
   const world = loadedWorld();
   const mesh = buildTerrainMesh(world, 0, 0, Z, visibility);
   let tiles = 0;
@@ -52,7 +53,7 @@ Deno.test("a mesh holds the tiles and edge shading of its chunk", () => {
   assertEquals(mesh.parts.edge.length / FLOATS_PER_QUAD, edges);
 });
 
-Deno.test("a mesh stays fresh while nothing it reads changes", () => {
+test("a mesh stays fresh while nothing it reads changes", () => {
   const world = loadedWorld();
   const mesh = buildTerrainMesh(world, 0, 0, Z, visibility);
   assert(meshIsFresh(mesh, world, 0, 0, Z));
@@ -63,7 +64,7 @@ Deno.test("a mesh stays fresh while nothing it reads changes", () => {
   assert(meshIsFresh(mesh, world, 0, 0, Z));
 });
 
-Deno.test("a mesh is stale after a tile write in its chunk or a chunk it reads across", () => {
+test("a mesh is stale after a tile write in its chunk or a chunk it reads across", () => {
   for (
     const [x, y] of [[5, 5], [16, 5], [5, 16], [16, 16]] as const
   ) {
@@ -78,14 +79,14 @@ Deno.test("a mesh is stale after a tile write in its chunk or a chunk it reads a
   }
 });
 
-Deno.test("a mesh is stale after a level change", () => {
+test("a mesh is stale after a level change", () => {
   const world = loadedWorld();
   const mesh = buildTerrainMesh(world, 0, 0, Z, visibility);
   assert(!meshIsFresh(mesh, world, 0, 0, Z + 1));
   assert(!meshIsFresh(mesh, world, 0, 0, Z - 1));
 });
 
-Deno.test("a mesh is stale after a chunk it reads loads, unloads or is replaced", () => {
+test("a mesh is stale after a chunk it reads loads, unloads or is replaced", () => {
   const world = loadedWorld();
   const mesh = buildTerrainMesh(world, 0, 0, Z, visibility);
   setChunk(world, 1, 0, createChunkData(OPEN));
@@ -99,7 +100,7 @@ Deno.test("a mesh is stale after a chunk it reads loads, unloads or is replaced"
   assert(!meshIsFresh(missing, world, 0, 0, Z), "loaded");
 });
 
-Deno.test("a mesh is stale after a guest reveal changes a held chunk", () => {
+test("a mesh is stale after a guest reveal changes a held chunk", () => {
   const world = loadedWorld();
   const mesh = buildTerrainMesh(world, 0, 0, Z, visibility);
   const delta = new Uint8Array(CHUNK_CELLS);
@@ -108,14 +109,14 @@ Deno.test("a mesh is stale after a guest reveal changes a held chunk", () => {
   assert(!meshIsFresh(mesh, world, 0, 0, Z));
 });
 
-Deno.test("touchChunk marks an in-place edit", () => {
+test("touchChunk marks an in-place edit", () => {
   const world = loadedWorld();
   const mesh = buildTerrainMesh(world, 0, 0, Z, visibility);
   touchChunk(ensureChunk(world, 0, 0));
   assert(!meshIsFresh(mesh, world, 0, 0, Z));
 });
 
-Deno.test("mining a tile changes the rebuilt mesh", () => {
+test("mining a tile changes the rebuilt mesh", () => {
   const world = loadedWorld();
   const before = buildTerrainMesh(world, 0, 0, Z, visibility);
   // Open a column from the surface down, so the tile's surface changes depth.

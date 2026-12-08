@@ -96,7 +96,7 @@ Profile with Playwright on a GPU, vsync off
 | JS per frame                    | 22.9 ms | 3.3 ms |
 
 The meshes:
-`deno run -A scripts/benchmark-render.ts --url=http://127.0.0.1:PORT` pans east
+`bun --no-env-file scripts/benchmark-render.ts --url=http://127.0.0.1:PORT` pans east
 for 6 s so the host generates terrain, then west over terrain that no longer
 changes, and times every animation frame callback of the west leg. It ran in
 headless Chromium with software WebGL at 1920×1080, zoom 0.25, comparing the

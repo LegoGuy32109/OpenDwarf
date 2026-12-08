@@ -1,7 +1,8 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import { createAttemptDeadline } from "../../src/client/attempt-deadline.js";
 
-Deno.test("an unanswered join expires once at ten seconds without a player", () => {
+test("an unanswered join expires once at ten seconds without a player", () => {
   const expired: string[] = [];
   const deadline = createAttemptDeadline((attempt) => expired.push(attempt));
   deadline.start("unanswered", 100);
@@ -12,7 +13,7 @@ Deno.test("an unanswered join expires once at ten seconds without a player", () 
   assertEquals(expired, ["unanswered"]);
 });
 
-Deno.test("replacement gets its own deadline and ignores stale completion", () => {
+test("replacement gets its own deadline and ignores stale completion", () => {
   const expired: string[] = [];
   const deadline = createAttemptDeadline((attempt) => expired.push(attempt));
   deadline.start("old", 0);
@@ -24,7 +25,7 @@ Deno.test("replacement gets its own deadline and ignores stale completion", () =
   assertEquals(expired, ["replacement"]);
 });
 
-Deno.test("a successful handshake and connection closure cancel expiration", () => {
+test("a successful handshake and connection closure cancel expiration", () => {
   const expired: string[] = [];
   const deadline = createAttemptDeadline((attempt) => expired.push(attempt));
   deadline.start("complete", 0);
@@ -37,7 +38,7 @@ Deno.test("a successful handshake and connection closure cancel expiration", () 
   assertEquals(expired, []);
 });
 
-Deno.test("an expiry callback can start the next attempt safely", () => {
+test("an expiry callback can start the next attempt safely", () => {
   const expired: string[] = [];
   const deadline = createAttemptDeadline((attempt) => {
     expired.push(attempt);

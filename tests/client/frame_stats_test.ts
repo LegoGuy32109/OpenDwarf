@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertAlmostEquals, assertEquals } from "@std/assert";
 import {
   createFrameStats,
@@ -21,7 +22,7 @@ function feed(stats: ReturnType<typeof createFrameStats>, lengths: number[]) {
   return now;
 }
 
-Deno.test("the ring gives percentiles over the frames it holds", () => {
+test("the ring gives percentiles over the frames it holds", () => {
   const stats = createFrameStats({ observer: null });
   feed(stats, Array.from({ length: 100 }, (_, index) => index + 1));
   const snapshot = stats.snapshot();
@@ -32,7 +33,7 @@ Deno.test("the ring gives percentiles over the frames it holds", () => {
   assertAlmostEquals(snapshot.meanMs, 50.5);
 });
 
-Deno.test("the ring keeps only the last 300 frames", () => {
+test("the ring keeps only the last 300 frames", () => {
   const stats = createFrameStats({ observer: null });
   feed(stats, [90, ...Array.from({ length: RING_SIZE }, () => 16)]);
   const snapshot = stats.snapshot();
@@ -42,12 +43,12 @@ Deno.test("the ring keeps only the last 300 frames", () => {
   assertEquals(snapshot.spikes33, 1);
 });
 
-Deno.test("an empty ring reports zeros", () => {
+test("an empty ring reports zeros", () => {
   const snapshot = createFrameStats({ observer: null }).snapshot();
   assertEquals([snapshot.samples, snapshot.p95Ms, snapshot.maxMs], [0, 0, 0]);
 });
 
-Deno.test("spike counters split frames over 33 ms and over 100 ms", () => {
+test("spike counters split frames over 33 ms and over 100 ms", () => {
   const stats = createFrameStats({ observer: null });
   feed(stats, [16, 33, 34, 99, 100, 101, 400]);
   const snapshot = stats.snapshot();
@@ -55,7 +56,7 @@ Deno.test("spike counters split frames over 33 ms and over 100 ms", () => {
   assertEquals(snapshot.spikes100, 2);
 });
 
-Deno.test("a slow frame names its slowest phase in the spike log", () => {
+test("a slow frame names its slowest phase in the spike log", () => {
   let time = 0;
   const stats = createFrameStats({ clock: () => time, observer: null });
   stats.frame(1000, info);
@@ -73,7 +74,7 @@ Deno.test("a slow frame names its slowest phase in the spike log", () => {
   );
 });
 
-Deno.test("the spike log keeps the newest 20", () => {
+test("the spike log keeps the newest 20", () => {
   const stats = createFrameStats({ observer: null });
   feed(stats, Array.from({ length: 30 }, (_, index) => 101 + index));
   const log = stats.snapshot().spikeLog;
@@ -82,7 +83,7 @@ Deno.test("the spike log keeps the newest 20", () => {
   assertEquals(log[SPIKE_LOG_SIZE - 1].ms, 130);
 });
 
-Deno.test("a phase marked twice adds up, and averages smooth over frames", () => {
+test("a phase marked twice adds up, and averages smooth over frames", () => {
   let time = 0;
   const stats = createFrameStats({ clock: () => time, observer: null });
   stats.frame(0, info);
@@ -99,7 +100,7 @@ Deno.test("a phase marked twice adds up, and averages smooth over frames", () =>
   assertEquals(stats.snapshot().phaseMs, { render: 20, step: 2 });
 });
 
-Deno.test("spike reports go out for frames over 250 ms, once a minute", () => {
+test("spike reports go out for frames over 250 ms, once a minute", () => {
   const stats = createFrameStats({ observer: null });
   const reports: number[] = [];
   stats.onSpike = (report) => reports.push(report.entry.ms);
@@ -115,7 +116,7 @@ Deno.test("spike reports go out for frames over 250 ms, once a minute", () => {
   assertEquals(reports, [251, 30_000]);
 });
 
-Deno.test("the gap of a hidden tab is skipped", () => {
+test("the gap of a hidden tab is skipped", () => {
   const stats = createFrameStats({ observer: null });
   stats.frame(1000, info);
   stats.skipGap();
@@ -124,7 +125,7 @@ Deno.test("the gap of a hidden tab is skipped", () => {
   assertEquals(stats.snapshot().samples, 0);
 });
 
-Deno.test("long tasks are counted and the longest kept", () => {
+test("long tasks are counted and the longest kept", () => {
   let report: (durationMs: number) => void = () => {};
   const stats = createFrameStats({ observer: (onTask) => report = onTask });
   report(80);
@@ -134,7 +135,7 @@ Deno.test("long tasks are counted and the longest kept", () => {
   assertEquals([snapshot.longTasks, snapshot.longestTaskMs], [3, 210]);
 });
 
-Deno.test("the metrics fit the shell's names and leave out an unknown quad count", () => {
+test("the metrics fit the shell's names and leave out an unknown quad count", () => {
   const stats = createFrameStats({ observer: null });
   feed(stats, [16, 40, 120]);
   const names = Object.keys(summaryMetrics(stats.snapshot(), info));
@@ -162,7 +163,7 @@ Deno.test("the metrics fit the shell's names and leave out an unknown quad count
   }
 });
 
-Deno.test("the F3 frame line shows a dash until the renderer reports", () => {
+test("the F3 frame line shows a dash until the renderer reports", () => {
   const stats = createFrameStats({ observer: null });
   assertEquals(frameLine(stats.snapshot(), undefined), "FPS …");
   feed(stats, Array.from({ length: 20 }, () => 20));

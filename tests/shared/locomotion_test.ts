@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertAlmostEquals, assertEquals } from "@std/assert";
 import { createAuthoredWorld } from "../../src/shared/authored-terrain.js";
 import {
@@ -26,7 +27,7 @@ function fillTerrain(
 /** These tests were tuned at the former 2.8 tiles per second. */
 const FORMER_SPEED = 2.8;
 
-Deno.test("flat travel can stop between tile centers", () => {
+test("flat travel can stop between tile centers", () => {
   const world = createAuthoredWorld();
   const player = enableLocomotion(addPlayer(world, "self", {
     x: 7,
@@ -47,7 +48,7 @@ Deno.test("flat travel can stop between tile centers", () => {
   assertAlmostEquals(player.vx ?? 0, 0, 0.02);
 });
 
-Deno.test("half-tile footprints share a tile but block when boxes touch", () => {
+test("half-tile footprints share a tile but block when boxes touch", () => {
   const world = createAuthoredWorld();
   const first = enableLocomotion(addPlayer(world, "first", {
     x: 6.75,
@@ -63,7 +64,7 @@ Deno.test("half-tile footprints share a tile but block when boxes touch", () => 
   assert(first.x <= 6.802);
 });
 
-Deno.test("entities that already overlap can walk apart but not closer", () => {
+test("entities that already overlap can walk apart but not closer", () => {
   // A guest can join on a tile the corner NPC is walking into (e2e
   // chunked-terrain); before, each blocked the other for good.
   const world = createAuthoredWorld();
@@ -87,7 +88,7 @@ Deno.test("entities that already overlap can walk apart but not closer", () => {
   assert(guest.x > 3.3, `guest stayed at ${guest.x}`);
 });
 
-Deno.test("a raised face commits a step to the near edge and changes z at 75 percent", () => {
+test("a raised face commits a step to the near edge and changes z at 75 percent", () => {
   const world = createAuthoredWorld();
   const player = enableLocomotion(addPlayer(world, "self", {
     x: 2,
@@ -110,7 +111,7 @@ Deno.test("a raised face commits a step to the near edge and changes z at 75 per
   assertAlmostEquals(player.y, 12.751);
 });
 
-Deno.test("a one-level drop begins when the center crosses the edge", () => {
+test("a one-level drop begins when the center crosses the edge", () => {
   const world = createAuthoredWorld();
   const player = enableLocomotion(addPlayer(world, "self", {
     x: 3,
@@ -127,7 +128,7 @@ Deno.test("a one-level drop begins when the center crosses the edge", () => {
   assertEquals(player.move.target.z, 1);
 });
 
-Deno.test("loss of support chains downward steps without changing x or y", () => {
+test("loss of support chains downward steps without changing x or y", () => {
   const world = createWorld();
   fillTerrain(world, 1);
   writeTile(world, 7, 7, 0, 2);
@@ -145,7 +146,7 @@ Deno.test("loss of support chains downward steps without changing x or y", () =>
   assertEquals(player.y, 7);
 });
 
-Deno.test("an occupied landing blocks a climb until the entity moves away", () => {
+test("an occupied landing blocks a climb until the entity moves away", () => {
   const world = createWorld();
   fillTerrain(world, 1);
   writeTile(world, 8, 7, 0, 2);
@@ -174,7 +175,7 @@ Deno.test("an occupied landing blocks a climb until the entity moves away", () =
   assertEquals(climber.move.target.z, 1);
 });
 
-Deno.test("an occupied diagonal landing blocks both directions", () => {
+test("an occupied diagonal landing blocks both directions", () => {
   const world = createWorld();
   fillTerrain(world, 1);
   writeTile(world, 8, 8, 0, 2);
@@ -197,7 +198,7 @@ Deno.test("an occupied diagonal landing blocks both directions", () => {
   assertAlmostEquals(climber.x, climber.y);
 });
 
-Deno.test("stopping diagonal travel does not reverse the rendered path", () => {
+test("stopping diagonal travel does not reverse the rendered path", () => {
   const world = createAuthoredWorld();
   const player = enableLocomotion(addPlayer(world, "self", {
     x: 5,
@@ -218,7 +219,7 @@ Deno.test("stopping diagonal travel does not reverse the rendered path", () => {
   }
 });
 
-Deno.test("diagonal descent lands over the crossed edge's support", () => {
+test("diagonal descent lands over the crossed edge's support", () => {
   const world = createWorld();
   fillTerrain(world, 1);
   writeTile(world, 7, 7, 1, 2);
@@ -244,13 +245,13 @@ Deno.test("diagonal descent lands over the crossed edge's support", () => {
   assertEquals(player.move, null);
 });
 
-Deno.test("walk speed of 30 ft per round is one tile per second, and sprint doubles it", () => {
+test("walk speed of 30 ft per round is one tile per second, and sprint doubles it", () => {
   assertEquals(speedTilesPerSecond(), 1);
   assertEquals(speedTilesPerSecond(false), 1);
   assertEquals(speedTilesPerSecond(true), 2);
 });
 
-Deno.test("sprint covers twice the distance of the same speed", () => {
+test("sprint covers twice the distance of the same speed", () => {
   const distance = (sprint: boolean) => {
     const world = createWorld();
     fillTerrain(world, 1);

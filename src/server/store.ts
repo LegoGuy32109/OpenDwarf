@@ -1,10 +1,11 @@
 // The shell's store: one interface, two implementations. `createTursoStore` talks to Turso through
-// `@tursodatabase/serverless`; `createMemoryStore` serves unit tests and `deno task dev` without
+// `@tursodatabase/serverless`; `createMemoryStore` serves unit tests and local dev without
 // credentials. Terms follow CONTEXT.md: Label, Main, Promotion, Shell deploy, Session.
 // A store never logs, stores, or returns credentials; only `openStore` reads them, and only to
 // hand them to the Turso client.
 import { createClient } from "@tursodatabase/serverless/compat";
 import type { Client } from "@tursodatabase/serverless/compat";
+import { env } from "node:process";
 
 export type LabelTargetKind = "branch" | "commit";
 
@@ -862,12 +863,19 @@ export function createTursoStore(
 
 /**
  * The store for this process: Turso when TURSO_DB_URL and TURSO_DB_TOKEN are both set, otherwise
- * an in-memory store. The database must already be migrated (`deno task db:migrate`).
+ * an in-memory store. The database must already be migrated (`bun run db:migrate`).
  */
-export function openStore(options: StoreOptions = {}): Store {
-  const url = Deno.env.get("TURSO_DB_URL");
-  const authToken = Deno.env.get("TURSO_DB_TOKEN");
-  if (!url || !authToken) return createMemoryStore(options);
+export function openStore(
+  options: StoreOptions & { requireTurso?: boolean } = {},
+): Store {
+  const url = env.TURSO_DB_URL;
+  const authToken = env.TURSO_DB_TOKEN;
+  if (!url || !authToken) {
+    if (options.requireTurso) {
+      throw new Error("TURSO_DB_URL and TURSO_DB_TOKEN must be set");
+    }
+    return createMemoryStore(options);
+  }
   return createTursoStore(createClient({ url, authToken }), options);
 }
 

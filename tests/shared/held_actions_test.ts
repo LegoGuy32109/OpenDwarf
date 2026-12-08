@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { createOpenField } from "./fixtures.ts";
 import { addPlayer, advanceTicks } from "../../src/shared/world.js";
@@ -45,7 +46,7 @@ function fly(world: ReturnType<typeof createOpenField>, count = 10) {
     stepThrows(world);
   }
 }
-Deno.test("capabilities distinguish mining, placement and throwing", () => {
+test("capabilities distinguish mining, placement and throwing", () => {
   assert(hasItemTag("coin", "throwable"));
   assert(hasItemTag("stone", "placeable"));
   assert(hasItemTag("stone", "throwable"));
@@ -53,7 +54,7 @@ Deno.test("capabilities distinguish mining, placement and throwing", () => {
   assert(!hasItemTag("pickaxe", "throwable"));
   assert(!hasItemTag("coal", "throwable"));
 });
-Deno.test("held mining renews progress, expires at ten ticks, retargets and cancels", () => {
+test("held mining renews progress, expires at ten ticks, retargets and cancels", () => {
   const { world, player } = setup("pickaxe");
   writeTile(world, 6, 5, 1, STONE);
   const target = { x: 6, y: 5, z: 1 };
@@ -79,7 +80,7 @@ Deno.test("held mining renews progress, expires at ten ticks, retargets and canc
   stepMining(world);
   assertEquals(readTile(world, 6, 5, 1), STONE);
 });
-Deno.test("four-tick renewals complete mining once and enforce the plane and corners", () => {
+test("four-tick renewals complete mining once and enforce the plane and corners", () => {
   const { world, player } = setup("pickaxe");
   writeTile(world, 6, 5, 1, STONE);
   for (let i = 0; i <= 20; i++) {
@@ -98,7 +99,7 @@ Deno.test("four-tick renewals complete mining once and enforce the plane and cor
   writeTile(world, 6, 6, 1, STONE);
   assert(!holdMining(world, player.id, { x: 6, y: 6, z: 1 }).ok);
 });
-Deno.test("throws spend one item, normalize distance, and use the host release position", () => {
+test("throws spend one item, normalize distance, and use the host release position", () => {
   for (const [dx, dy] of [[1, 0], [1, 1], [-1, 0], [-1, -1]]) {
     const { world, player } = setup();
     player.x = 6;
@@ -122,7 +123,7 @@ Deno.test("throws spend one item, normalize distance, and use the host release p
     );
   }
 });
-Deno.test("sweeps stop at walls and closed corners, with last-open-tile landing", () => {
+test("sweeps stop at walls and closed corners, with last-open-tile landing", () => {
   for (const diagonal of [false, true]) {
     const { world, player } = setup();
     writeTile(world, 6, 5, 1, STONE);
@@ -136,7 +137,7 @@ Deno.test("sweeps stop at walls and closed corners, with last-open-tile landing"
     }]);
   }
 });
-Deno.test("player and NPC half-tile hitboxes stop flight without damage or catch", () => {
+test("player and NPC half-tile hitboxes stop flight without damage or catch", () => {
   for (const npc of [false, true]) {
     const { world, player } = setup("stone");
     const other = addPlayer(world, "other", { x: 6, y: 5.2, z: 1 });
@@ -151,7 +152,7 @@ Deno.test("player and NPC half-tile hitboxes stop flight without damage or catch
     assertEquals(readTile(world, 6, 5, 1), OPEN);
   }
 });
-Deno.test("landing merges stacks and retains overflow until pickup frees space", () => {
+test("landing merges stacks and retains overflow until pickup frees space", () => {
   const { world, player } = setup();
   const tile = { x: 9, y: 5, z: 1 };
   // Host drops use the same bounded stack rule as ordinary mining drops.
@@ -171,7 +172,7 @@ Deno.test("landing merges stacks and retains overflow until pickup frees space",
   // The collector now stops the second throw on the same tile.
   assertEquals(droppedAt(world, tile), [{ kind: "coin", count: 2 }]);
 });
-Deno.test("malformed and unavailable actions are atomic and protocol 8 carries facing and flight", () => {
+test("malformed and unavailable actions are atomic and protocol 8 carries facing and flight", () => {
   const { world, player } = setup();
   const before = structuredClone(inventoryOf(player));
   for (const [dx, dy] of [[0, 0], [2, 0], [NaN, 1], ["1", 0]]) {
@@ -235,7 +236,7 @@ Deno.test("malformed and unavailable actions are atomic and protocol 8 carries f
   setHeldItem(world, player.id, "coin");
   assert(!placeStone(world, player.id, { x: 6, y: 5, z: 0 }).ok);
 });
-Deno.test("simulation validates direct actions and advances authoritative flight", () => {
+test("simulation validates direct actions and advances authoritative flight", () => {
   const simulation = createSimulation(
     worldBuilder().base(OPEN).spawn({ x: 5, y: 5, z: 1 }).definition(),
   );
@@ -258,7 +259,7 @@ Deno.test("simulation validates direct actions and advances authoritative flight
   assertEquals(inventoryOf(player).find((s) => s.kind === "coin")!.count, 1);
 });
 
-Deno.test("motion carries valid facing and rejects malformed octants", () => {
+test("motion carries valid facing and rejects malformed octants", () => {
   const { world, player } = setup();
   player.facing = { x: -1, y: 1 };
   const packet = {
@@ -284,7 +285,7 @@ Deno.test("motion carries valid facing and rejects malformed octants", () => {
   packet.players.self.facing = { x: 0, y: 0 };
   assertEquals(decodeMotion(packet), null);
 });
-Deno.test("the final equipped item is spent once and cannot be thrown again", () => {
+test("the final equipped item is spent once and cannot be thrown again", () => {
   const { world, player } = setup("stone", 1);
   assert(startThrow(world, player.id, 1, 0).ok);
   assert(!inventoryOf(player).some((stack) => stack.kind === "stone"));
@@ -295,7 +296,7 @@ Deno.test("the final equipped item is spent once and cannot be thrown again", ()
     count: 1,
   }]);
 });
-Deno.test("flight crosses a chunk boundary and stops at the nearest swept entity", () => {
+test("flight crosses a chunk boundary and stops at the nearest swept entity", () => {
   const { world, player } = setup();
   player.x = 14;
   for (let x = 16; x <= 20; x++) writeTile(world, x, 5, 1, OPEN);

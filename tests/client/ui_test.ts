@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import {
   ascii,
@@ -121,7 +122,7 @@ function controlsApart(screen: typeof PORTRAIT, scale: number) {
 }
 
 for (const [name, screen] of Object.entries(SCREENS)) {
-  Deno.test(`touch controls fit the safe area in ${name}`, () => {
+  test(`touch controls fit the safe area in ${name}`, () => {
     for (const scale of [1, 1.5, 2]) {
       const layout = layoutUi(view(screen, { scale }));
       for (
@@ -141,11 +142,11 @@ for (const [name, screen] of Object.entries(SCREENS)) {
     }
   });
 
-  Deno.test(`touch controls do not overlap in ${name}`, () => {
+  test(`touch controls do not overlap in ${name}`, () => {
     for (const scale of [1, 1.5, 2]) controlsApart(screen, scale);
   });
 
-  Deno.test(`a larger UI scale never shrinks the buttons in ${name}`, () => {
+  test(`a larger UI scale never shrinks the buttons in ${name}`, () => {
     const small = layoutUi(view(screen, { scale: 1 }));
     const large = layoutUi(view(screen, { scale: 2 }));
     for (const id of ["btn:interact", "btn:sprint", "btn:chat", "btn:bag"]) {
@@ -156,7 +157,7 @@ for (const [name, screen] of Object.entries(SCREENS)) {
     }
   });
 
-  Deno.test(`the inventory and shop panels sit above the controls in ${name}`, () => {
+  test(`the inventory and shop panels sit above the controls in ${name}`, () => {
     const layout = layoutUi(view(screen, {
       bag: { open: true, stacks: STACKS, selected: 1, held: "pickaxe" },
     }));
@@ -213,7 +214,7 @@ for (const [name, screen] of Object.entries(SCREENS)) {
     assertEquals(talk.byId.get("row:talk:sell")!.on, true);
   });
 
-  Deno.test(`the in-game keyboard fits in ${name}`, () => {
+  test(`the in-game keyboard fits in ${name}`, () => {
     const layout = layoutUi(view(screen, {
       chat: { open: true, draft: "hello", page: "letters", shift: false },
     }));
@@ -243,7 +244,7 @@ for (const [name, screen] of Object.entries(SCREENS)) {
   });
 }
 
-Deno.test("the keyboard keys are at least 36 CSS pixels tall in portrait at every scale", () => {
+test("the keyboard keys are at least 36 CSS pixels tall in portrait at every scale", () => {
   for (const scale of [1, 1.5, 2]) {
     const layout = layoutUi(view(PORTRAIT, {
       scale,
@@ -255,7 +256,7 @@ Deno.test("the keyboard keys are at least 36 CSS pixels tall in portrait at ever
   }
 });
 
-Deno.test("hit testing finds the topmost element and honors round shapes", () => {
+test("hit testing finds the topmost element and honors round shapes", () => {
   const layout = layoutUi(view(PORTRAIT, {
     bag: { open: true, stacks: STACKS, selected: 0, held: "pickaxe" },
   }));
@@ -281,7 +282,7 @@ Deno.test("hit testing finds the topmost element and honors round shapes", () =>
   assertEquals(hitTest(plain, 195, 300), null);
 });
 
-Deno.test("a menu or loading screen takes every pointer", () => {
+test("a menu or loading screen takes every pointer", () => {
   const menu = layoutUi(view(PORTRAIT, {
     menu: {
       open: true,
@@ -305,7 +306,7 @@ Deno.test("a menu or loading screen takes every pointer", () => {
   assertEquals(hitTest(loading, interact.cx!, interact.cy!)?.id, "loading");
 });
 
-Deno.test("the layout scales with the UI scale setting", () => {
+test("the layout scales with the UI scale setting", () => {
   const one = layoutUi(view(LANDSCAPE, { scale: 1, held: "pickaxe" }));
   const two = layoutUi(view(LANDSCAPE, { scale: 2, held: "pickaxe" }));
   assert(
@@ -319,7 +320,7 @@ Deno.test("the layout scales with the UI scale setting", () => {
   );
 });
 
-Deno.test("text uses a whole number of device pixels per font pixel", () => {
+test("text uses a whole number of device pixels per font pixel", () => {
   for (const dpr of [1, 1.25, 1.5, 2, 3]) {
     const layout = layoutUi(view(PORTRAIT, { dpr, scale: 1.25 }));
     const device = layout.ts * dpr;
@@ -331,7 +332,7 @@ Deno.test("text uses a whole number of device pixels per font pixel", () => {
   }
 });
 
-Deno.test("a stick snaps to eight directions with a dead zone", () => {
+test("a stick snaps to eight directions with a dead zone", () => {
   assertEquals(stickVector(3, 3, 140).x, 0);
   assertEquals(stickVector(3, 3, 140).y, 0);
   const east = stickVector(40, 0, 140);
@@ -345,7 +346,7 @@ Deno.test("a stick snaps to eight directions with a dead zone", () => {
   assertEquals(far.knobX, 42);
 });
 
-Deno.test("typing stops at the chat limit, and shift is one-shot", () => {
+test("typing stops at the chat limit, and shift is one-shot", () => {
   let state = { draft: "", shift: false };
   state = typeKey(state.draft, "h", true);
   assertEquals(state, { draft: "H", shift: false });
@@ -366,14 +367,14 @@ Deno.test("typing stops at the chat limit, and shift is one-shot", () => {
   assertEquals(typeKey("a", "send", false).draft, "a");
 });
 
-Deno.test("text wraps on spaces and splits long words", () => {
+test("text wraps on spaces and splits long words", () => {
   assertEquals(wrapText("hello big world", 9), ["hello big", "world"]);
   assertEquals(wrapText("abcdefghij", 4), ["abcd", "efgh", "ij"]);
   assertEquals(wrapText("a\nb", 10), ["a", "b"]);
   assertEquals(ascii("Sold coal ×3 – 3 coins…"), "Sold coal x3 - 3 coins...");
 });
 
-Deno.test("the log keeps to its capacity and scrolls from the end", () => {
+test("the log keeps to its capacity and scrolls from the end", () => {
   const lines = Array.from({ length: 40 }, (_, index) => ({
     kind: "chat" as const,
     speaker: "Ada",
@@ -417,7 +418,7 @@ function router(v: UiView) {
   return { r, layout, events };
 }
 
-Deno.test("buttons act on pointer down, and several fingers work at once", () => {
+test("buttons act on pointer down, and several fingers work at once", () => {
   const { r, layout, events } = router(view(PORTRAIT));
   const move = layout.byId.get("stick:move")!;
   const interact = layout.byId.get("btn:interact")!;
@@ -432,7 +433,7 @@ Deno.test("buttons act on pointer down, and several fingers work at once", () =>
   assertEquals(r.pressed().size, 0);
 });
 
-Deno.test("a stick follows one pointer", () => {
+test("a stick follows one pointer", () => {
   const { r, layout, events } = router(view(PORTRAIT));
   const look = layout.byId.get("stick:move")!;
   r.down({ id: 1, x: look.cx!, y: look.cy! - 50 });
@@ -445,7 +446,7 @@ Deno.test("a stick follows one pointer", () => {
   assertEquals(events.at(-1), "stick:stick:move:1,0:true");
 });
 
-Deno.test("a pointer on empty space belongs to the world", () => {
+test("a pointer on empty space belongs to the world", () => {
   const { r, layout } = router(view(PORTRAIT));
   assertEquals(r.down({ id: 1, x: 195, y: 300 }), "world");
   assertEquals(r.has(1), false);
@@ -465,7 +466,7 @@ Deno.test("a pointer on empty space belongs to the world", () => {
   void layout;
 });
 
-Deno.test("a row in a scrolling list taps on release and scrolls on drag", () => {
+test("a row in a scrolling list taps on release and scrolls on drag", () => {
   const { r, layout, events } = router(view(PORTRAIT, {
     shop: { ...ITEMS_PANEL, rows: ROWS, selected: "coal", scroll: 0 },
   }));
@@ -488,7 +489,7 @@ Deno.test("a row in a scrolling list taps on release and scrolls on drag", () =>
   assertEquals(events, []);
 });
 
-Deno.test("fullscreen acts on release, over the button", () => {
+test("fullscreen acts on release, over the button", () => {
   const { r, layout, events } = router(view(PORTRAIT, { fullscreen: true }));
   const button = layout.byId.get("btn:fullscreen")!;
   r.down({ id: 1, x: button.cx!, y: button.cy! });
@@ -497,7 +498,7 @@ Deno.test("fullscreen acts on release, over the button", () => {
   assertEquals(events, ["act:btn:fullscreen"]);
 });
 
-Deno.test("keyboard keys act on pointer down and show pressed", () => {
+test("keyboard keys act on pointer down and show pressed", () => {
   const { r, layout, events } = router(view(PORTRAIT, {
     chat: { open: true, draft: "", page: "letters", shift: false },
   }));
@@ -511,20 +512,20 @@ Deno.test("keyboard keys act on pointer down and show pressed", () => {
   assertEquals(events.at(-1), "release:key:h");
 });
 
-Deno.test("the item list rows read Sell all [ore] with count and total coins", () => {
+test("the item list rows read Sell all [ore] with count and total coins", () => {
   const layout = layoutUi(view(PORTRAIT, {
     shop: { ...ITEMS_PANEL, rows: ROWS, selected: "coal", scroll: 0 },
   }));
   const coal = layout.byId.get("row:coal")!;
   assertEquals(coal.text, "Sell all coal");
-  assertEquals([coal.sub2, coal.sub], [
-    `x${STACKS[2].count}`,
-    `${STACKS[2].count} coins`,
-  ]);
+  assertEquals(
+    [coal.sub2, coal.sub],
+    [`x${STACKS[2].count}`, `${STACKS[2].count} coins`],
+  );
   assertEquals(layout.byId.get("row:all")!.text, "Sell all ore");
 });
 
-Deno.test("the action pointer retains its origin outside bounds, independently of movement", () => {
+test("the action pointer retains its origin outside bounds, independently of movement", () => {
   const layout = layoutUi(view(PORTRAIT));
   const events:
     import("../../src/shared/single-plane.js").ActionPointerEvent[] = [];
@@ -563,7 +564,7 @@ Deno.test("the action pointer retains its origin outside bounds, independently o
   assertEquals(sticks, [true, false]);
 });
 
-Deno.test("small portrait regions stay low and use world arrows instead of an aim well", () => {
+test("small portrait regions stay low and use world arrows instead of an aim well", () => {
   const screen = {
     width: 320,
     height: 568,
@@ -603,7 +604,7 @@ Deno.test("small portrait regions stay low and use world arrows instead of an ai
   }
 });
 
-Deno.test("floating movement keeps the touch origin, clamps outside, and resets on cancel", () => {
+test("floating movement keeps the touch origin, clamps outside, and resets on cancel", () => {
   const layout = layoutUi(view(PORTRAIT));
   const element = layout.byId.get("stick:move")!;
   const states: {
@@ -647,7 +648,7 @@ Deno.test("floating movement keeps the touch origin, clamps outside, and resets 
   assertEquals(states.at(-1)!.x, 0);
 });
 
-Deno.test("priority buttons own touches over movement and the full action panel is active", () => {
+test("priority buttons own touches over movement and the full action panel is active", () => {
   const { r, layout, events } = router(view(PORTRAIT));
   const chat = layout.byId.get("btn:chat")!;
   r.down({ id: 1, x: chat.cx!, y: chat.cy! });
@@ -664,7 +665,7 @@ Deno.test("priority buttons own touches over movement and the full action panel 
   }
 });
 
-Deno.test("an open pickup grid keeps the touch regions below its world cells", () => {
+test("an open pickup grid keeps the touch regions below its world cells", () => {
   const screen = { width: 844, height: 390, safe: undefined };
   const ordinary = layoutUi(view(screen));
   const pickup = layoutUi(view(screen, { pickupOpen: true }));

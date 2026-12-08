@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { addPlayer, type World } from "../../src/shared/world.js";
 import { createFixtureWorld as createWorld } from "../../src/shared/world-builder.js";
@@ -42,7 +43,7 @@ function shopWorld(): World {
   return world;
 }
 
-Deno.test("prices follow the ticket and cover only ore", () => {
+test("prices follow the ticket and cover only ore", () => {
   assertEquals(
     { ...PRICES },
     {
@@ -64,7 +65,7 @@ Deno.test("prices follow the ticket and cover only ore", () => {
   }
 });
 
-Deno.test("a sale takes the items and adds coins to the inventory", () => {
+test("a sale takes the items and adds coins to the inventory", () => {
   const world = shopWorld();
   const inventory = inventoryOf(world.players.near);
   addStack(inventory, "coal", 5);
@@ -88,7 +89,7 @@ Deno.test("a sale takes the items and adds coins to the inventory", () => {
   assertEquals(inventory.some((stack) => stack.kind === "coal"), false);
 });
 
-Deno.test("the host rejects selling items the player does not have", () => {
+test("the host rejects selling items the player does not have", () => {
   const world = shopWorld();
   const inventory = inventoryOf(world.players.near);
   addStack(inventory, "coal", 2);
@@ -124,7 +125,7 @@ Deno.test("the host rejects selling items the player does not have", () => {
   );
 });
 
-Deno.test("selling needs the player next to the shopkeeper on its level", () => {
+test("selling needs the player next to the shopkeeper on its level", () => {
   const world = shopWorld();
   addStack(inventoryOf(world.players.far), "coal", 2);
   assertEquals(
@@ -144,7 +145,7 @@ Deno.test("selling needs the player next to the shopkeeper on its level", () => 
   assertEquals(inventoryOf(world.players.far)[1], { kind: "coal", count: 2 });
 });
 
-Deno.test("a trader NPC is found on its own tile only, and no trader means no shop", () => {
+test("a trader NPC is found on its own tile only, and no trader means no shop", () => {
   const world = shopWorld();
   assertEquals(traderAt(world, SHOP_TILE)?.name, "Ulgar");
   assertEquals(
@@ -163,7 +164,7 @@ Deno.test("a trader NPC is found on its own tile only, and no trader means no sh
   );
 });
 
-Deno.test("only an NPC with the trader role opens the shop", () => {
+test("only an NPC with the trader role opens the shop", () => {
   const world = shopWorld();
   addStack(inventoryOf(world.players.near), "coal", 1);
   world.players["npc-ulgar"].npc = false;
@@ -174,7 +175,7 @@ Deno.test("only an NPC with the trader role opens the shop", () => {
   );
 });
 
-Deno.test("sell all ore sells every sellable stack and keeps the rest", () => {
+test("sell all ore sells every sellable stack and keeps the rest", () => {
   const world = shopWorld();
   const inventory = inventoryOf(world.players.near);
   addStack(inventory, "stone", 7);
@@ -196,7 +197,7 @@ Deno.test("sell all ore sells every sellable stack and keeps the rest", () => {
   });
 });
 
-Deno.test("a full coin stack refuses a sale and changes nothing", () => {
+test("a full coin stack refuses a sale and changes nothing", () => {
   const world = shopWorld();
   const inventory = inventoryOf(world.players.near);
   addStack(inventory, COIN, 9990);
@@ -209,7 +210,7 @@ Deno.test("a full coin stack refuses a sale and changes nothing", () => {
   assertEquals(JSON.stringify(inventory), before);
 });
 
-Deno.test("sale lines read in singular and plural", () => {
+test("sale lines read in singular and plural", () => {
   assertEquals(
     saleLine([{ kind: "coal", count: 1 }], 1),
     "Sold coal ×1 for 1 coin",
@@ -220,7 +221,7 @@ Deno.test("sale lines read in singular and plural", () => {
   );
 });
 
-Deno.test("shop rows dim what the shopkeeper does not buy", () => {
+test("shop rows dim what the shopkeeper does not buy", () => {
   const rows = shopRows([
     { kind: PICKAXE, count: 1 },
     { kind: "stone", count: 4 },
@@ -242,12 +243,12 @@ Deno.test("shop rows dim what the shopkeeper does not buy", () => {
   assertEquals(shopRows([{ kind: PICKAXE, count: 1 }])[0].enabled, false);
 });
 
-Deno.test("the wire has no bare sell message: a sale is a spoken request", () => {
+test("the wire has no bare sell message: a sale is a spoken request", () => {
   assertEquals(decodeControl({ type: "sell", kind: "coal", count: 3 }), null);
   assertEquals(decodeControl({ type: "sell", all: true }), null);
 });
 
-Deno.test("selling the last of the held kind makes the pickaxe held again", () => {
+test("selling the last of the held kind makes the pickaxe held again", () => {
   const world = shopWorld();
   addStack(inventoryOf(world.players.near), "diamond", 2);
   assert(setHeldItem(world, "near", "diamond").ok);

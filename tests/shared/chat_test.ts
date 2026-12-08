@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import {
   chatBand,
@@ -17,7 +18,7 @@ import {
 } from "../../src/shared/world.js";
 import { createFixtureWorld as createWorld } from "../../src/shared/world-builder.js";
 
-Deno.test("chat range uses flat distance, four z levels, and threshold buffer", () => {
+test("chat range uses flat distance, four z levels, and threshold buffer", () => {
   const world = createWorld();
   const listener = addPlayer(world, "listener", { x: 0, y: 0, z: 0 });
   const speaker = addPlayer(world, "speaker", { x: 3, y: 4, z: 4 });
@@ -32,7 +33,7 @@ Deno.test("chat range uses flat distance, four z levels, and threshold buffer", 
   assertEquals(chatBand(listener, speaker, "talking"), "none");
 });
 
-Deno.test("chat feed filters text and typing separately from entity records", () => {
+test("chat feed filters text and typing separately from entity records", () => {
   const world = createWorld();
   addPlayer(world, "listener", { x: 0, y: 0, z: 0 });
   const speaker = addPlayer(world, "speaker", { x: 3, y: 4, z: 0 });
@@ -59,7 +60,7 @@ Deno.test("chat feed filters text and typing separately from entity records", ()
   assert(world.players.speaker.typing);
 });
 
-Deno.test("message deadline stays fixed as range changes", () => {
+test("message deadline stays fixed as range changes", () => {
   const first = receiveChat(
     [],
     [{ id: "speaker", x: 1, y: 1, z: 0, talking: true, expiresTick: 100 }],
@@ -85,7 +86,7 @@ Deno.test("message deadline stays fixed as range changes", () => {
   );
 });
 
-Deno.test("thought bubble dots rise in turn and loop", () => {
+test("thought bubble dots rise in turn and loop", () => {
   assertEquals(thoughtDotLifts(0), thoughtDotLifts(1200));
   const [first, second, third] = thoughtDotLifts(240);
   assertEquals(first > 0.99, true);
@@ -98,7 +99,7 @@ Deno.test("thought bubble dots rise in turn and loop", () => {
   }
 });
 
-Deno.test("a speaker keeps the three newest bubbles, each lasting five seconds plus long-message time", () => {
+test("a speaker keeps the three newest bubbles, each lasting five seconds plus long-message time", () => {
   const world = createWorld();
   addPlayer(world, "speaker", { x: 0, y: 0, z: 0 });
   const long = "x".repeat(100);
@@ -122,7 +123,7 @@ Deno.test("a speaker keeps the three newest bubbles, each lasting five seconds p
   assertEquals(bubbleTicks(long), 160);
 });
 
-Deno.test("older bubbles expire first and chat view lists them oldest to newest", () => {
+test("older bubbles expire first and chat view lists them oldest to newest", () => {
   const world = createWorld();
   addPlayer(world, "listener", { x: 0, y: 0, z: 0 });
   addPlayer(world, "speaker", { x: 2, y: 0, z: 0 });
@@ -146,7 +147,7 @@ Deno.test("older bubbles expire first and chat view lists them oldest to newest"
   ]);
 });
 
-Deno.test("talking records and far speakers carry no bubble text", () => {
+test("talking records and far speakers carry no bubble text", () => {
   const world = createWorld();
   addPlayer(world, "listener", { x: 0, y: 0, z: 0 });
   addPlayer(world, "speaker", { x: 8, y: 0, z: 0 });
@@ -157,7 +158,7 @@ Deno.test("talking records and far speakers carry no bubble text", () => {
   assertEquals(liveBubbles(record, 0), []);
 });
 
-Deno.test("receiveChat times each bubble and liveBubbles drops expired ones", () => {
+test("receiveChat times each bubble and liveBubbles drops expired ones", () => {
   const incoming = [{
     id: "a",
     x: 0,
@@ -176,7 +177,7 @@ Deno.test("receiveChat times each bubble and liveBubbles drops expired ones", ()
   assertEquals(liveBubbles(record, 3100), []);
 });
 
-Deno.test("text size parses stored values and defaults to medium at two thirds", () => {
+test("text size parses stored values and defaults to medium at two thirds", () => {
   assertEquals(parseTextSize("small"), "small");
   assertEquals(parseTextSize("large"), "large");
   assertEquals(parseTextSize(null), "medium");
@@ -186,7 +187,7 @@ Deno.test("text size parses stored values and defaults to medium at two thirds",
   assertEquals(TEXT_SIZE_SCALE.medium, 2 / 3);
 });
 
-Deno.test("a speaker walking out of text range and back keeps one startTick and startAt", () => {
+test("a speaker walking out of text range and back keeps one startTick and startAt", () => {
   const world = createWorld();
   addPlayer(world, "listener", { x: 0, y: 0, z: 0 });
   const speaker = addPlayer(world, "speaker", { x: 3, y: 0, z: 0 });

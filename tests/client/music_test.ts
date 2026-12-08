@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { createFakeCache } from "./media_fakes.ts";
 // Tests for the music player (ADR 0007).
 import { assert, assertEquals } from "@std/assert";
@@ -17,7 +18,7 @@ const track = (key: string, tags: string[], hash = "aaaaaaaaaaaa") => ({
   tags,
 });
 
-Deno.test("the index keeps entries with a key, a hash and tags, and ignores the rest", () => {
+test("the index keeps entries with a key, a hash and tags, and ignores the rest", () => {
   const tracks = parseIndex({
     version: 1,
     extra: true,
@@ -48,7 +49,7 @@ Deno.test("the index keeps entries with a key, a hash and tags, and ignores the 
   assertEquals(parseIndex({ tracks: "no" }), []);
 });
 
-Deno.test("a mood picks only tracks that share a tag", () => {
+test("a mood picks only tracks that share a tag", () => {
   const tracks = [
     track("a", ["forest"]),
     track("b", ["battle"]),
@@ -68,7 +69,7 @@ Deno.test("a mood picks only tracks that share a tag", () => {
   );
 });
 
-Deno.test("a track is never one of the last five played", () => {
+test("a track is never one of the last five played", () => {
   const tracks = Array.from({ length: 8 }, (_, i) => track(`t${i}`, ["x"]));
   const recent: string[] = [];
   for (let i = 0; i < 200; i++) {
@@ -78,7 +79,7 @@ Deno.test("a track is never one of the last five played", () => {
   }
 });
 
-Deno.test("a small index still plays: the window shrinks to what is left", () => {
+test("a small index still plays: the window shrinks to what is left", () => {
   const two = [track("a", ["x"]), track("b", ["x"])];
   assertEquals(pickTrack(two, ["x"], { recent: ["a"] })!.key, "b");
   assertEquals(pickTrack(two, ["x"], { recent: ["b"] })!.key, "a");
@@ -86,7 +87,7 @@ Deno.test("a small index still plays: the window shrinks to what is left", () =>
   assertEquals(pickTrack(one, ["x"], { recent: ["a", "a"] })!.key, "a");
 });
 
-Deno.test("random chooses among the candidates", () => {
+test("random chooses among the candidates", () => {
   const tracks = [track("a", ["x"]), track("b", ["x"]), track("c", ["x"])];
   assertEquals(pickTrack(tracks, ["x"], { random: () => 0 })!.key, "a");
   assertEquals(pickTrack(tracks, ["x"], { random: () => 0.5 })!.key, "b");
@@ -94,7 +95,7 @@ Deno.test("random chooses among the candidates", () => {
   assertEquals(pickTrack(tracks, ["x"], { random: () => 1 })!.key, "c");
 });
 
-Deno.test("the least recently played tracks go first when the cache is over its cap", () => {
+test("the least recently played tracks go first when the cache is over its cap", () => {
   const entries = [
     { url: "a", bytes: 50, played: 300 },
     { url: "b", bytes: 50, played: 100 },
@@ -191,7 +192,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 const trackRequests = (requests: string[]) =>
   requests.filter((url) => url.includes("/media/music/"));
 
-Deno.test("music defaults to 50 with a quieter master gain than effects and voices", async () => {
+test("music defaults to 50 with a quieter master gain than effects and voices", async () => {
   const { music, gains } = setup([track("music/a.ogg", ["adventure"])]);
   music.start(["adventure"]);
   music.unlock();
@@ -206,7 +207,7 @@ Deno.test("music defaults to 50 with a quieter master gain than effects and voic
   assertEquals(gains[0].value, 0);
 });
 
-Deno.test("nothing plays before a gesture, and a gesture starts a track", async () => {
+test("nothing plays before a gesture, and a gesture starts a track", async () => {
   const { music, elements } = setup([track("music/a.ogg", ["adventure"])]);
   music.start(["adventure"]);
   await settle();
@@ -219,7 +220,7 @@ Deno.test("nothing plays before a gesture, and a gesture starts a track", async 
   assertEquals(elements[0].paused, false);
 });
 
-Deno.test("later gestures keep the playing track, so a held key does not skip", async () => {
+test("later gestures keep the playing track, so a held key does not skip", async () => {
   const { music, elements } = setup([
     track("music/a.ogg", ["adventure"]),
     track("music/b.ogg", ["adventure"]),
@@ -238,7 +239,7 @@ Deno.test("later gestures keep the playing track, so a held key does not skip", 
   assertEquals(elements.filter((element) => !element.paused).length, 1);
 });
 
-Deno.test("the first gesture primes two reused decks, so iOS lets a later track play", async () => {
+test("the first gesture primes two reused decks, so iOS lets a later track play", async () => {
   const { music, elements } = setup([
     track("music/a.ogg", ["adventure"]),
     track("music/b.ogg", ["adventure"]),
@@ -267,7 +268,7 @@ Deno.test("the first gesture primes two reused decks, so iOS lets a later track 
   }
 });
 
-Deno.test("a failing track is skipped and the next one plays", async () => {
+test("a failing track is skipped and the next one plays", async () => {
   const { music } = setup(
     [
       track("music/bad.ogg", ["adventure"]),
@@ -284,7 +285,7 @@ Deno.test("a failing track is skipped and the next one plays", async () => {
   assertEquals(state.failures, 0);
 });
 
-Deno.test("a track that cannot decode is skipped too", async () => {
+test("a track that cannot decode is skipped too", async () => {
   let failedOnce = false;
   const { music, elements } = setup(
     [
@@ -314,7 +315,7 @@ Deno.test("a track that cannot decode is skipped too", async () => {
   assertEquals(music.state().track, "music/b.ogg");
 });
 
-Deno.test("after three failures in a row the player stops until the next mood", async () => {
+test("after three failures in a row the player stops until the next mood", async () => {
   const keys = ["a", "b", "c", "d"].map((name) => `music/${name}.ogg`);
   const { music, requests } = setup(
     keys.map((key) => track(key, ["adventure"])),
@@ -331,7 +332,7 @@ Deno.test("after three failures in a row the player stops until the next mood", 
   assertEquals(trackRequests(requests).length, 2 * MAX_FAILURES - 0);
 });
 
-Deno.test("a downloaded track is cached by its full URL and a hit makes no request", async () => {
+test("a downloaded track is cached by its full URL and a hit makes no request", async () => {
   const one = [track("music/a.ogg", ["adventure"], "h1")];
   const first = setup(one);
   first.music.start(["adventure"]);
@@ -353,7 +354,7 @@ Deno.test("a downloaded track is cached by its full URL and a hit makes no reque
   assertEquals(trackRequests(second.requests), []);
 });
 
-Deno.test("the index is kept for offline use", async () => {
+test("the index is kept for offline use", async () => {
   const world = setup([track("music/a.ogg", ["adventure"], "h1")]);
   world.music.start(["adventure"]);
   world.music.unlock();
@@ -369,7 +370,7 @@ Deno.test("the index is kept for offline use", async () => {
   assertEquals(offline.music.state().track, "music/a.ogg");
 });
 
-Deno.test("the cache evicts the least recently played track at the cap", async () => {
+test("the cache evicts the least recently played track at the cap", async () => {
   const keys = ["a", "b", "c"].map((name) => `music/${name}.ogg`);
   let clock = 1000;
   const url = (key: string) => `https://shell.test/media/${key}?v=h`;
@@ -401,7 +402,7 @@ Deno.test("the cache evicts the least recently played track at the cap", async (
   assertEquals(world.music.state().cachedBytes, 20);
 });
 
-Deno.test("setMood crossfades a track that no longer fits, and off silences", async () => {
+test("setMood crossfades a track that no longer fits, and off silences", async () => {
   const world = setup([
     track("music/a.ogg", ["soft"]),
     track("music/b.ogg", ["battle"]),
@@ -420,7 +421,7 @@ Deno.test("setMood crossfades a track that no longer fits, and off silences", as
   assert(world.elements.every((element) => element.paused));
 });
 
-Deno.test("the next track starts downloading when the current one starts", async () => {
+test("the next track starts downloading when the current one starts", async () => {
   const world = setup([
     track("music/a.ogg", ["x"]),
     track("music/b.ogg", ["x"]),
@@ -433,7 +434,7 @@ Deno.test("the next track starts downloading when the current one starts", async
   assertEquals(trackRequests(world.requests).length, 2);
 });
 
-Deno.test("a disabled player does nothing", async () => {
+test("a disabled player does nothing", async () => {
   const world = setup([track("music/a.ogg", ["x"])], [], { enabled: false });
   world.music.start(["x"]);
   world.music.unlock();

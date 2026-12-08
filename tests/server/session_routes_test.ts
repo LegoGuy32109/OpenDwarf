@@ -1,10 +1,11 @@
+import { test } from "bun:test";
 import { createLocalShell } from "./local_shell.ts";
 import { assert, assertEquals } from "@std/assert";
 import { createRateLimiter } from "../../src/server/rate-limit.ts";
 import { hostKeyFor } from "../../src/server/session-routes.ts";
 import { createXirsysProvider, iceList } from "../../src/server/signaling.ts";
 
-Deno.test("the rate limiter allows a limit per key in each window", () => {
+test("the rate limiter allows a limit per key in each window", () => {
   let time = 0;
   const limiter = createRateLimiter({
     limit: 2,
@@ -66,7 +67,7 @@ const beat = (
     headers: { "content-type": "application/json", "x-host-key": key },
   });
 
-Deno.test("a host starts a session and a guest joins it", async () => {
+test("a host starts a session and a guest joins it", async () => {
   const s = shell();
   const guestId = `peer-${crypto.randomUUID()}`;
   const start = await s.call(
@@ -101,7 +102,7 @@ Deno.test("a host starts a session and a guest joins it", async () => {
   );
 });
 
-Deno.test("a session without a build is recorded as the local build", async () => {
+test("a session without a build is recorded as the local build", async () => {
   const s = shell();
   await start(s, "session-local");
   const join = await s.call(
@@ -123,7 +124,7 @@ Deno.test("a session without a build is recorded as the local build", async () =
   }
 });
 
-Deno.test("a join needs a real session and a guest peer name", async () => {
+test("a join needs a real session and a guest peer name", async () => {
   const s = shell();
   const guestId = `peer-${crypto.randomUUID()}`;
   const missing = await s.call(
@@ -144,7 +145,7 @@ Deno.test("a join needs a real session and a guest peer name", async () => {
   await missing.body?.cancel();
 });
 
-Deno.test("only the host's key ends a session or renews its token", async () => {
+test("only the host's key ends a session or renews its token", async () => {
   const s = shell();
   const host =
     await (await s.call("/api/v1/sessions", json({ id: "session-key" })))
@@ -182,7 +183,7 @@ Deno.test("only the host's key ends a session or renews its token", async () => 
   assertEquals(await late.json(), { error: "session ended" });
 });
 
-Deno.test("a session id that is taken cannot be started again without its key", async () => {
+test("a session id that is taken cannot be started again without its key", async () => {
   const s = shell();
   const key = await start(s, "session-taken");
   const taken = await s.call("/api/v1/sessions", json({ id: "session-taken" }));
@@ -196,7 +197,7 @@ Deno.test("a session id that is taken cannot be started again without its key", 
   await renewed.body?.cancel();
 });
 
-Deno.test("session starts and joins are limited per IP", async () => {
+test("session starts and joins are limited per IP", async () => {
   const s = shell({
     startLimiter: createRateLimiter({ limit: 2, windowMs: 60_000 }),
   });
@@ -219,7 +220,7 @@ Deno.test("session starts and joins are limited per IP", async () => {
   await other.body?.cancel();
 });
 
-Deno.test("the old signal, ICE, and presence routes are gone", async () => {
+test("the old signal, ICE, and presence routes are gone", async () => {
   const s = shell();
   for (const path of ["/api/signal/abcdefgh/host", "/api/v1/ice"]) {
     const response = await s.call(path);
@@ -237,7 +238,7 @@ Deno.test("the old signal, ICE, and presence routes are gone", async () => {
   await listing.body?.cancel();
 });
 
-Deno.test("a heartbeat from the host keeps the session live and updates its player count", async () => {
+test("a heartbeat from the host keeps the session live and updates its player count", async () => {
   const s = shell();
   const key = await start(s, "session-beat", { commit: COMMIT });
   s.advance(15_000);
@@ -259,7 +260,7 @@ Deno.test("a heartbeat from the host keeps the session live and updates its play
   assertEquals(live.sessions[0].playerCount, 4);
 });
 
-Deno.test("only the host's key sends a heartbeat", async () => {
+test("only the host's key sends a heartbeat", async () => {
   const s = shell();
   await start(s, "session-auth");
   for (const key of ["", "wrong", "a".repeat(64)]) {
@@ -275,7 +276,7 @@ Deno.test("only the host's key sends a heartbeat", async () => {
   assertEquals((await s.store.getSession("session-auth"))?.playerCount, 1);
 });
 
-Deno.test("a heartbeat needs a player count and a valid build", async () => {
+test("a heartbeat needs a player count and a valid build", async () => {
   const s = shell();
   const key = await start(s, "session-input");
   const bodies: Record<string, unknown>[] = [
@@ -294,7 +295,7 @@ Deno.test("a heartbeat needs a player count and a valid build", async () => {
   }
 });
 
-Deno.test("a session with no heartbeat for 45 seconds counts as ended and stays as history", async () => {
+test("a session with no heartbeat for 45 seconds counts as ended and stays as history", async () => {
   const s = shell();
   const key = await start(s, "session-quiet", { commit: COMMIT });
   const busyKey = await start(s, "session-busy", { commit: OTHER });
@@ -320,7 +321,7 @@ Deno.test("a session with no heartbeat for 45 seconds counts as ended and stays 
   await back.body?.cancel();
 });
 
-Deno.test("a heartbeat to an ended session is refused, and one for an unrecorded session records it", async () => {
+test("a heartbeat to an ended session is refused, and one for an unrecorded session records it", async () => {
   const s = shell();
   const key = await start(s, "session-done");
   const ended = await s.call("/api/v1/sessions/session-done", {
@@ -347,7 +348,7 @@ Deno.test("a heartbeat to an ended session is refused, and one for an unrecorded
   );
 });
 
-Deno.test("public session reads carry no host key or peer id", async () => {
+test("public session reads carry no host key or peer id", async () => {
   const s = shell();
   const key = await start(s, "session-public", { commit: COMMIT });
   await start(s, "session-gone", { commit: COMMIT });
@@ -389,7 +390,7 @@ Deno.test("public session reads carry no host key or peer id", async () => {
   );
 });
 
-Deno.test("a session's telemetry lists its stored summaries", async () => {
+test("a session's telemetry lists its stored summaries", async () => {
   const s = shell();
   await start(s, "session-stats");
   for (const rttMs of [40, 50]) {
@@ -419,7 +420,7 @@ Deno.test("a session's telemetry lists its stored summaries", async () => {
   await missing.body?.cancel();
 });
 
-Deno.test("the Xirsys provider creates the sub-channel, then asks for a token, host, and ICE servers", async () => {
+test("the Xirsys provider creates the sub-channel, then asks for a token, host, and ICE servers", async () => {
   const calls: string[] = [];
   const provider = createXirsysProvider({
     ident: "id",
@@ -462,7 +463,7 @@ Deno.test("the Xirsys provider creates the sub-channel, then asks for a token, h
   assertEquals(calls.at(-1), "DELETE /_ns/OpenDwarf/abc12345");
 });
 
-Deno.test("iceList wraps one server and passes a list through", () => {
+test("iceList wraps one server and passes a list through", () => {
   assertEquals(iceList({ iceServers: { urls: "a" } }), [{ urls: "a" }]);
   assertEquals(iceList({ iceServers: [{ urls: "a" }] }), [{ urls: "a" }]);
   assertEquals(iceList(null), []);

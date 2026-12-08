@@ -1,7 +1,8 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import { visibleThrows } from "../../src/client/host-action-view.js";
 import { createOpenField } from "../shared/fixtures.ts";
-Deno.test("flight views include current visible tiles or floors and hide all other paths", () => {
+test("flight views include current visible tiles or floors and hide all other paths", () => {
   const world = createOpenField();
   world.throws = [
     {

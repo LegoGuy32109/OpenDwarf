@@ -1,4 +1,5 @@
 // Effects player tests (ADR 0008).
+import { test } from "bun:test";
 import { assert, assertAlmostEquals, assertEquals } from "@std/assert";
 import {
   createSfx,
@@ -120,7 +121,7 @@ async function player(
   };
 }
 
-Deno.test("the index keeps entries with a key, a hash and tags, and ignores the rest", () => {
+test("the index keeps entries with a key, a hash and tags, and ignores the rest", () => {
   const samples = parseSfxIndex({
     version: 1,
     extra: 1,
@@ -143,13 +144,13 @@ Deno.test("the index keeps entries with a key, a hash and tags, and ignores the 
   assertEquals(parseSfxIndex({ samples: "no" }), []);
 });
 
-Deno.test("the effects level falls back to 50", () => {
+test("the effects level falls back to 50", () => {
   assertEquals(parseEffectsLevel("25"), "25");
   assertEquals(parseEffectsLevel("loud"), "50");
   assertEquals(parseEffectsLevel(null), "50");
 });
 
-Deno.test("effects scale displayed percentages through a 20% channel gain", async () => {
+test("effects scale displayed percentages through a 20% channel gain", async () => {
   const { sfx, context } = await player({ level: "50" });
   assertEquals(context.gains[0].gain.value, 0.1);
   sfx.setLevel("25");
@@ -160,7 +161,7 @@ Deno.test("effects scale displayed percentages through a 20% channel gain", asyn
   assertEquals(context.gains[0].gain.value, 0);
 });
 
-Deno.test("a sample matches with every tag, else the last tag drops", () => {
+test("a sample matches with every tag, else the last tag drops", () => {
   const list = [
     sample("a", ["step", "walk", "stone"]),
     sample("b", ["step", "walk"]),
@@ -186,7 +187,7 @@ Deno.test("a sample matches with every tag, else the last tag drops", () => {
   assertEquals(matchSamples(list, []), []);
 });
 
-Deno.test("a sample that fails to download is skipped, and the rest play", async () => {
+test("a sample that fails to download is skipped, and the rest play", async () => {
   const { sfx } = await player();
   assertEquals(sfx.state().samples, 5);
   assertEquals(sfx.state().loaded, 4);
@@ -195,7 +196,7 @@ Deno.test("a sample that fails to download is skipped, and the rest play", async
   assertEquals(sfx.log.map((entry) => entry.key), ["sfx/d.ogg"]);
 });
 
-Deno.test("a play never repeats the sample last played for the same tags", async () => {
+test("a play never repeats the sample last played for the same tags", async () => {
   const { sfx } = await player();
   for (let i = 0; i < 12; i++) {
     sfx.setRandom(() => (i % 2 ? 0.99 : 0));
@@ -209,14 +210,14 @@ Deno.test("a play never repeats the sample last played for the same tags", async
   assertEquals(sfx.log.at(-1)?.key, "sfx/d.ogg");
 });
 
-Deno.test("the pitch is 0.85 to 1.15 for steps and 0.9 to 1.1 for the rest", async () => {
+test("the pitch is 0.85 to 1.15 for steps and 0.9 to 1.1 for the rest", async () => {
   const { sfx } = await player();
   for (
-    const [value, step, other] of [[0, 0.85, 0.9], [0.5, 1, 1], [
-      0.99,
-      1.15,
-      1.1,
-    ]]
+    const [value, step, other] of [
+      [0, 0.85, 0.9],
+      [0.5, 1, 1],
+      [0.99, 1.15, 1.1],
+    ]
   ) {
     sfx.setRandom(() => value);
     sfx.play(["step", "walk"]);
@@ -228,7 +229,7 @@ Deno.test("the pitch is 0.85 to 1.15 for steps and 0.9 to 1.1 for the rest", asy
   assertEquals(SOUND_RATE, [0.9, 1.1]);
 });
 
-Deno.test("the gain scales by a random 0.8 to 1.0", async () => {
+test("the gain scales by a random 0.8 to 1.0", async () => {
   const { sfx } = await player();
   sfx.setRandom(() => 0);
   sfx.play(["ui", "open"]);
@@ -238,7 +239,7 @@ Deno.test("the gain scales by a random 0.8 to 1.0", async () => {
   assertAlmostEquals(sfx.log[1].gain, SOUND_GAIN[1], 0.001);
 });
 
-Deno.test("gain is full to 2 tiles and falls to silence at 12, horizontally", async () => {
+test("gain is full to 2 tiles and falls to silence at 12, horizontally", async () => {
   assertEquals(effectsDistanceGain(0), 1);
   assertEquals(effectsDistanceGain(FULL_GAIN_TILES), 1);
   assertAlmostEquals(effectsDistanceGain(7), 0.5, 1e-9);
@@ -255,7 +256,7 @@ Deno.test("gain is full to 2 tiles and falls to silence at 12, horizontally", as
   assertAlmostEquals(sfx.log[1].gain, 0.8, 1e-6, "no position: full gain");
 });
 
-Deno.test("a muffled sound has a 600 Hz low-pass and 60% gain", async () => {
+test("a muffled sound has a 600 Hz low-pass and 60% gain", async () => {
   const { sfx, context } = await player();
   sfx.play(["ui", "open"], { muffled: true });
   assertEquals(sfx.log[0].muffled, true);
@@ -267,7 +268,7 @@ Deno.test("a muffled sound has a 600 Hz low-pass and 60% gain", async () => {
   assertEquals(context.filters.length, 1);
 });
 
-Deno.test("`at` delays the start, and a play more than 500 ms late is dropped", async () => {
+test("`at` delays the start, and a play more than 500 ms late is dropped", async () => {
   const { sfx, context, now } = await player();
   sfx.play(["ui", "open"], { at: now() + 200 });
   assertAlmostEquals(context.sources[0].startedAt!, 10.2, 1e-9);
@@ -278,7 +279,7 @@ Deno.test("`at` delays the start, and a play more than 500 ms late is dropped", 
   assertEquals(context.sources.length, 2);
 });
 
-Deno.test("at most 16 sounds play, and a new one replaces the quietest", async () => {
+test("at most 16 sounds play, and a new one replaces the quietest", async () => {
   const { sfx, context } = await player();
   sfx.setListener({ x: 0, y: 0, z: 0 });
   // Distances 3..18 tiles: the farther, the quieter; 17 and 18 are silent.
@@ -297,7 +298,7 @@ Deno.test("at most 16 sounds play, and a new one replaces the quietest", async (
   assertEquals(sfx.state().playing, MAX_SOUNDS);
 });
 
-Deno.test("an ended sound frees its slot", async () => {
+test("an ended sound frees its slot", async () => {
   const { sfx, context } = await player();
   sfx.play(["ui", "open"]);
   assertEquals(sfx.state().playing, 1);
@@ -305,7 +306,7 @@ Deno.test("an ended sound frees its slot", async () => {
   assertEquals(sfx.state().playing, 0);
 });
 
-Deno.test("off downloads and plays nothing, and turning it on loads the samples", async () => {
+test("off downloads and plays nothing, and turning it on loads the samples", async () => {
   const { sfx, fetched, context } = await player({ level: "off" });
   assertEquals(fetched, []);
   sfx.play(["ui", "open"]);
@@ -321,7 +322,7 @@ Deno.test("off downloads and plays nothing, and turning it on loads the samples"
   assertEquals(sfx.line(), "Effects 4/5 samples  1 playing");
 });
 
-Deno.test("a disabled player does nothing at all", () => {
+test("a disabled player does nothing at all", () => {
   const fetched: string[] = [];
   const sfx = createSfx({
     enabled: false,
@@ -340,7 +341,7 @@ Deno.test("a disabled player does nothing at all", () => {
   assertEquals(sfx.state().status, "off");
 });
 
-Deno.test("nothing plays while the context is suspended, so a hidden tab queues no burst", async () => {
+test("nothing plays while the context is suspended, so a hidden tab queues no burst", async () => {
   const { sfx, context } = await player();
   context.state = "suspended";
   sfx.play(["ui", "open"]);
@@ -350,7 +351,7 @@ Deno.test("nothing plays while the context is suspended, so a hidden tab queues 
   assertEquals(context.sources.length, 1);
 });
 
-Deno.test("a volume change keeps the loaded samples and fetches nothing", async () => {
+test("a volume change keeps the loaded samples and fetches nothing", async () => {
   const { sfx, fetched } = await player();
   const before = fetched.length;
   sfx.setLevel("50");

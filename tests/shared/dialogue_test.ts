@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { DIALOGUE } from "../../src/shared/dialogue.js";
 import {
@@ -14,7 +15,7 @@ function strings(value: unknown): string[] {
   return [];
 }
 
-Deno.test("dialogue placeholders are known and every authored line renders", () => {
+test("dialogue placeholders are known and every authored line renders", () => {
   const lines = strings(DIALOGUE);
   assert(lines.length > 0);
   for (const line of lines) {

@@ -1,3 +1,6 @@
+import { runCommand } from "./run-command.ts";
+import { mkdir, writeFile } from "node:fs/promises";
+
 import {
   hostVisualDeltas,
   observerDeltas,
@@ -41,7 +44,7 @@ type HostStats = {
     bufferedAmount: number;
   }[];
 };
-const argumentsMap = cliArgs(Deno.args);
+const argumentsMap = cliArgs(process.argv.slice(2));
 const smoke = argumentsMap.has("smoke");
 const durationSeconds = Number(
   argumentsMap.get("duration") ?? (smoke ? 12 : 900),
@@ -66,18 +69,18 @@ if (
 ) throw new Error("Invalid stress arguments");
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const revision = new Deno.Command("git", { args: ["rev-parse", "HEAD"] });
-const gitRevision = new TextDecoder().decode((await revision.output()).stdout)
+const revision = await runCommand("git", ["rev-parse", "HEAD"]);
+const gitRevision = new TextDecoder().decode(revision.stdout)
   .trim();
-const worktree = new Deno.Command("git", { args: ["status", "--porcelain"] });
-const isDirty = new TextDecoder().decode((await worktree.output()).stdout)
+const worktree = await runCommand("git", ["status", "--porcelain"]);
+const isDirty = new TextDecoder().decode(worktree.stdout)
   .trim().length > 0;
 const startedAt = new Date();
 const runId = startedAt.toISOString().replace(/[:.]/g, "-");
 const output = `exports/stress/${runId}`;
-await Deno.mkdir(output, { recursive: true });
+await mkdir(output, { recursive: true });
 
-let server: Deno.ChildProcess | null = null;
+let server: ReturnType<typeof Bun.spawn> | undefined;
 let browser: Browser | null = null;
 /** @type {Sample[]} */
 const samples: Sample[] = [];
@@ -159,38 +162,34 @@ async function startTrace(page: Page) {
 async function captureOutlier(page: Page, id: string, atMs: number) {
   const directory = `${output}/outlier-${id.slice(5, 13)}-${atMs}`;
   try {
-    await Deno.mkdir(directory, { recursive: true });
+    await mkdir(directory, { recursive: true });
     const trace = await page.evaluate(() =>
       (globalThis as unknown as {
         __stressTrace: Record<string, unknown>[];
       }).__stressTrace
     );
-    await Deno.writeTextFile(`${directory}/trace.json`, JSON.stringify(trace));
+    await writeFile(`${directory}/trace.json`, JSON.stringify(trace));
     for (let frame = 0; frame < 8; frame++) {
       await page.screenshot({
         path: `${directory}/frame-${String(frame).padStart(3, "0")}.png`,
       });
       await sleep(170);
     }
-    const encode = new Deno.Command("ffmpeg", {
-      args: [
-        "-y",
-        "-loglevel",
-        "error",
-        "-framerate",
-        "4",
-        "-i",
-        `${directory}/frame-%03d.png`,
-        "-c:v",
-        "libx264",
-        "-pix_fmt",
-        "yuv420p",
-        `${directory}/clip.mp4`,
-      ],
-      stdout: "null",
-      stderr: "null",
-    });
-    const result = await encode.output();
+    const encode = runCommand("ffmpeg", [
+      "-y",
+      "-loglevel",
+      "error",
+      "-framerate",
+      "4",
+      "-i",
+      `${directory}/frame-%03d.png`,
+      "-c:v",
+      "libx264",
+      "-pix_fmt",
+      "yuv420p",
+      `${directory}/clip.mp4`,
+    ], { stdout: "ignore", stderr: "ignore" });
+    const result = await encode;
     if (result.code !== 0) throw new Error(`ffmpeg exited ${result.code}`);
     captured.push(`${directory}/clip.mp4`);
   } catch (error) {
@@ -338,7 +337,8 @@ async function collectSample(host: Page, began: number) {
     wallAtMs: Date.now(),
     players: hostData.stats.players,
     movingGuests: Object.entries(hostData.positions).filter(([id, player]) =>
-      id.startsWith("peer-") && player !== null && player.moveSequence !== null
+      id.startsWith("peer-") && player !== null &&
+      player.moveSequence !== null
     ).length,
     bytesSent: hostData.stats.connections.reduce(
       (sum, connection) =>
@@ -346,8 +346,7 @@ async function collectSample(host: Page, began: number) {
       0,
     ),
     queuedBytes: hostData.stats.connections.reduce(
-      (sum, connection) =>
-        sum + connection.bufferedAmount,
+      (sum, connection) => sum + connection.bufferedAmount,
       0,
     ),
     routes,
@@ -492,11 +491,11 @@ async function play(host: Page, until: number, began: number) {
 
 try {
   if (!argumentsMap.has("url")) {
-    server = new Deno.Command("deno", {
-      args: ["task", "start"],
-      stdout: "null",
-      stderr: "null",
-    }).spawn();
+    server = Bun.spawn([process.execPath, "--no-env-file", "main.ts"], {
+      stdout: "ignore",
+      stderr: "ignore",
+      env: { ...process.env, OD_LOCAL_BUILD: "1" },
+    });
   }
   await ready(baseUrl);
   browser = await chromium.launch({
@@ -705,7 +704,7 @@ try {
 - Git revision: \`${gitRevision}\`${
     isDirty ? " (working tree had uncommitted changes)" : ""
   }
-- Host machine: ${Deno.build.os}/${Deno.build.arch}; browser: Chromium ${browser.version()}.
+- Host machine: ${process.platform}/${process.arch}; browser: Chromium ${browser.version()}.
 - URL: \`${baseUrl}\`; session: \`${session}\`
 - Profile: ${count} requested guests, ${pages.length} joined, ${
     Math.min(rendered, pages.length) + 1
@@ -762,7 +761,7 @@ The delay is applied at game-message delivery, not to ICE or physical packets.
 Clip capture briefly adds work to the browser and may affect nearby frame samples.
 Samples and page errors: \`${output}/samples.json\`.
 `;
-  await Deno.writeTextFile(
+  await writeFile(
     `${output}/samples.json`,
     JSON.stringify(
       {
@@ -786,17 +785,17 @@ Samples and page errors: \`${output}/samples.json\`.
       2,
     ),
   );
-  await Deno.writeTextFile(`${output}/report.md`, report);
+  await writeFile(`${output}/report.md`, report);
   console.log(report);
   console.log(`Raw report: ${output}/report.md`);
 } catch (error) {
   const reason = String(error);
   failures.push(`fatal: ${reason}`);
-  await Deno.writeTextFile(
+  await writeFile(
     `${output}/fatal.md`,
     `# Interrupted group stress run\n\nRevision: \`${gitRevision}\`\n\nJoined guests: ${pages.length}/${count}\n\nReason: ${reason}\n\nRecent samples: \`${output}/partial.json\`\n`,
   );
-  await Deno.writeTextFile(
+  await writeFile(
     `${output}/partial.json`,
     JSON.stringify({ samples, failures, chatChecks }, null, 2),
   );
@@ -807,6 +806,6 @@ Samples and page errors: \`${output}/samples.json\`.
   } catch { /* The browser may already have crashed. */ }
   if (server) {
     server.kill("SIGTERM");
-    await server.status;
+    await server.exited;
   }
 }

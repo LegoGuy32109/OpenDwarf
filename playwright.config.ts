@@ -29,7 +29,7 @@ export default defineConfig({
   snapshotPathTemplate: "{testDir}/snapshots/{arg}-{projectName}{ext}",
   webServer: [
     {
-      command: "deno task start",
+      command: "bun run start",
       url: `http://127.0.0.1:${port}`,
       reuseExistingServer: true,
       timeout: 30_000,
@@ -46,7 +46,7 @@ export default defineConfig({
     // A second shell talks to real Xirsys, only when its credentials are set.
     ...(realXirsys
       ? [{
-        command: "deno task start",
+        command: "bun run start",
         url: `http://127.0.0.1:${xirsysPort}`,
         reuseExistingServer: true,
         timeout: 30_000,

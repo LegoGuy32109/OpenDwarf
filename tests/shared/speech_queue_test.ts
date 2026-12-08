@@ -1,4 +1,5 @@
 // Queued speech, bubble start ticks, and the syllable reveal (ADR 0006).
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import {
   chatView,
@@ -32,7 +33,7 @@ function setup(speakerX = 2) {
 const starts = (world: ReturnType<typeof createWorld>) =>
   world.players.speaker.messages?.map((bubble) => bubble.start);
 
-Deno.test("the second and third quick messages start when the previous speech ends", () => {
+test("the second and third quick messages start when the previous speech ends", () => {
   const world = setup();
   world.tick = 10;
   for (const text of ["one", LONG, "three"]) {
@@ -55,7 +56,7 @@ Deno.test("the second and third quick messages start when the previous speech en
   assert(longEnd - second > 20, "a long message takes a while to speak");
 });
 
-Deno.test("a message sent after the previous speech ended starts now", () => {
+test("a message sent after the previous speech ended starts now", () => {
   const world = setup();
   submitMessage(world, "speaker", "one");
   world.tick = 200;
@@ -63,7 +64,7 @@ Deno.test("a message sent after the previous speech ended starts now", () => {
   assertEquals(world.players.speaker.messages?.at(-1)?.start, 200);
 });
 
-Deno.test("a bubble expires two seconds after its speech, never before bubbleTicks", () => {
+test("a bubble expires two seconds after its speech, never before bubbleTicks", () => {
   const world = setup();
   submitMessage(world, "speaker", "hi");
   const [short] = world.players.speaker.messages!;
@@ -92,7 +93,7 @@ Deno.test("a bubble expires two seconds after its speech, never before bubbleTic
   assert(densePieces.every((bubble) => bubble.until === bubble.start! + 100));
 });
 
-Deno.test("a queued bubble's text is in no feed before it starts", () => {
+test("a queued bubble's text is in no feed before it starts", () => {
   const world = setup();
   submitMessage(world, "speaker", "opening words");
   submitMessage(world, "speaker", "secret second");
@@ -116,7 +117,7 @@ Deno.test("a queued bubble's text is in no feed before it starts", () => {
   assertEquals(record.queued, undefined);
 });
 
-Deno.test("the feed says a message is queued and counts syllables for far listeners", () => {
+test("the feed says a message is queued and counts syllables for far listeners", () => {
   const world = setup();
   submitMessage(world, "speaker", "opening words");
   submitMessage(world, "speaker", "second");
@@ -133,7 +134,7 @@ Deno.test("the feed says a message is queued and counts syllables for far listen
   assertEquals(later.syllables, syllableCount("second"));
 });
 
-Deno.test("typing and queued both show the thought icon", () => {
+test("typing and queued both show the thought icon", () => {
   const world = setup();
   world.players.speaker.typing = true;
   assertEquals(chatView(world, "listener", new Map())[0].typing, true);
@@ -145,7 +146,7 @@ Deno.test("typing and queued both show the thought icon", () => {
   assertEquals(record.typing, undefined);
 });
 
-Deno.test("only started bubbles count toward MAX_BUBBLES, and the queue is bounded", () => {
+test("only started bubbles count toward MAX_BUBBLES, and the queue is bounded", () => {
   const world = setup();
   for (let i = 0; i < MAX_QUEUED + MAX_BUBBLES + 4; i++) {
     submitMessage(world, "speaker", `m${i}`);
@@ -165,7 +166,7 @@ Deno.test("only started bubbles count toward MAX_BUBBLES, and the queue is bound
   assert(started.length <= MAX_BUBBLES);
 });
 
-Deno.test("receiveChat turns startTick into a local startAt that stays fixed", () => {
+test("receiveChat turns startTick into a local startAt that stays fixed", () => {
   const incoming = [{
     id: "a",
     x: 0,
@@ -182,7 +183,7 @@ Deno.test("receiveChat turns startTick into a local startAt that stays fixed", (
   assertEquals(liveBubbleItems(again[0], 1300)[0].startAt, 500);
 });
 
-Deno.test("wire validates startTick, queued, and syllables", () => {
+test("wire validates startTick, queued, and syllables", () => {
   const packet = {
     type: "chat",
     attempt: "attempt",
@@ -229,7 +230,7 @@ Deno.test("wire validates startTick, queued, and syllables", () => {
   ) assertEquals(decode(bad), null);
 });
 
-Deno.test("the hearing log takes a message only when it starts", () => {
+test("the hearing log takes a message only when it starts", () => {
   const world = setup();
   const log = createHearingLog();
   const bands = new Map();
@@ -249,7 +250,7 @@ Deno.test("the hearing log takes a message only when it starts", () => {
   assertEquals(log.lines.map((line) => line.text), ["first", "second"]);
 });
 
-Deno.test("a 240-character message queues ordered pieces as one waiting message", () => {
+test("a 240-character message queues ordered pieces as one waiting message", () => {
   const world = setup();
   const text = "x".repeat(240);
   assert(submitMessage(world, "speaker", text));
@@ -281,7 +282,7 @@ Deno.test("a 240-character message queues ordered pieces as one waiting message"
   );
 });
 
-Deno.test("the host refuses over-limit messages and applies the same split to guest actions", async () => {
+test("the host refuses over-limit messages and applies the same split to guest actions", async () => {
   const { decodeControl } = await import("../../src/shared/control-wire.js");
   const world = setup();
   const guestText = "word, ".repeat(40);

@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals, assertThrows } from "@std/assert";
 import {
   encodeArrowMask,
@@ -39,15 +40,16 @@ const mask = {
   ]),
 };
 
-Deno.test("serialized arrow masks preserve exact bytes and reject invalid input", () => {
+test("serialized arrow masks preserve exact bytes and reject invalid input", () => {
   assertEquals(parseArrowMask({ ...mask, data: Array.from(mask.data) }), mask);
   for (
-    const data of [[256, 0, 0, 255], [-1, 0, 0, 255], [0.5, 0, 0, 255], [
-      "0",
-      0,
-      0,
-      255,
-    ], [0]]
+    const data of [
+      [256, 0, 0, 255],
+      [-1, 0, 0, 255],
+      [0.5, 0, 0, 255],
+      ["0", 0, 0, 255],
+      [0],
+    ]
   ) {
     assertThrows(
       () => parseArrowMask({ width: 1, height: 1, data }),
@@ -61,7 +63,7 @@ Deno.test("serialized arrow masks preserve exact bytes and reject invalid input"
   );
 });
 
-Deno.test("arrow mask roles recolor exactly and transparent pixels remain transparent", () => {
+test("arrow mask roles recolor exactly and transparent pixels remain transparent", () => {
   const before = mask.data.slice();
   const result = recolorArrowMask(mask, palette);
   assertEquals(Array.from(result.data), [
@@ -92,12 +94,11 @@ Deno.test("arrow mask roles recolor exactly and transparent pixels remain transp
     new Uint8ClampedArray([...mask.data.slice(0, 16), 0, 0, 0, 0]),
   );
 });
-Deno.test("arrow palettes permit any colors and combine palette alpha with mask coverage", () => {
-  const result = recolorArrowMask({
-    width: 1,
-    height: 1,
-    data: new Uint8ClampedArray([170, 170, 170, 128]),
-  }, { ...palette, body: "#12ABEF80" });
+test("arrow palettes permit any colors and combine palette alpha with mask coverage", () => {
+  const result = recolorArrowMask(
+    { width: 1, height: 1, data: new Uint8ClampedArray([170, 170, 170, 128]) },
+    { ...palette, body: "#12ABEF80" },
+  );
   assertEquals(Array.from(result.data), [18, 171, 239, 64]);
   assertEquals(parseArrowPalette({ ...palette, body: "#ffffff00" })[2], [
     255,
@@ -106,7 +107,7 @@ Deno.test("arrow palettes permit any colors and combine palette alpha with mask 
     0,
   ]);
 });
-Deno.test("arrow mask export refuses unmapped art colors and ambiguous source roles", () => {
+test("arrow mask export refuses unmapped art colors and ambiguous source roles", () => {
   assertThrows(
     () =>
       encodeArrowMask({
@@ -121,12 +122,15 @@ Deno.test("arrow mask export refuses unmapped art colors and ambiguous source ro
     TypeError,
   );
 });
-Deno.test("invalid palette colors and corrupted mask shades fail explicitly", () => {
+test("invalid palette colors and corrupted mask shades fail explicitly", () => {
   for (
-    const bad of [null, [], {}, { ...palette, body: "red" }, {
-      ...palette,
-      body: "#12345z",
-    }]
+    const bad of [
+      null,
+      [],
+      {},
+      { ...palette, body: "red" },
+      { ...palette, body: "#12345z" },
+    ]
   ) assertThrows(() => parseArrowPalette(bad), TypeError);
   for (const data of [[86, 86, 86, 255], [85, 84, 85, 255]]) {
     assertThrows(() =>

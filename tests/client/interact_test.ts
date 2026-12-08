@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import type { Context } from "../../src/client/context.js";
 import { interact } from "../../src/client/interact.js";
@@ -112,7 +113,7 @@ function fixture(guest = false) {
   };
 }
 
-Deno.test("interact picks up a single stack before placing or mining, without a grid", () => {
+test("interact picks up a single stack before placing or mining, without a grid", () => {
   for (const held of ["pickaxe", "stone"]) {
     const f = fixture();
     if (held === "stone") {
@@ -134,7 +135,7 @@ Deno.test("interact picks up a single stack before placing or mining, without a 
   }
 });
 
-Deno.test("interact opens multiple stacks and confirms the selected kind", () => {
+test("interact opens multiple stacks and confirms the selected kind", () => {
   const f = fixture();
   dropItem(f.world, EAST, "stone", 1);
   dropItem(f.world, EAST, "coal", 2);
@@ -154,7 +155,7 @@ Deno.test("interact opens multiple stacks and confirms the selected kind", () =>
   assertEquals(f.lines, ["Picked up coal ×2"]);
 });
 
-Deno.test("a guest spoken sale is silent until the host confirms it", () => {
+test("a guest spoken sale is silent until the host confirms it", () => {
   const f = fixture(true);
   const played: string[][] = [];
   talkRequest(
@@ -176,7 +177,7 @@ Deno.test("a guest spoken sale is silent until the host confirms it", () => {
   assertEquals(f.sounds, []);
 });
 
-Deno.test("interact sends the guest's selected grid kind and hides the request", () => {
+test("interact sends the guest's selected grid kind and hides the request", () => {
   const f = fixture(true);
   f.scene.itemFeed = [{
     ...EAST,
@@ -190,7 +191,7 @@ Deno.test("interact sends the guest's selected grid kind and hides the request",
   assert(f.ctx.pickupGrid.requested.has("coal"));
 });
 
-Deno.test("interact confirms the bag and shop before acting on terrain", () => {
+test("interact confirms the bag and shop before acting on terrain", () => {
   const f = fixture();
   f.ctx.bag.isOpen = true;
   f.act();
@@ -201,7 +202,7 @@ Deno.test("interact confirms the bag and shop before acting on terrain", () => {
   assertEquals(miningActions(f.world).size, 0);
 });
 
-Deno.test("interact opens the shop from a neighbor of Ulgar before picking up on its tile", () => {
+test("interact opens the shop from a neighbor of Ulgar before picking up on its tile", () => {
   const f = fixture();
   addTrader(f.world, SHOP_TILE);
   Object.assign(f.player, {
@@ -221,7 +222,7 @@ Deno.test("interact opens the shop from a neighbor of Ulgar before picking up on
   assertEquals(droppedAt(f.world, SHOP_TILE), [{ kind: "coal", count: 1 }]);
 });
 
-Deno.test("interact does nothing without a player, during chat, or in the menu", () => {
+test("interact does nothing without a player, during chat, or in the menu", () => {
   for (const blocked of ["player", "chat", "menu"]) {
     const f = fixture(true);
     if (blocked === "player") delete f.world.players.self;
@@ -233,7 +234,7 @@ Deno.test("interact does nothing without a player, during chat, or in the menu",
   }
 });
 
-Deno.test("interact reports master view and an invalid view level without acting", () => {
+test("interact reports master view and an invalid view level without acting", () => {
   const f = fixture(true);
   f.scene.viewMode = "master";
   f.act();
@@ -245,7 +246,7 @@ Deno.test("interact reports master view and an invalid view level without acting
   assertEquals(f.messages, []);
 });
 
-Deno.test("the shop closes when the player leaves reach of the NPC it talks to, not any trader", () => {
+test("the shop closes when the player leaves reach of the NPC it talks to, not any trader", () => {
   const f = fixture();
   const other = addTrader(f.world, { x: 9, y: 9, z: 1 }, "npc-other");
   const shop = createShopPanel({ talk: () => {}, flash: () => {} });

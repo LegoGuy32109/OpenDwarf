@@ -1,7 +1,7 @@
 // Build the item sprite sheet `public/assets/items.png` and the breaking
 // decal sheet `public/assets/cracks.png`.
 //
-// deno run --allow-run --allow-read --allow-write scripts/make-item-sheet.ts
+// bun scripts/make-item-sheet.ts
 //
 // The sheet is one column of 16×16 frames, in the order of `ITEM_KINDS` in
 // src/shared/items.js: stone, coal, iron ore, gold ore, lapis, redstone,
@@ -11,6 +11,7 @@
 // Excalibur's ten destroy stages, art/excalibur/block/destroy_stage_0-9.png.
 // Needs ImageMagick (`magick`).
 
+import { runCommand } from "./run-command.ts";
 import { ITEM_KINDS } from "../src/shared/items.js";
 
 const SIZE = 16;
@@ -38,10 +39,13 @@ const EXCALIBUR_ITEMS: Record<string, string> = {
 };
 /** Paste an art file into a kind's frame; `extra` are magick options applied to it. */
 async function paste(kind: string, file: string, extra: string[] = []) {
-  const read = await new Deno.Command("magick", {
-    args: [`art/excalibur/item/${file}`, ...extra, "-depth", "8", "rgba:-"],
-    stdout: "piped",
-  }).output();
+  const read = await runCommand("magick", [
+    `art/excalibur/item/${file}`,
+    ...extra,
+    "-depth",
+    "8",
+    "rgba:-",
+  ], { stdout: "pipe" });
   if (!read.success) throw new Error(`magick failed on ${file}`);
   sheet.set(read.stdout, frameOf(kind) * SIZE * SIZE * 4);
 }
@@ -51,21 +55,14 @@ for (const [kind, file] of Object.entries(EXCALIBUR_ITEMS)) {
 // The coin for now: the emerald, its hue turned to gold.
 await paste("coin", "emerald.png", ["-modulate", "115,120,50"]);
 
-const encode = await new Deno.Command("magick", {
-  args: [
-    "-size",
-    `${SIZE}x${SIZE * FRAMES}`,
-    "-depth",
-    "8",
-    "rgba:-",
-    "public/assets/items.png",
-  ],
-  stdin: "piped",
-}).spawn();
-const writer = encode.stdin.getWriter();
-await writer.write(sheet);
-await writer.close();
-const status = await encode.status;
+const status = await runCommand("magick", [
+  "-size",
+  `${SIZE}x${SIZE * FRAMES}`,
+  "-depth",
+  "8",
+  "rgba:-",
+  "public/assets/items.png",
+], { input: sheet });
 if (!status.success) throw new Error("magick failed");
 console.log(`Wrote public/assets/items.png (${FRAMES} frames)`);
 
@@ -73,15 +70,13 @@ const stages = Array.from(
   { length: 10 },
   (_, n) => `art/excalibur/block/destroy_stage_${n}.png`,
 );
-const cracks = await new Deno.Command("magick", {
-  args: [
-    ...stages,
-    "-background",
-    "none",
-    "-append",
-    "+repage",
-    "PNG32:public/assets/cracks.png",
-  ],
-}).output();
+const cracks = await runCommand("magick", [
+  ...stages,
+  "-background",
+  "none",
+  "-append",
+  "+repage",
+  "PNG32:public/assets/cracks.png",
+]);
 if (!cracks.success) throw new Error("magick failed on the destroy stages");
 console.log("Wrote public/assets/cracks.png (10 frames)");

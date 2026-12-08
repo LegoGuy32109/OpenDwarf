@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
 import {
   type DeployCommands,
@@ -27,7 +28,7 @@ function stubs(over: Partial<DeployCommands> = {}) {
       const result: DeployResult = {
         success: true,
         code: 0,
-        stdout: 'log line\n{"revisionId":"rev-42","productionUrl":"https://x"}',
+        stdout: '{"deployment":{"id":"dpl_rev42","url":"https://x"}}',
       };
       return Promise.resolve(result);
     },
@@ -37,24 +38,24 @@ function stubs(over: Partial<DeployCommands> = {}) {
   return { commands, store, calls };
 }
 
-const real = { dryRun: false, note: "first", hasToken: true };
+const real = { dryRun: false, note: "first" };
 
-Deno.test("a clean tree with no pending migration deploys and records", async () => {
+test("a clean tree with no pending migration deploys and records", async () => {
   const { commands, store, calls } = stubs();
   const lines = await runShellDeploy(commands, real);
   assertEquals(calls.length, 1);
   assertStringIncludes(calls[0], "--prod");
-  assertStringIncludes(calls[0], "--app opendwarf");
-  assertStringIncludes(lines.join("\n"), "rev-42");
+  assertStringIncludes(calls[0], "--project opendwarf");
+  assertStringIncludes(lines.join("\n"), "dpl_rev42");
   assertEquals(await store.listShellDeploys(), [{
     commit: COMMIT,
-    denoRevision: "rev-42",
+    denoRevision: "dpl_rev42",
     at: 1000,
     note: "first",
   }]);
 });
 
-Deno.test("a dirty tree is refused before anything runs", async () => {
+test("a dirty tree is refused before anything runs", async () => {
   const { commands, store, calls } = stubs({
     dirtyFiles: () => Promise.resolve([" M main.ts"]),
   });
@@ -67,7 +68,7 @@ Deno.test("a dirty tree is refused before anything runs", async () => {
   assertEquals(await store.listShellDeploys(), []);
 });
 
-Deno.test("a pending production migration is refused and named", async () => {
+test("a pending production migration is refused and named", async () => {
   const { commands, store, calls } = stubs({
     pendingProductionMigrations: () => Promise.resolve(["002_next.sql"]),
   });
@@ -81,18 +82,7 @@ Deno.test("a pending production migration is refused and named", async () => {
   assertEquals(await store.listShellDeploys(), []);
 });
 
-Deno.test("a real deploy without a token is refused; a dry run needs none", async () => {
-  const { commands, calls } = stubs();
-  await assertRejects(
-    () => runShellDeploy(commands, { ...real, hasToken: false }),
-    DeployRefused,
-    "DENO_DEPLOY_TOKEN",
-  );
-  await runShellDeploy(commands, { ...real, dryRun: true, hasToken: false });
-  assertEquals(calls, []);
-});
-
-Deno.test("a failed deploy records nothing", async () => {
+test("a failed deploy records nothing", async () => {
   const { commands, store } = stubs({
     deploy: () => Promise.resolve({ success: false, code: 1, stdout: "boom" }),
   });
@@ -100,16 +90,20 @@ Deno.test("a failed deploy records nothing", async () => {
   assertEquals(await store.listShellDeploys(), []);
 });
 
-Deno.test("a deploy without a revision id records nothing", async () => {
+test("a deploy without a revision id records nothing", async () => {
   const { commands, store } = stubs({
     deploy: () =>
       Promise.resolve({ success: true, code: 0, stdout: "not json" }),
   });
-  await assertRejects(() => runShellDeploy(commands, real), Error, "revision");
+  await assertRejects(
+    () => runShellDeploy(commands, real),
+    Error,
+    "deployment ID",
+  );
   assertEquals(await store.listShellDeploys(), []);
 });
 
-Deno.test("a dry run lists the upload and runs and records nothing", async () => {
+test("a dry run lists the upload and runs and records nothing", async () => {
   const { commands, store, calls } = stubs();
   const text = (await runShellDeploy(commands, { ...real, dryRun: true }))
     .join("\n");
@@ -122,7 +116,7 @@ Deno.test("a dry run lists the upload and runs and records nothing", async () =>
   assertEquals(await store.listShellDeploys(), []);
 });
 
-Deno.test("a dry run still refuses a dirty tree", async () => {
+test("a dry run still refuses a dirty tree", async () => {
   const { commands } = stubs({
     dirtyFiles: () => Promise.resolve(["?? x"]),
   });
@@ -132,7 +126,7 @@ Deno.test("a dry run still refuses a dirty tree", async () => {
   );
 });
 
-Deno.test("exclude entries match prefixes and patterns", () => {
+test("exclude entries match prefixes and patterns", () => {
   const excludes = ["tests", ".env.*", "./docs/"];
   assertEquals(isExcluded("tests/e2e/a.ts", excludes), true);
   assertEquals(isExcluded(".env.prod", excludes), true);
@@ -141,15 +135,15 @@ Deno.test("exclude entries match prefixes and patterns", () => {
   assertEquals(isExcluded("src/a.ts", excludes), false);
 });
 
-Deno.test("deploy output parsing reads the last JSON line", () => {
-  assertEquals(parseDeployOutput('x\n{"revisionId":"r1"}'), {
-    revisionId: "r1",
+test("deploy output parsing reads the JSON response", () => {
+  assertEquals(parseDeployOutput('{"id":"dpl_r1"}'), {
+    revisionId: "dpl_r1",
     productionUrl: undefined,
   });
   assertEquals(parseDeployOutput("nope"), {});
 });
 
-Deno.test("a missing .env.prod refuses a deploy and only notes it in a dry run", async () => {
+test("a missing .env.prod refuses a deploy and only notes it in a dry run", async () => {
   const { commands } = stubs({
     pendingProductionMigrations: () => Promise.resolve(null),
   });

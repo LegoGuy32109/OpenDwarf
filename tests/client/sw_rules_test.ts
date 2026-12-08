@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 
 await import("../../public/js/sw-main.js");
@@ -28,7 +29,7 @@ const rules = (globalThis as unknown as {
 const ORIGIN = "https://od.joshhale.me";
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 
-Deno.test("first-visit bootstrap keeps the sender's page and local build files only", () => {
+test("first-visit bootstrap keeps the sender's page and local build files only", () => {
   const page = `${ORIGIN}/?harness=1`;
   const plan = rules.bootstrapPlan(page, {
     type: "cache-build",
@@ -56,7 +57,7 @@ Deno.test("first-visit bootstrap keeps the sender's page and local build files o
   });
 });
 
-Deno.test("remote bootstrap preserves the resolved page and one immutable build root", () => {
+test("remote bootstrap preserves the resolved page and one immutable build root", () => {
   const page = `${ORIGIN}/b/demo/?seed=offline`;
   const root = `https://cdn.jsdelivr.net/gh/LegoGuy32109/OpenDwarf@${SHA}/`;
   assertEquals(
@@ -88,7 +89,7 @@ Deno.test("remote bootstrap preserves the resolved page and one immutable build 
   );
 });
 
-Deno.test("bootstrap rejects foreign pages, non-game routes and mutable build bases", () => {
+test("bootstrap rejects foreign pages, non-game routes and mutable build bases", () => {
   const page = `${ORIGIN}/`;
   const message = { type: "cache-build", page, base: page, files: [] };
   for (
@@ -113,7 +114,7 @@ Deno.test("bootstrap rejects foreign pages, non-game routes and mutable build ba
   ) assertEquals(rules.bootstrapPlan(client, data, ORIGIN), null);
 });
 
-Deno.test("bootstrap accepts bare preview URLs and their host/join routes", () => {
+test("bootstrap accepts bare preview URLs and their host/join routes", () => {
   for (
     const path of [
       "/b/local",
@@ -138,7 +139,7 @@ Deno.test("bootstrap accepts bare preview URLs and their host/join routes", () =
   }
 });
 
-Deno.test("a bare preview client may bootstrap only its exact canonical alias", () => {
+test("a bare preview client may bootstrap only its exact canonical alias", () => {
   const client = `${ORIGIN}/b/demo?seed=one`;
   const message = {
     type: "cache-build",
@@ -166,7 +167,7 @@ Deno.test("a bare preview client may bootstrap only its exact canonical alias", 
   );
 });
 
-Deno.test("a resolved preview document retains its loaded commit and files base", () => {
+test("a resolved preview document retains its loaded commit and files base", () => {
   const base =
     `https://cdn.jsdelivr.net/gh/LegoGuy32109/OpenDwarf@${SHA}/public/`;
   const html = (commit: string, files = base) =>
@@ -185,13 +186,13 @@ Deno.test("a resolved preview document retains its loaded commit and files base"
   );
 });
 
-Deno.test("a build's files go in a cache named for its commit", () => {
+test("a build's files go in a cache named for its commit", () => {
   assertEquals(rules.buildCacheName(SHA), `od-build-${SHA}`);
   assertEquals(rules.buildCacheName(""), "od-build-local");
   assertEquals(rules.buildCacheName("local"), "od-build-local");
 });
 
-Deno.test("only a build's own files are build files", () => {
+test("only a build's own files are build files", () => {
   const jsd =
     `https://cdn.jsdelivr.net/gh/LegoGuy32109/OpenDwarf@${SHA}/public/`;
   assertEquals(rules.buildCommitOf(`${jsd}js/app.js`, ORIGIN), SHA);
@@ -213,7 +214,7 @@ Deno.test("only a build's own files are build files", () => {
   assertEquals(rules.buildCommitOf("not a url", ORIGIN), null);
 });
 
-Deno.test("media is the shell's /media path", () => {
+test("media is the shell's /media path", () => {
   assertEquals(
     rules.isMedia(`${ORIGIN}/media/music/a.ogg?v=1f2e`, ORIGIN),
     true,
@@ -222,7 +223,7 @@ Deno.test("media is the shell's /media path", () => {
   assertEquals(rules.isMedia("https://x.example/media/a.ogg", ORIGIN), false);
 });
 
-Deno.test("the worker keeps the newest three build caches", () => {
+test("the worker keeps the newest three build caches", () => {
   const names = [
     "od-media",
     "od-build-a",
@@ -252,7 +253,7 @@ Deno.test("the worker keeps the newest three build caches", () => {
   );
 });
 
-Deno.test("a Range header reads against the body's size", () => {
+test("a Range header reads against the body's size", () => {
   assertEquals(rules.parseRange("bytes=0-3", 10), { start: 0, end: 3 });
   assertEquals(rules.parseRange("bytes=4-", 10), { start: 4, end: 9 });
   assertEquals(rules.parseRange("bytes=8-99", 10), { start: 8, end: 9 });
@@ -265,7 +266,7 @@ Deno.test("a Range header reads against the body's size", () => {
   assertEquals(rules.parseRange(null, 10), null);
 });
 
-Deno.test("a cached file answers a Range with 206 and Content-Range", async () => {
+test("a cached file answers a Range with 206 and Content-Range", async () => {
   const body = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   const cached = () =>
     new Response(body, { headers: { "content-type": "audio/ogg" } });

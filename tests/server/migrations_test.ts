@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals, assertThrows } from "@std/assert";
 import {
   migrateDatabase,
@@ -37,7 +38,7 @@ function fakeDb() {
   return { db, ledger, statements };
 }
 
-Deno.test("migration files are numbered and in order", async () => {
+test("migration files are numbered and in order", async () => {
   const history = await migrationHistory();
   assertEquals(history.length > 0, true);
   assertEquals(history[0].version, "001_initial.sql");
@@ -50,7 +51,7 @@ Deno.test("migration files are numbered and in order", async () => {
   }
 });
 
-Deno.test("migrating twice applies each migration once and records it", async () => {
+test("migrating twice applies each migration once and records it", async () => {
   const { db, ledger, statements } = fakeDb();
   const history = await migrationHistory();
   assertEquals(await migrateDatabase(db), history.map((m) => m.version));
@@ -68,7 +69,7 @@ Deno.test("migrating twice applies each migration once and records it", async ()
   );
 });
 
-Deno.test("an applied migration that changed is refused", () => {
+test("an applied migration that changed is refused", () => {
   const history: Migration[] = [{
     version: "001_a.sql",
     sql: "x",

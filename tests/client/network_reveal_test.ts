@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { revealPeerChanges } from "../../src/client/network-reveal.js";
 import { createAuthoredWorld } from "../../src/shared/authored-terrain.js";
@@ -12,7 +13,7 @@ import { entityView } from "../../src/shared/view.js";
 import { createVisibility, tileKey } from "../../src/shared/visibility.js";
 import { addPlayer } from "../../src/shared/world.js";
 
-Deno.test("a snapshot before the tile drain cannot keep a stationary guest's old sight", () => {
+test("a snapshot before the tile drain cannot keep a stationary guest's old sight", () => {
   const world = createAuthoredWorld();
   for (let z = 0; z <= 7; z++) {
     for (let y = 0; y < 16; y++) writeTile(world, 8, y, z, STONE);
@@ -46,7 +47,7 @@ Deno.test("a snapshot before the tile drain cannot keep a stationary guest's old
   assert(guest.sight.visible.has(beyondWall));
 });
 
-Deno.test("out-of-sight changes keep entity memory and cached sight", () => {
+test("out-of-sight changes keep entity memory and cached sight", () => {
   const guest = {
     mode: "entity" as const,
     sight: { ...createVisibility(), sample: "7,8,0" },

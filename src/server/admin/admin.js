@@ -349,3 +349,5 @@ async function refresh() {
 
 await refresh();
 setInterval(refresh, REFRESH_MS);
+
+export {};

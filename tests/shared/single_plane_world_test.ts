@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals, assertThrows } from "@std/assert";
 import { authoredRecipe, roomRecipe } from "../../src/shared/world-recipes.js";
 import { buildWorld, worldBuilder } from "../../src/shared/world-builder.js";
@@ -25,7 +26,7 @@ function field() {
     .spawn({ x: 7, y: 7, z: PLAY_Z }).build().world;
 }
 
-Deno.test("all playable recipes carry the plane through JSON replay and safe spawns", () => {
+test("all playable recipes carry the plane through JSON replay and safe spawns", () => {
   for (
     const definition of [
       roomRecipe(),
@@ -67,7 +68,7 @@ Deno.test("all playable recipes carry the plane through JSON replay and safe spa
   );
 });
 
-Deno.test("continuous and legacy movement refuse climbs and retain blocked facing", () => {
+test("continuous and legacy movement refuse climbs and retain blocked facing", () => {
   for (const free of [false, true]) {
     const world = field();
     const player = addPlayer(world, "self", { x: 7, y: 7, z: 7 });
@@ -100,7 +101,7 @@ Deno.test("continuous and legacy movement refuse climbs and retain blocked facin
   }
 });
 
-Deno.test("planar movement refuses unsupported ground instead of descending", () => {
+test("planar movement refuses unsupported ground instead of descending", () => {
   const world = field();
   const player = enableLocomotion(addPlayer(world, "self"));
   // Corrupt a fixture directly to exercise a missing support tile. Gameplay writes refuse it.
@@ -110,7 +111,7 @@ Deno.test("planar movement refuses unsupported ground instead of descending", ()
   assertEquals(player.z, PLAY_Z);
 });
 
-Deno.test("plane targeting uses retained facing and reach refuses floor, air and closed corners", () => {
+test("plane targeting uses retained facing and reach refuses floor, air and closed corners", () => {
   const world = field();
   const player = addPlayer(world, "self");
   assertEquals(highlightedTile(player, { x: 0, y: 0 }, PLAY_Z, world), {
@@ -136,7 +137,7 @@ Deno.test("plane targeting uses retained facing and reach refuses floor, air and
   assert(pathReach(world, player, { x: 8, y: 8, z: PLAY_Z }));
 });
 
-Deno.test("permanent floor refuses edits and planar edits replay after chunk unload", () => {
+test("permanent floor refuses edits and planar edits replay after chunk unload", () => {
   const { world } = buildWorld(roomRecipe());
   const chunk = ensureChunk(world, 4, -2);
   const x = 4 * 16 + 3, y = -2 * 16 + 7;
@@ -152,7 +153,7 @@ Deno.test("permanent floor refuses edits and planar edits replay after chunk unl
   assertEquals(ensureChunk(world, 4, -2), edited);
 });
 
-Deno.test("cave seams match the global field on both sides including negative chunks", () => {
+test("cave seams match the global field on both sides including negative chunks", () => {
   const { world } = buildWorld(roomRecipe(91));
   for (const cx of [-3, -1, 3]) {
     ensureChunk(world, cx, -3);
@@ -168,7 +169,7 @@ Deno.test("cave seams match the global field on both sides including negative ch
   }
 });
 
-Deno.test("NPC and player simulation input remain on the plane", () => {
+test("NPC and player simulation input remain on the plane", () => {
   const sim = createSimulation(
     authoredRecipe(32, { npc: true, generator: true }),
   );
@@ -185,7 +186,7 @@ Deno.test("NPC and player simulation input remain on the plane", () => {
   assert(sim.world.players["npc-corner"].facing);
 });
 
-Deno.test("host and prediction using shared movement agree after chunk data transport", () => {
+test("host and prediction using shared movement agree after chunk data transport", () => {
   const host = field();
   writeTile(host, 8, 7, PLAY_Z, STONE);
   const guest: import("../../src/shared/world.js").World = {
@@ -211,7 +212,7 @@ Deno.test("host and prediction using shared movement agree after chunk data tran
   }
 });
 
-Deno.test("varied seeds connect spawn to at least 96 cells beyond its shell", () => {
+test("varied seeds connect spawn to at least 96 cells beyond its shell", () => {
   for (const seed of [0, 1, 5, 17, 91, 2026, 0xffffffff]) {
     const { world } = buildWorld(roomRecipe(seed));
     for (let cy = -3; cy <= 5; cy++) {

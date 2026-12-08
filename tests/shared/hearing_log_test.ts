@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { chatView } from "../../src/shared/chat.js";
 import {
@@ -11,7 +12,7 @@ import { createFixtureWorld as createWorld } from "../../src/shared/world-builde
 
 const nameOf = (id: string) => id;
 
-Deno.test("hearing log keeps messages inside hearing range and drops the rest", () => {
+test("hearing log keeps messages inside hearing range and drops the rest", () => {
   const world = createWorld();
   addPlayer(world, "listener", { x: 0, y: 0, z: 0 });
   addPlayer(world, "near", { x: 3, y: 0, z: 0 });
@@ -28,7 +29,7 @@ Deno.test("hearing log keeps messages inside hearing range and drops the rest", 
   ]);
 });
 
-Deno.test("hearing log records a message once while its bubble stays active", () => {
+test("hearing log records a message once while its bubble stays active", () => {
   const world = createWorld();
   addPlayer(world, "listener", { x: 0, y: 0, z: 0 });
   addPlayer(world, "near", { x: 3, y: 0, z: 0 });
@@ -43,7 +44,7 @@ Deno.test("hearing log records a message once while its bubble stays active", ()
   assertEquals(log.lines.map((line) => line.text), ["hello", "again"]);
 });
 
-Deno.test("a speaker who walks out of range is not logged until in range", () => {
+test("a speaker who walks out of range is not logged until in range", () => {
   const world = createWorld();
   addPlayer(world, "listener", { x: 0, y: 0, z: 0 });
   const speaker = addPlayer(world, "speaker", { x: 9, y: 0, z: 0 });
@@ -57,7 +58,7 @@ Deno.test("a speaker who walks out of range is not logged until in range", () =>
   assertEquals(log.lines.map((line) => line.text), ["psst"]);
 });
 
-Deno.test("system lines share the log, are trimmed, and the log is bounded", () => {
+test("system lines share the log, are trimmed, and the log is bounded", () => {
   const log = createHearingLog();
   addSystemLine(log, "  Ada   joined ");
   addSystemLine(log, "   ");
@@ -67,7 +68,7 @@ Deno.test("system lines share the log, are trimmed, and the log is bounded", () 
   assertEquals(log.lines.at(-1)?.text, `n${HEARING_LOG_LIMIT + 4}`);
 });
 
-Deno.test("hearing log keeps every stacked message that arrives in one update", () => {
+test("hearing log keeps every stacked message that arrives in one update", () => {
   const world = createWorld();
   addPlayer(world, "listener", { x: 1, y: 1, z: 0 });
   addPlayer(world, "near", { x: 2, y: 1, z: 0 });
@@ -80,7 +81,7 @@ Deno.test("hearing log keeps every stacked message that arrives in one update", 
   assertEquals(log.lines.map((line) => line.text), ["first", "second"]);
 });
 
-Deno.test("hearing log joins ordered pieces into one line as they start", () => {
+test("hearing log joins ordered pieces into one line as they start", () => {
   const world = createWorld();
   addPlayer(world, "listener", { x: 0, y: 0, z: 0 });
   addPlayer(world, "speaker", { x: 2, y: 0, z: 0 });
@@ -98,7 +99,7 @@ Deno.test("hearing log joins ordered pieces into one line as they start", () => 
   assertEquals(log.lines[0].text, text);
 });
 
-Deno.test("hearing log removes inserted hyphens but keeps authored hyphens", () => {
+test("hearing log removes inserted hyphens but keeps authored hyphens", () => {
   const world = createWorld();
   addPlayer(world, "listener", { x: 0, y: 0, z: 0 });
   addPlayer(world, "speaker", { x: 2, y: 0, z: 0 });
@@ -112,7 +113,7 @@ Deno.test("hearing log removes inserted hyphens but keeps authored hyphens", () 
   assertEquals(log.lines[0].text, text);
 });
 
-Deno.test("hearing log resumes a message after an unheard gap", () => {
+test("hearing log resumes a message after an unheard gap", () => {
   const world = createWorld();
   const listener = addPlayer(world, "listener", { x: 0, y: 0, z: 0 });
   addPlayer(world, "speaker", { x: 2, y: 0, z: 0 });
@@ -136,7 +137,7 @@ Deno.test("hearing log resumes a message after an unheard gap", () => {
   assertEquals(log.lines[0].text, audible);
 });
 
-Deno.test("incomplete hearing groups stay bounded and leave no evicted lines retained", () => {
+test("incomplete hearing groups stay bounded and leave no evicted lines retained", () => {
   const log = createHearingLog();
   const feed = Array.from({ length: 1000 }, (_, index) => ({
     id: `speaker-${index}`,

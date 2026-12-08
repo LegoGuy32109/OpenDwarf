@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals, assertThrows } from "@std/assert";
 import {
   CHUNK_CELLS,
@@ -48,7 +49,7 @@ import {
   MAX_PACKET_BYTES,
 } from "../../src/shared/wire.js";
 
-Deno.test("chunk addressing floors negative coordinates and respects borders", () => {
+test("chunk addressing floors negative coordinates and respects borders", () => {
   const cases: [number, number, number][] = [
     [0, 0, 0],
     [15, 0, 15],
@@ -74,7 +75,7 @@ Deno.test("chunk addressing floors negative coordinates and respects borders", (
   }
 });
 
-Deno.test("a tile in a missing chunk reads as stone and a write creates the chunk", () => {
+test("a tile in a missing chunk reads as stone and a write creates the chunk", () => {
   const world = createWorld();
   assertEquals(readTile(world, 40, -40, 3), STONE);
   assert(isSolid(world, 40, -40, 3));
@@ -93,7 +94,7 @@ Deno.test("a tile in a missing chunk reads as stone and a write creates the chun
   assertThrows(() => writeTile(world, 0, 0, 0, 256), RangeError);
 });
 
-Deno.test("levels outside the chunk read as before: below is stone, above is open air", () => {
+test("levels outside the chunk read as before: below is stone, above is open air", () => {
   const world = createAuthoredWorld();
   assertEquals(readTile(world, 3, 3, -1), STONE);
   assertEquals(readTile(world, 3, 3, 8), OPEN);
@@ -102,7 +103,7 @@ Deno.test("levels outside the chunk read as before: below is stone, above is ope
   assert(isSolid(world, 16, 3, 8), "above a missing chunk is still stone");
 });
 
-Deno.test("the generator hook creates a missing chunk once", () => {
+test("the generator hook creates a missing chunk once", () => {
   const world = createWorld();
   const calls: string[] = [];
   world.generateChunk = (cx, cy) => {
@@ -125,7 +126,7 @@ Deno.test("the generator hook creates a missing chunk once", () => {
   assertThrows(() => ensureChunk(world, 9, 9), RangeError);
 });
 
-Deno.test("written tiles are reported once and cleared when drained", () => {
+test("written tiles are reported once and cleared when drained", () => {
   const world = createWorld();
   assertEquals(drainTileChanges(world), []);
   writeTile(world, 1, 1, 1, OPEN);
@@ -139,7 +140,7 @@ Deno.test("written tiles are reported once and cleared when drained", () => {
   assertEquals(drainTileChanges(world), []);
 });
 
-Deno.test("terrain extent covers the loaded chunks", () => {
+test("terrain extent covers the loaded chunks", () => {
   assertEquals(terrainExtent(createAuthoredWorld()), {
     minX: 0,
     minY: 0,
@@ -169,32 +170,25 @@ function openField(): World {
   return world;
 }
 
-Deno.test("movement crosses chunk borders in both directions and onto negative chunks", () => {
+test("movement crosses chunk borders in both directions and onto negative chunks", () => {
   const world = openField();
   const player = addPlayer(world, "self", { x: 14, y: 14, z: 1 });
-  let sequence = 0;
-  sequence = assertWalkRoute(world, [[1, 0, 15, 14], [1, 0, 16, 14], [
-    0,
-    1,
-    16,
-    15,
-  ], [
-    0,
-    1,
-    16,
-    16,
-  ]], sequence);
+  const sequence = assertWalkRoute(world, [
+    [1, 0, 15, 14],
+    [1, 0, 16, 14],
+    [0, 1, 16, 15],
+    [0, 1, 16, 16],
+  ], 0);
   player.x = 0;
   player.y = 0;
-  sequence = assertWalkRoute(world, [[-1, 0, -1, 0], [0, -1, -1, -1], [
-    -1,
-    -1,
-    -2,
-    -2,
-  ]], sequence);
+  assertWalkRoute(world, [
+    [-1, 0, -1, 0],
+    [0, -1, -1, -1],
+    [-1, -1, -2, -2],
+  ], sequence);
 });
 
-Deno.test("support and stairs work across a chunk border", () => {
+test("support and stairs work across a chunk border", () => {
   const world = openField();
   // A stair spans x 14 through 17: levels 1 through 4 rise over the border.
   for (let step = 0; step < 4; step++) {
@@ -222,7 +216,7 @@ Deno.test("support and stairs work across a chunk border", () => {
   assert(faller.z < 1, "lost support across the border drops the entity");
 });
 
-Deno.test("free movement collides with a wall on the far side of a chunk border", () => {
+test("free movement collides with a wall on the far side of a chunk border", () => {
   const world = openField();
   // Two levels high, so the entity cannot climb it.
   for (let y = 0; y < 16; y++) {
@@ -240,7 +234,7 @@ Deno.test("free movement collides with a wall on the far side of a chunk border"
   assert(player.x < 16.5, `stopped at the wall, x=${player.x}`);
 });
 
-Deno.test("line of sight and visibility reach across chunk borders", () => {
+test("line of sight and visibility reach across chunk borders", () => {
   const world = openField();
   assert(hasLineOfSight(world, { x: 10, y: 5, z: 1 }, { x: 25, y: 5, z: 1 }));
   assert(hasLineOfSight(world, { x: 10, y: 5, z: 1 }, { x: -5, y: -3, z: 1 }));
@@ -264,7 +258,7 @@ Deno.test("line of sight and visibility reach across chunk borders", () => {
   assert(!edgeSight.visible.has(tileKey(17, 7, 0)));
 });
 
-Deno.test("targets exist only inside loaded chunks", () => {
+test("targets exist only inside loaded chunks", () => {
   const world = openField();
   const player = addPlayer(world, "self", { x: 15, y: 5, z: 1 });
   assertEquals(adjacentTarget(player, { x: 1, y: 0 }, 1, world), {
@@ -276,7 +270,7 @@ Deno.test("targets exist only inside loaded chunks", () => {
   assertEquals(adjacentTarget(player, { x: 1, y: 0 }, 1, world), null);
 });
 
-Deno.test("a chunk survives the wire and bad chunks are rejected", () => {
+test("a chunk survives the wire and bad chunks are rejected", () => {
   const data = new Uint8Array(CHUNK_CELLS);
   for (let i = 0; i < data.length; i++) data[i] = (i * 7919) % 3;
   assertEquals(decodeChunk(encodeChunk(data)), data);
@@ -307,7 +301,7 @@ function noisyWorld(count: number): World {
 }
 
 for (const count of [4, 25]) {
-  Deno.test(`a state message with ${count} noisy chunks stays under the packet cap`, () => {
+  test(`a state message with ${count} noisy chunks stays under the packet cap`, () => {
     const world = noisyWorld(count);
     const sight = createVisibility();
     const remembered = new Map();
@@ -349,7 +343,7 @@ for (const count of [4, 25]) {
   });
 }
 
-Deno.test("a guest receives only the chunks it has seen", () => {
+test("a guest receives only the chunks it has seen", () => {
   const world = createAuthoredWorld(32);
   ensureChunk(world, -1, 0);
   ensureChunk(world, 9, 9);
@@ -362,7 +356,7 @@ Deno.test("a guest receives only the chunks it has seen", () => {
   assert(!keys.includes("9,9"), "a far chunk is never sent");
 });
 
-Deno.test("terrain extent is cached until a chunk is added or unloaded", () => {
+test("terrain extent is cached until a chunk is added or unloaded", () => {
   const world = createAuthoredWorld(32);
   const first = terrainExtent(world);
   assertEquals(terrainExtent(world), first);

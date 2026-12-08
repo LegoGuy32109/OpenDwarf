@@ -12,7 +12,7 @@ open the others when your ticket touches their area.
   and ICE credentials, and records labels, sessions, and telemetry in Turso. It
   is deployed rarely. A client change needs only a push (ADR 0004).
 - Browser code is plain JavaScript with JSDoc types and no build step. Server
-  code is Deno TypeScript.
+  code is Bun TypeScript.
 
 ## Where things are
 
@@ -55,8 +55,8 @@ open the others when your ticket touches their area.
 ## Commands
 
 ```sh
-deno task verify                      # fmt, lint, type check, unit tests
-PORT=81xx deno task e2e <spec files>  # browser tests on your own port
-EVIDENCE=1 PORT=81xx deno task e2e <spec>
-deno task evidence:publish <issue>-<slug> <files>
+bun run verify                      # fmt, lint, type check, unit tests
+PORT=81xx bun run e2e <spec files>  # browser tests on your own port
+EVIDENCE=1 PORT=81xx bun run e2e <spec>
+bun run evidence:publish <issue>-<slug> <files>
 ```

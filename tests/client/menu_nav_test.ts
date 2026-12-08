@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import {
   createMenuNav,
@@ -45,7 +46,7 @@ function fakeContext() {
   } as unknown as Parameters<typeof goBack>[0];
 }
 
-Deno.test("Back goes up one level: Settings to the menu, then to the world", () => {
+test("Back goes up one level: Settings to the menu, then to the world", () => {
   assertEquals(parentLevel("settings"), "menu");
   assertEquals(parentLevel("menu"), null);
   assertEquals(parentLevel("bag"), null);
@@ -64,7 +65,7 @@ Deno.test("Back goes up one level: Settings to the menu, then to the world", () 
   assertEquals([ctx.scene.menu, openLevel(ctx)], [false, null]);
 });
 
-Deno.test("Back from the bag, the shop, and the pickup grid returns to the world", () => {
+test("Back from the bag, the shop, and the pickup grid returns to the world", () => {
   const ctx = fakeContext();
   ctx.bag.toggle(true);
   assertEquals(openLevel(ctx), "bag");
@@ -80,7 +81,7 @@ Deno.test("Back from the bag, the shop, and the pickup grid returns to the world
   assertEquals(openLevel(ctx), null);
 });
 
-Deno.test("with no menu open, Back closes the hearing log, then opens the menu", () => {
+test("with no menu open, Back closes the hearing log, then opens the menu", () => {
   const ctx = fakeContext();
   ctx.ui.logOpen = true;
   goBack(ctx);
@@ -89,7 +90,7 @@ Deno.test("with no menu open, Back closes the hearing log, then opens the menu",
   assertEquals(ctx.scene.menu, true);
 });
 
-Deno.test("Back restores the parent menu's selection", () => {
+test("Back restores the parent menu's selection", () => {
   const ctx = fakeContext();
   const press = (id: string) => {
     if (id === "btn:settings") ctx.scene.menuPage = "settings";
@@ -110,7 +111,7 @@ Deno.test("Back restores the parent menu's selection", () => {
   assertEquals(menuRow(ctx), "resume");
 });
 
-Deno.test("X and Y replace the open menu or panel", () => {
+test("X and Y replace the open menu or panel", () => {
   const ctx = fakeContext();
   ctx.shop.open();
   toggleMenu(ctx);
@@ -121,7 +122,7 @@ Deno.test("X and Y replace the open menu or panel", () => {
   assertEquals(openLevel(ctx), null);
 });
 
-Deno.test("in Settings, I and K choose a row and J and L change its value", () => {
+test("in Settings, I and K choose a row and J and L change its value", () => {
   const ctx = fakeContext();
   const pressed: string[] = [];
   const press = (id: string) => pressed.push(id);
@@ -144,7 +145,7 @@ Deno.test("in Settings, I and K choose a row and J and L change its value", () =
   assertEquals(pressed.length, 3);
 });
 
-Deno.test("rows wrap, and a choice list stops at its ends", () => {
+test("rows wrap, and a choice list stops at its ends", () => {
   assertEquals(stepRow(0, 3, -1), 2);
   assertEquals(stepRow(2, 3, 1), 0);
   assertEquals(stepRow(1, 3, 1), 2);
@@ -157,7 +158,7 @@ Deno.test("rows wrap, and a choice list stops at its ends", () => {
   assertEquals(SETTINGS_ROWS.at(-1), "back");
 });
 
-Deno.test("settings changes name the button a value step presses", () => {
+test("settings changes name the button a value step presses", () => {
   const change = settingsChanges(
     {
       sizes: ["s", "m", "l"],
@@ -174,7 +175,7 @@ Deno.test("settings changes name the button a value step presses", () => {
   assertEquals(change.effects(1), "btn:effects:off");
 });
 
-Deno.test("an open menu takes the look keys but leaves ESDF walking", () => {
+test("an open menu takes the look keys but leaves ESDF walking", () => {
   const ctx = fakeContext() as unknown as Record<string, unknown> & {
     held: Set<string>;
   };
@@ -210,7 +211,7 @@ Deno.test("an open menu takes the look keys but leaves ESDF walking", () => {
   }
 });
 
-Deno.test("with a menu open the left stick still walks", () => {
+test("with a menu open the left stick still walks", () => {
   const ctx = fakeContext() as unknown as Parameters<typeof inputDirection>[0];
   Object.assign(ctx, {
     held: new Set<string>(),
@@ -222,7 +223,7 @@ Deno.test("with a menu open the left stick still walks", () => {
   assertEquals(inputDirection(ctx), { x: -1, y: 0 });
 });
 
-Deno.test("a newly opened menu ignores the confirm press that is still held", () => {
+test("a newly opened menu ignores the confirm press that is still held", () => {
   const nav = createMenuNav();
   nav.update(null, true);
   assertEquals(nav.armed, true);
@@ -238,7 +239,7 @@ Deno.test("a newly opened menu ignores the confirm press that is still held", ()
   assertEquals(nav.armed, true);
 });
 
-Deno.test("a child menu opened by a confirm needs its own fresh press", () => {
+test("a child menu opened by a confirm needs its own fresh press", () => {
   const nav = createMenuNav();
   nav.update("menu", false);
   assertEquals(nav.armed, true);
@@ -251,7 +252,7 @@ Deno.test("a child menu opened by a confirm needs its own fresh press", () => {
   assertEquals(nav.armed, true);
 });
 
-Deno.test("the trader conversation sits above the item list, and Back restores it", () => {
+test("the trader conversation sits above the item list, and Back restores it", () => {
   const talked: string[][] = [];
   const ctx = fakeContext();
   ctx.shop = createShopPanel({
@@ -282,7 +283,7 @@ Deno.test("the trader conversation sits above the item list, and Back restores i
   assertEquals(openLevel(ctx), null);
 });
 
-Deno.test("opening the conversation raises the thought icon through onOpenChange", () => {
+test("opening the conversation raises the thought icon through onOpenChange", () => {
   const changes: boolean[] = [];
   let open = false;
   const shop = createShopPanel({
@@ -297,7 +298,7 @@ Deno.test("opening the conversation raises the thought icon through onOpenChange
   assertEquals(open, false);
 });
 
-Deno.test("item list rows speak a sale request to the NPC, and Back shows the restored choice", () => {
+test("item list rows speak a sale request to the NPC, and Back shows the restored choice", () => {
   const talked: unknown[][] = [];
   const shop = createShopPanel({
     talk: (...args) => talked.push(args),
@@ -323,9 +324,8 @@ Deno.test("item list rows speak a sale request to the NPC, and Back shows the re
   shop.move(1);
   assertEquals(shop.scroll > 0, true);
   shop.back();
-  assertEquals([shop.level, shop.selected, shop.scroll], [
-    "conversation",
-    "talk:sell",
-    0,
-  ]);
+  assertEquals(
+    [shop.level, shop.selected, shop.scroll],
+    ["conversation", "talk:sell", 0],
+  );
 });

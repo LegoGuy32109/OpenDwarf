@@ -1,31 +1,42 @@
 // Smoke-tests a deployed build: a headless host opens the page, a guest joins
 // its session, and the shell must report both players with no page errors.
 //
-//   deno task smoke [path] [commit prefix]   # defaults: / and main's commit
+//   bun run smoke [path] [commit prefix]   # defaults: / and main's commit
 //
-// SMOKE_BASE overrides https://od.joshhale.me.
+// SMOKE_BASE overrides https://od.joshhale.me. SMOKE_STORAGE_STATE supplies
+// Playwright authentication state when the deployment is protected.
 import { chromium } from "@playwright/test";
-const base = Deno.env.get("SMOKE_BASE") ?? "https://od.joshhale.me";
-const path = Deno.args[0] ?? "/";
-const commit = Deno.args[1] ??
+const base = process.env.SMOKE_BASE ?? "https://od.joshhale.me";
+const commandArgs = process.argv.slice(2);
+const path = commandArgs[0] ?? "/";
+const browser = await chromium.launch();
+const contextOptions = { storageState: process.env.SMOKE_STORAGE_STATE };
+const hostContext = await browser.newContext(contextOptions);
+const guestContext = await browser.newContext(contextOptions);
+const buildPage = new URL(path, base);
+buildPage.searchParams.set("__od_page", "1");
+const commit = commandArgs[1] ??
   // The operator supplies SMOKE_BASE and the build path. This CLI does not serve untrusted requests.
   // fallow-ignore-next-line security-sink
-  /"commit":"([0-9a-f]{7})/.exec(await (await fetch(`${base}${path}`)).text())
+  /"commit":"([0-9a-f]{7})/.exec(
+    await (await hostContext.request.get(buildPage.href)).text(),
+  )
     ?.[1] ??
   "";
 // Media: the shell redirects to the bucket, which must answer with the music index.
 // The operator supplies SMOKE_BASE and the build path. This CLI does not serve untrusted requests.
 // fallow-ignore-next-line security-sink
-const index = await fetch(`${base}/media/index/music.v1.json`);
-const tracks = index.ok ? (await index.json()).tracks : null;
+const index = await hostContext.request.get(
+  `${base}/media/index/music.v1.json`,
+);
+const tracks = index.ok() ? (await index.json()).tracks : null;
 if (!Array.isArray(tracks)) {
-  console.log("media index failed:", index.status, index.url.split("?")[0]);
-  Deno.exit(1);
+  console.log("media index failed:", index.status(), index.url().split("?")[0]);
+  process.exit(1);
 }
 console.log("media index tracks:", tracks.length);
-const browser = await chromium.launch();
-const host = await browser.newPage();
-const guest = await browser.newPage();
+const host = await hostContext.newPage();
+const guest = await guestContext.newPage();
 const errors: string[] = [];
 for (const [n, p] of [["host", host], ["guest", guest]] as const) {
   p.on("pageerror", (e) => errors.push(`${n} ${String(e).slice(0, 160)}`));
@@ -36,12 +47,13 @@ for (const [n, p] of [["host", host], ["guest", guest]] as const) {
 const sessions = async () =>
   // The operator supplies SMOKE_BASE and the build path. This CLI does not serve untrusted requests.
   // fallow-ignore-next-line security-sink
-  (await (await fetch(`${base}/api/v1/sessions`)).json()).sessions as {
-    id: string;
-    build: { commit: string; path: string };
-    playerCount: number;
-    started: number;
-  }[];
+  (await (await hostContext.request.get(`${base}/api/v1/sessions`)).json())
+    .sessions as {
+      id: string;
+      build: { commit: string; path: string };
+      playerCount: number;
+      started: number;
+    }[];
 const before = new Set((await sessions()).map((s) => s.id));
 // `test=1` flags the session and its telemetry as a test, so analysis leaves it out.
 const testFlag = (url: string) =>
@@ -56,7 +68,7 @@ for (let i = 0; i < 30 && !mine; i++) {
 }
 if (!mine) {
   console.log("no session started on", commit, errors);
-  Deno.exit(1);
+  process.exit(1);
 }
 console.log("host session on", mine.build.commit.slice(0, 7));
 await guest.goto(testFlag(`${base}${mine.build.path}join/${mine.id}`));
@@ -68,4 +80,4 @@ for (let i = 0; i < 40 && players < 2; i++) {
 console.log("players reported (host and guest):", players);
 console.log("errors:", errors.length ? errors : "none");
 await browser.close();
-Deno.exit(players >= 2 && !errors.length ? 0 : 1);
+process.exit(players >= 2 && !errors.length ? 0 : 1);

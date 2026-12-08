@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import { decodeActionResult } from "../../src/shared/action-wire.js";
 
@@ -10,7 +11,7 @@ const accepted = {
   z: 1,
 };
 
-Deno.test("accepted action results validate their attempt, action and integer tile", () => {
+test("accepted action results validate their attempt, action and integer tile", () => {
   for (const action of ["pickup", "place", "sell"]) {
     const packet = { ...accepted, action };
     assertEquals(decodeActionResult(packet, "current"), packet);

@@ -2,9 +2,15 @@
 // redirects to a presigned link; without it, it serves the file from a local folder that mirrors
 // the bucket, so dev and e2e need no bucket. The shell knows nothing about what a key holds.
 
+import { type FileHandle, open } from "node:fs/promises";
+import { resolve } from "node:path";
+import { env } from "node:process";
+import { Readable } from "node:stream";
+import { pathToFileURL } from "node:url";
+import { shellRoot } from "./files.ts";
 import { signerFromEnv } from "./r2.ts";
 
-const DEFAULT_DIR = new URL("../../media/", import.meta.url);
+const DEFAULT_DIR = new URL("media/", shellRoot);
 const TYPES: Record<string, string> = {
   ".ogg": "audio/ogg",
   ".mp3": "audio/mpeg",
@@ -76,13 +82,18 @@ async function serveFile(
   request: Request,
 ): Promise<Response> {
   const url = new URL(key.split("/").map(encodeURIComponent).join("/"), dir);
-  let file: Deno.FsFile;
+  let file: FileHandle;
   try {
-    file = await Deno.open(url);
+    file = await open(url);
   } catch {
     return new Response("Not found", { status: 404 });
   }
-  const { size } = await file.stat();
+  const stats = await file.stat().catch(() => null);
+  if (!stats?.isFile()) {
+    await file.close();
+    return new Response("Not found", { status: 404 });
+  }
+  const { size } = stats;
   const extension = key.slice(key.lastIndexOf("."));
   const headers = new Headers({
     "content-type": TYPES[extension] ?? "application/octet-stream",
@@ -93,7 +104,7 @@ async function serveFile(
   const header = request.headers.get("range");
   const range = header ? byteRange(header, size) : null;
   if (header && !range) {
-    file.close();
+    await file.close();
     headers.set("content-range", `bytes */${size}`);
     return new Response(null, { status: 416, headers });
   }
@@ -102,31 +113,17 @@ async function serveFile(
   if (range) headers.set("content-range", `bytes ${start}-${end}/${size}`);
   const status = range ? 206 : 200;
   if (request.method === "HEAD" || size === 0) {
-    file.close();
+    await file.close();
     return new Response(null, { status, headers });
   }
-  await file.seek(start, Deno.SeekMode.Start);
-  let left = end - start + 1;
-  const body = new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      const chunk = new Uint8Array(Math.min(65536, left));
-      const read = await file.read(chunk);
-      if (read === null || read === 0) {
-        file.close();
-        controller.close();
-        return;
-      }
-      left -= read;
-      controller.enqueue(chunk.subarray(0, read));
-      if (left <= 0) {
-        file.close();
-        controller.close();
-      }
+  const stream = file.createReadStream({ start, end });
+  // Node's type for a web stream uses a different BYOB reader signature.
+  const body = Readable.toWeb(stream, {
+    strategy: {
+      highWaterMark: stream.readableHighWaterMark,
+      size: (chunk) => chunk.byteLength,
     },
-    cancel() {
-      file.close();
-    },
-  });
+  }) as unknown as ReadableStream<Uint8Array>;
   return new Response(body, { status, headers });
 }
 
@@ -160,13 +157,11 @@ export function createMedia(options: MediaOptions = {}): Media {
  * set; otherwise every request is served from the folder.
  */
 export function openMedia(
-  get: (name: string) => string | undefined = (name) => Deno.env.get(name),
+  get: (name: string) => string | undefined = (name) => env[name],
 ): Media {
   const dir = get("OD_MEDIA_DIR");
   return createMedia({
-    dir: dir
-      ? new URL(dir.replace(/\/?$/, "/"), `file://${Deno.cwd()}/`)
-      : undefined,
+    dir: dir ? pathToFileURL(`${resolve(dir)}/`) : undefined,
     signer: signerFromEnv(get),
   });
 }

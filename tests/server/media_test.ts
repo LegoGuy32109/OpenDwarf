@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import { byteRange, createMedia, mediaKey } from "../../src/server/media.ts";
 
@@ -9,7 +10,7 @@ const get = (path: string, headers: HeadersInit = {}) => {
   return media.handle(new Request(url, { headers }), url.pathname);
 };
 
-Deno.test("media keys are path segments with no dot files or traversal", () => {
+test("media keys are path segments with no dot files or traversal", () => {
   assertEquals(mediaKey("/media/music/a.ogg"), "music/a.ogg");
   assertEquals(mediaKey("/media/music/Blue%20Hour.ogg"), "music/Blue Hour.ogg");
   for (
@@ -26,7 +27,7 @@ Deno.test("media keys are path segments with no dot files or traversal", () => {
   ) assertEquals(mediaKey(bad), null, bad);
 });
 
-Deno.test("byte ranges: start-end, open end, suffix, and out of range", () => {
+test("byte ranges: start-end, open end, suffix, and out of range", () => {
   assertEquals(byteRange("bytes=0-3", 10), { start: 0, end: 3 });
   assertEquals(byteRange("bytes=4-", 10), { start: 4, end: 9 });
   assertEquals(byteRange("bytes=-3", 10), { start: 7, end: 9 });
@@ -35,7 +36,7 @@ Deno.test("byte ranges: start-end, open end, suffix, and out of range", () => {
   assertEquals(byteRange("bytes=0-1,4-5", 10), null);
 });
 
-Deno.test("without a signer, media is served from the folder with ranges", async () => {
+test("without a signer, media is served from the folder with ranges", async () => {
   const whole = await get("/media/music/a.ogg?v=abc");
   assertEquals(whole?.status, 200);
   assertEquals(whole?.headers.get("content-type"), "audio/ogg");
@@ -52,7 +53,7 @@ Deno.test("without a signer, media is served from the folder with ranges", async
   assertEquals(await get("/api/v1/status"), null);
 });
 
-Deno.test("with a signer, media redirects to the signed link", async () => {
+test("with a signer, media redirects to the signed link", async () => {
   const signed = createMedia({
     signer: (key) => Promise.resolve(`https://r2.example/${key}?sig=1`),
   });

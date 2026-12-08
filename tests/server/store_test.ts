@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals, assertNotEquals } from "@std/assert";
 import { createMemoryStore, openStore } from "../../src/server/store.ts";
 import { cases, type Harness } from "./store_cases.ts";
@@ -12,15 +13,15 @@ function memoryHarness(): Harness {
 }
 
 for (const [name, run] of Object.entries(cases)) {
-  Deno.test(`memory store: ${name}`, async () => {
+  test(`memory store: ${name}`, async () => {
     await run(memoryHarness(), crypto.randomUUID().slice(0, 8));
   });
 }
 
-Deno.test("openStore falls back to the memory store without credentials", async () => {
+test("openStore falls back to the memory store without credentials", async () => {
   const env = ["TURSO_DB_URL", "TURSO_DB_TOKEN"];
-  const saved = env.map((key) => Deno.env.get(key));
-  env.forEach((key) => Deno.env.delete(key));
+  const saved = env.map((key) => process.env[key]);
+  env.forEach((key) => delete process.env[key]);
   try {
     const store = openStore();
     assertEquals(await store.getMain(), null);
@@ -28,17 +29,17 @@ Deno.test("openStore falls back to the memory store without credentials", async 
     assertEquals((await store.listLabels()).length, 1);
   } finally {
     env.forEach((key, i) => {
-      if (saved[i] !== undefined) Deno.env.set(key, saved[i]);
+      if (saved[i] !== undefined) process.env[key] = saved[i];
     });
   }
 });
 
-Deno.test("openStore with credentials holds them only inside the client", () => {
+test("openStore with credentials holds them only inside the client", () => {
   const secret = "tok-secret-value-123";
   const url = "libsql://secret-host.example.turso.io";
-  const saved = [Deno.env.get("TURSO_DB_URL"), Deno.env.get("TURSO_DB_TOKEN")];
-  Deno.env.set("TURSO_DB_URL", url);
-  Deno.env.set("TURSO_DB_TOKEN", secret);
+  const saved = [process.env.TURSO_DB_URL, process.env.TURSO_DB_TOKEN];
+  process.env.TURSO_DB_URL = url;
+  process.env.TURSO_DB_TOKEN = secret;
   const logged: string[] = [];
   const originals = [console.log, console.error, console.warn];
   console.log = console.error = console.warn = (...v: unknown[]) =>
@@ -54,8 +55,8 @@ Deno.test("openStore with credentials holds them only inside the client", () => 
   } finally {
     [console.log, console.error, console.warn] = originals;
     ["TURSO_DB_URL", "TURSO_DB_TOKEN"].forEach((key, i) => {
-      if (saved[i] !== undefined) Deno.env.set(key, saved[i]);
-      else Deno.env.delete(key);
+      if (saved[i] !== undefined) process.env[key] = saved[i];
+      else delete process.env[key];
     });
   }
 });

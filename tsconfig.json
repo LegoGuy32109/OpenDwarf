@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "target": "ESNext",
+    "module": "Preserve",
+    "moduleDetection": "force",
+    "moduleResolution": "Bundler",
+    "types": ["bun"],
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    "allowJs": true,
+    "checkJs": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": [
+    "main.ts",
+    "api/**/*.ts",
+    "playwright.config.ts",
+    "prototype/**/*.ts",
+    "scripts/**/*.ts",
+    "src/server/**/*.ts",
+    "src/server/**/*.js",
+    "src/shared/**/*.js",
+    "src/client/**/*.js",
+    "public/js/**/*.js",
+    "tests/**/*.ts",
+    "lint/**/*.ts"
+  ]
+}

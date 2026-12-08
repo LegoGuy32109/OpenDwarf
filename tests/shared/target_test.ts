@@ -1,9 +1,10 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import { adjacentTarget } from "../../src/shared/target.js";
 import { createAuthoredWorld } from "../../src/shared/authored-terrain.js";
 import { addPlayer } from "../../src/shared/world.js";
 
-Deno.test("entity target covers eight neighbors on three adjacent levels", () => {
+test("entity target covers eight neighbors on three adjacent levels", () => {
   const world = createAuthoredWorld();
   const player = addPlayer(world, "self", { x: 7, y: 7, z: 3 });
   for (const z of [2, 3, 4]) {

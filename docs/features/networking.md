@@ -5,7 +5,7 @@
 Each visitor can start moving before a server round trip, and owns their world
 in the browser
 ([ADR 0001](../adr/0001-browser-hosted-world-for-live-sessions.md)). The
-visitor's browser owns the world state. Deno Deploy serves code and hands out
+visitor's browser owns the world state. The shell serves code and hands out
 signaling credentials, so isolated server instances do not need a shared in
 memory game loop. Joining tabs connect as players through WebRTC. A Xirsys
 session channel carries connection signaling (see

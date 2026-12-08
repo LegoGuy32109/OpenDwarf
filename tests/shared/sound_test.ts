@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { createOpenField as field } from "./fixtures.ts";
 // Sound event tests (ADR 0008).
 import { assert, assertEquals } from "@std/assert";
@@ -58,7 +59,7 @@ function walk(ticks: number, speed: number, running: boolean) {
   return { world, player, events: drainSounds(world) };
 }
 
-Deno.test("a step is recorded every STEP_DISTANCE tiles traveled", () => {
+test("a step is recorded every STEP_DISTANCE tiles traveled", () => {
   const tracker = createStepTracker();
   assertEquals(stepsTaken(tracker, 0, 0), 0);
   assertEquals(stepsTaken(tracker, 0.2, 0), 0);
@@ -74,7 +75,7 @@ Deno.test("a step is recorded every STEP_DISTANCE tiles traveled", () => {
   assertEquals(stepsTaken(tracker, 40.5, 40), 1);
 });
 
-Deno.test("walking steps are tagged walk and the floor material, and spaced by distance", () => {
+test("walking steps are tagged walk and the floor material, and spaced by distance", () => {
   const { player, events } = walk(100, 1, false);
   const traveled = player.x - 3;
   assertEquals(events.length, Math.floor(traveled / STEP_DISTANCE));
@@ -90,14 +91,14 @@ Deno.test("walking steps are tagged walk and the floor material, and spaced by d
   }
 });
 
-Deno.test("running steps are tagged run and come twice as often", () => {
+test("running steps are tagged run and come twice as often", () => {
   const walking = walk(100, 1, false).events.length;
   const { events } = walk(100, 2, true);
   assert(events.every((event) => event.tags[1] === "run"));
   assert(events.length >= walking * 1.6, `${events.length} vs ${walking}`);
 });
 
-Deno.test("the floor material names the tag, and air under an entity adds none", () => {
+test("the floor material names the tag, and air under an entity adds none", () => {
   const { world, player } = walker();
   writeTile(world, 4, 5, 0, COAL);
   writeTile(world, 5, 5, 0, OPEN);
@@ -114,7 +115,7 @@ Deno.test("the floor material names the tag, and air under an entity adds none",
   assertEquals(second.tags, ["step", "walk"]);
 });
 
-Deno.test("a correction that moves a standing entity is not a step", () => {
+test("a correction that moves a standing entity is not a step", () => {
   const { world, player } = walker();
   recordSteps(world, () => false);
   player.x = 4.5;
@@ -128,7 +129,7 @@ Deno.test("a correction that moves a standing entity is not a step", () => {
   assertEquals(drainSounds(world).length, 1);
 });
 
-Deno.test("an entity that is not a person steps like one, with its own source", () => {
+test("an entity that is not a person steps like one, with its own source", () => {
   const world = field();
   addPlayer(world, "npc-corner", { x: 3, y: 5, z: 1 });
   Object.assign(world.players["npc-corner"], { vx: 1 });
@@ -152,7 +153,7 @@ function miner() {
   return { world, player };
 }
 
-Deno.test("mining hits when the action starts and every MINE_HIT_MS, then breaks", () => {
+test("mining hits when the action starts and every MINE_HIT_MS, then breaks", () => {
   const { world } = miner();
   assert(startMining(world, "self", { x: 6, y: 5, z: 1 }).ok);
   const hits: number[] = [];
@@ -176,7 +177,7 @@ Deno.test("mining hits when the action starts and every MINE_HIT_MS, then breaks
   assertEquals([last.x, last.y, last.z, last.source], [6, 5, 1, "self"]);
 });
 
-Deno.test("a longer ore hits more often and names its material", () => {
+test("a longer ore hits more often and names its material", () => {
   const { world } = miner();
   assert(startMining(world, "self", { x: 6, y: 6, z: 1 }).ok);
   const events = [];
@@ -195,7 +196,7 @@ Deno.test("a longer ore hits more often and names its material", () => {
   assert(events.every((event) => event.tags[2] === "coal"));
 });
 
-Deno.test("a cancelled mining action makes no break", () => {
+test("a cancelled mining action makes no break", () => {
   const { world, player } = miner();
   startMining(world, "self", { x: 6, y: 5, z: 1 });
   stepMining(world);
@@ -208,7 +209,7 @@ Deno.test("a cancelled mining action makes no break", () => {
   );
 });
 
-Deno.test("completeMining records the break on the tile", () => {
+test("completeMining records the break on the tile", () => {
   const { world } = miner();
   completeMining(world, {
     playerId: "self",
@@ -224,7 +225,7 @@ Deno.test("completeMining records the break on the tile", () => {
   assertEquals(event.tags, ["mine", "break", "stone"]);
 });
 
-Deno.test("placing stone records a place event only on success", () => {
+test("placing stone records a place event only on success", () => {
   const { world, player } = miner();
   addStack(inventoryOf(player), "stone", 2);
   setHeldItem(world, "self", "stone");
@@ -236,7 +237,7 @@ Deno.test("placing stone records a place event only on success", () => {
   assertEquals([events[0].x, events[0].y, events[0].z], [4, 5, 1]);
 });
 
-Deno.test("a pickup records an event only on success", () => {
+test("a pickup records an event only on success", () => {
   const { world } = miner();
   dropItem(world, { x: 5, y: 6, z: 1 }, "coal", 1);
   assert(!pickUp(world, "self", { x: 4, y: 5, z: 1 }, "coal").ok);
@@ -248,7 +249,7 @@ Deno.test("a pickup records an event only on success", () => {
   assertEquals(drainSounds(world), []);
 });
 
-Deno.test("recorded events carry the tick and drain once", () => {
+test("recorded events carry the tick and drain once", () => {
   const world = field();
   advanceTicks(world, 7);
   recordSound(world, { tags: ["pickup"], x: 1, y: 2, z: 1, source: "a" });
@@ -271,7 +272,7 @@ function listening() {
   return { world, at };
 }
 
-Deno.test("a listener hears events inside the range and levels, never beyond", () => {
+test("a listener hears events inside the range and levels, never beyond", () => {
   const { world, at } = listening();
   const events = [
     at(20 + SOUND_RANGE),
@@ -295,7 +296,7 @@ Deno.test("a listener hears events inside the range and levels, never beyond", (
   );
 });
 
-Deno.test("a listener does not hear its own events", () => {
+test("a listener does not hear its own events", () => {
   const { world, at } = listening();
   const heard = soundsFor(
     world,
@@ -307,7 +308,7 @@ Deno.test("a listener does not hear its own events", () => {
   assertEquals(soundsFor(world, [at(21)], "nobody", () => true), []);
 });
 
-Deno.test("seen comes from the sight callback, on the source entity or on the tile", () => {
+test("seen comes from the sight callback, on the source entity or on the tile", () => {
   const { world, at } = listening();
   const stepEvent = at(25);
   const breakEvent = {
@@ -334,7 +335,7 @@ Deno.test("seen comes from the sight callback, on the source entity or on the ti
   assertEquals(heard.map((sound) => sound.seen), [true, false]);
 });
 
-Deno.test("a listener is sent at most MAX_SOUND_ENTRIES, the newest", () => {
+test("a listener is sent at most MAX_SOUND_ENTRIES, the newest", () => {
   const { world, at } = listening();
   const events = Array.from(
     { length: MAX_SOUND_ENTRIES + 5 },

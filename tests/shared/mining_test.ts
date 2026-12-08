@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { createOpenField as field } from "./fixtures.ts";
 import { assert, assertEquals } from "@std/assert";
 import { addPlayer, advanceTicks, TICK_MS } from "../../src/shared/world.js";
@@ -44,7 +45,7 @@ function miner() {
   return { world, player };
 }
 
-Deno.test("mining times come from the materials table", () => {
+test("mining times come from the materials table", () => {
   const seconds = (material: number) => materialInfo(material)?.miningSeconds;
   assertEquals(seconds(STONE), 1);
   assertEquals(seconds(COAL), 1.5);
@@ -58,7 +59,7 @@ Deno.test("mining times come from the materials table", () => {
   assertEquals(miningTicks(OPEN), null);
 });
 
-Deno.test("the host rejects mining that is out of reach or not solid", () => {
+test("the host rejects mining that is out of reach or not solid", () => {
   const { world } = miner();
   const reason = (x: number, y: number, z: number) => {
     const result = startMining(world, "self", { x, y, z });
@@ -83,7 +84,7 @@ Deno.test("the host rejects mining that is out of reach or not solid", () => {
   assertEquals(miningActions(world).size, 1);
 });
 
-Deno.test("mining works on another level and needs sight (ADR 0009)", () => {
+test("mining works on another level and needs sight (ADR 0009)", () => {
   const { world } = miner();
   // Dig down: the tile one level below, diagonal to the dwarf, with open air
   // on its own level above.
@@ -125,14 +126,14 @@ Deno.test("mining works on another level and needs sight (ADR 0009)", () => {
   assertEquals(miningActions(world).size, 0);
 });
 
-Deno.test("an unknown tile cannot be mined", () => {
+test("an unknown tile cannot be mined", () => {
   const { world } = miner();
   writeTile(world, 6, 5, 1, UNKNOWN);
   const result = startMining(world, "self", { x: 6, y: 5, z: 1 });
   assertEquals(result, { ok: false, reason: "nothing to mine" });
 });
 
-Deno.test("a finished action turns the tile to air and queues one change", () => {
+test("a finished action turns the tile to air and queues one change", () => {
   const { world } = miner();
   assert(startMining(world, "self", { x: 6, y: 5, z: 1 }).ok);
   const ticks = miningTicks(STONE)!;
@@ -153,12 +154,14 @@ Deno.test("a finished action turns the tile to air and queues one change", () =>
   assertEquals(miningActions(world).size, 0);
 });
 
-Deno.test("each ore takes its own time", () => {
+test("each ore takes its own time", () => {
   for (
-    const [material, seconds] of [[COAL, 1.5], [IRON_ORE, 2], [GOLD_ORE, 3], [
-      DIAMOND,
-      4.5,
-    ]]
+    const [material, seconds] of [
+      [COAL, 1.5],
+      [IRON_ORE, 2],
+      [GOLD_ORE, 3],
+      [DIAMOND, 4.5],
+    ]
   ) {
     const { world } = miner();
     writeTile(world, 6, 5, 1, material);
@@ -170,7 +173,7 @@ Deno.test("each ore takes its own time", () => {
   }
 });
 
-Deno.test("moving keeps the action while the target stays adjacent", () => {
+test("moving keeps the action while the target stays adjacent", () => {
   const { world, player } = miner();
   startMining(world, "self", { x: 6, y: 5, z: 1 });
   player.y = 6.2; // still next to (6, 5) diagonally
@@ -188,7 +191,7 @@ Deno.test("moving keeps the action while the target stays adjacent", () => {
   assertEquals(miningActions(world).size, 1);
 });
 
-Deno.test("moving out of reach cancels", () => {
+test("moving out of reach cancels", () => {
   const { world, player } = miner();
   startMining(world, "self", { x: 6, y: 5, z: 1 });
   player.x = 3;
@@ -204,7 +207,7 @@ Deno.test("moving out of reach cancels", () => {
   assertEquals(miningActions(other.world).size, 0);
 });
 
-Deno.test("a changed held item cancels", () => {
+test("a changed held item cancels", () => {
   const { world, player } = miner();
   startMining(world, "self", { x: 6, y: 5, z: 1 });
   // Set the field directly: `setHeldItem` would cancel the action itself.
@@ -217,7 +220,7 @@ Deno.test("a changed held item cancels", () => {
   assertEquals(miningActions(world).size, 0);
 });
 
-Deno.test("aiming elsewhere cancels through cancelMining", () => {
+test("aiming elsewhere cancels through cancelMining", () => {
   const { world } = miner();
   startMining(world, "self", { x: 6, y: 5, z: 1 });
   assert(cancelMining(world, "self"));
@@ -227,7 +230,7 @@ Deno.test("aiming elsewhere cancels through cancelMining", () => {
   assertEquals(readTile(world, 6, 5, 1), STONE);
 });
 
-Deno.test("a new target replaces the old one and the same target keeps its progress", () => {
+test("a new target replaces the old one and the same target keeps its progress", () => {
   const { world } = miner();
   writeTile(world, 6, 6, 1, COAL);
   const first = startMining(world, "self", { x: 6, y: 5, z: 1 });
@@ -240,7 +243,7 @@ Deno.test("a new target replaces the old one and the same target keeps its progr
   assertEquals(miningActions(world).size, 1);
 });
 
-Deno.test("two players mining one tile: the first to finish wins, the other stops", () => {
+test("two players mining one tile: the first to finish wins, the other stops", () => {
   const { world } = miner();
   addPlayer(world, "guest", { x: 6, y: 4, z: 1 });
   startMining(world, "self", { x: 6, y: 5, z: 1 });
@@ -254,7 +257,7 @@ Deno.test("two players mining one tile: the first to finish wins, the other stop
   assertEquals(miningActions(world).size, 0);
 });
 
-Deno.test("a player who leaves stops mining", () => {
+test("a player who leaves stops mining", () => {
   const { world } = miner();
   startMining(world, "self", { x: 6, y: 5, z: 1 });
   delete world.players.self;
@@ -262,7 +265,7 @@ Deno.test("a player who leaves stops mining", () => {
   assertEquals(miningActions(world).size, 0);
 });
 
-Deno.test("entries report elapsed and total time and drive the decal frames", () => {
+test("entries report elapsed and total time and drive the decal frames", () => {
   const { world } = miner();
   startMining(world, "self", { x: 6, y: 5, z: 1 });
   advanceTicks(world, 4);
@@ -275,7 +278,7 @@ Deno.test("entries report elapsed and total time and drive the decal frames", ()
   );
 });
 
-Deno.test("the highlight is the aimed neighbor, or the entity's own tile with no aim", () => {
+test("the highlight is the aimed neighbor, or the entity's own tile with no aim", () => {
   const { world, player } = miner();
   assertEquals(highlightedTile(player, { x: 1, y: 0 }, 1, world), {
     x: 6,
@@ -300,7 +303,7 @@ Deno.test("the highlight is the aimed neighbor, or the entity's own tile with no
   });
 });
 
-Deno.test("mine messages are validated", () => {
+test("mine messages are validated", () => {
   assert(decodeControl({ type: "mine", x: 6, y: 5, z: 1 }));
   assert(decodeControl({ type: "mine-cancel" }));
   for (
@@ -315,7 +318,7 @@ Deno.test("mine messages are validated", () => {
   ) assertEquals(decodeControl(bad), null, JSON.stringify(bad));
 });
 
-Deno.test("mining messages from the host are validated", () => {
+test("mining messages from the host are validated", () => {
   const entry = {
     id: "self",
     x: 6,

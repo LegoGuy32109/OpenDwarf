@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertAlmostEquals, assertEquals } from "@std/assert";
 import {
   createStamina,
@@ -23,7 +24,7 @@ function run(stamina: ReturnType<typeof createStamina>, seconds: number) {
   }
 }
 
-Deno.test("sprint drains a full reserve over six seconds", () => {
+test("sprint drains a full reserve over six seconds", () => {
   const stamina = createStamina();
   setSprint(stamina, true);
   run(stamina, SPRINT_SECONDS / 2);
@@ -31,7 +32,7 @@ Deno.test("sprint drains a full reserve over six seconds", () => {
   assert(stamina.sprint);
 });
 
-Deno.test("stamina refills in proportion over twelve seconds", () => {
+test("stamina refills in proportion over twelve seconds", () => {
   const stamina = createStamina();
   stamina.value = 0.5;
   run(stamina, REFILL_SECONDS / 4);
@@ -40,7 +41,7 @@ Deno.test("stamina refills in proportion over twelve seconds", () => {
   assertEquals(stamina.value, 1);
 });
 
-Deno.test("turning sprint off by hand allows sprint again above zero", () => {
+test("turning sprint off by hand allows sprint again above zero", () => {
   const stamina = createStamina();
   setSprint(stamina, true);
   run(stamina, 2);
@@ -51,7 +52,7 @@ Deno.test("turning sprint off by hand allows sprint again above zero", () => {
   assert(stamina.sprint);
 });
 
-Deno.test("exhaustion turns sprint off and locks it until stamina is full", () => {
+test("exhaustion turns sprint off and locks it until stamina is full", () => {
   const stamina = createStamina();
   setSprint(stamina, true);
   run(stamina, SPRINT_SECONDS + 0.5);
@@ -70,7 +71,7 @@ Deno.test("exhaustion turns sprint off and locks it until stamina is full", () =
   assert(stamina.sprint);
 });
 
-Deno.test("a guest that claims sprint without stamina moves at walk speed", () => {
+test("a guest that claims sprint without stamina moves at walk speed", () => {
   const distance = (stamina: ReturnType<typeof createStamina>) => {
     const world = createWorld();
     for (const chunk of world.chunks.values()) chunk.fill(OPEN);

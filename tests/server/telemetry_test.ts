@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { captureLogs } from "../support/console.ts";
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import {
@@ -22,7 +23,7 @@ const post = (body: unknown) =>
     body: JSON.stringify(body),
   });
 
-Deno.test("telemetry logs only approved fields and stores a summary", async () => {
+test("telemetry logs only approved fields and stores a summary", async () => {
   const { store, app } = shell();
   await captureLogs(async (logged) => {
     const response = await app(post({
@@ -55,7 +56,7 @@ Deno.test("telemetry logs only approved fields and stores a summary", async () =
   assertEquals(JSON.stringify(row).includes("peer-"), false);
 });
 
-Deno.test("telemetry keeps a number as null when the peer had none, or it is negative", async () => {
+test("telemetry keeps a number as null when the peer had none, or it is negative", async () => {
   const { store, app } = shell();
   const original = console.log;
   console.log = () => {};
@@ -80,7 +81,7 @@ Deno.test("telemetry keeps a number as null when the peer had none, or it is neg
   );
 });
 
-Deno.test("only a summary is stored; connection and error events stay in the log", async () => {
+test("only a summary is stored; connection and error events stay in the log", async () => {
   const { store, app } = shell();
   const original = console.log;
   console.log = () => {};
@@ -97,7 +98,7 @@ Deno.test("only a summary is stored; connection and error events stay in the log
   assertEquals(await store.listTelemetry("test-session"), []);
 });
 
-Deno.test("a spike logs its commit, detail and metrics, and is not stored", async () => {
+test("a spike logs its commit, detail and metrics, and is not stored", async () => {
   const { store, app } = shell();
   const logged = await captureLogs(async () => {
     const response = await app(post({
@@ -118,7 +119,7 @@ Deno.test("a spike logs its commit, detail and metrics, and is not stored", asyn
   assertEquals(await store.listTelemetry("test-session"), []);
 });
 
-Deno.test("a bad commit is dropped and a summary still stores", async () => {
+test("a bad commit is dropped and a summary still stores", async () => {
   const { store, app } = shell();
   const logged = await captureLogs(async () => {
     await app(post({
@@ -134,7 +135,7 @@ Deno.test("a bad commit is dropped and a summary still stores", async () => {
   assertEquals((await store.listTelemetry("test-session")).length, 1);
 });
 
-Deno.test("metrics keep short names with finite numbers, up to the limit", () => {
+test("metrics keep short names with finite numbers, up to the limit", () => {
   assertEquals(
     telemetryMetrics({
       ok: 1.234,
@@ -156,7 +157,7 @@ Deno.test("metrics keep short names with finite numbers, up to the limit", () =>
   assertEquals(Object.keys(telemetryMetrics(many)).length, TELEMETRY_METRICS);
 });
 
-Deno.test("a detail keeps a file and line but never a URL or its query", () => {
+test("a detail keeps a file and line but never a URL or its query", () => {
   assertEquals(
     telemetryDetail(
       "TypeError: x is null at https://cdn.jsdelivr.net/gh/a/b@abc/src/client/render.js:120:7",
@@ -179,7 +180,7 @@ Deno.test("a detail keeps a file and line but never a URL or its query", () => {
   assertEquals(telemetryDetail("   "), null);
 });
 
-Deno.test("telemetry keeps its input validation", async () => {
+test("telemetry keeps its input validation", async () => {
   const { store, app } = shell();
   for (
     const body of [
@@ -205,7 +206,7 @@ Deno.test("telemetry keeps its input validation", async () => {
   assertEquals(await store.listTelemetry("test-session"), []);
 });
 
-Deno.test("a session has a direct join page and local QR image", async () => {
+test("a session has a direct join page and local QR image", async () => {
   const { app } = shell();
   const session = "test-session";
   const page = await app(new Request(`http://localhost/join/${session}`));
@@ -217,7 +218,7 @@ Deno.test("a session has a direct join page and local QR image", async () => {
   assertStringIncludes(await qr.text(), "<svg");
 });
 
-Deno.test("the API answers under /api/v1 and /host serves the page", async () => {
+test("the API answers under /api/v1 and /host serves the page", async () => {
   const { app } = shell();
   const qr = await app(new Request("http://localhost/api/v1/qr/test-session"));
   assertEquals(qr.status, 200);
@@ -234,7 +235,7 @@ Deno.test("the API answers under /api/v1 and /host serves the page", async () =>
   }
 });
 
-Deno.test("a QR code opens the build's own join link only", () => {
+test("a QR code opens the build's own join link only", () => {
   const request = new Request("http://localhost/api/v1/qr/test-session");
   const own = "http://localhost/join/test-session";
   assertEquals(joinLink(request, "test-session", null), own);

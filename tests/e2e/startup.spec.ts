@@ -2,6 +2,7 @@ import { expect, test } from "./fixtures.ts";
 import { openWorld } from "./world.ts";
 import { ready } from "./ui.ts";
 import { evidenceShot } from "./evidence.ts";
+import { startShellProcess } from "./shell-process.ts";
 
 for (const phone of [false, true]) {
   test(`the HTML terminal covers texture loading through the first draw${phone ? " on a phone" : ""}`, async ({ page }) => {
@@ -71,22 +72,7 @@ test("a failed texture stays in the HTML terminal and can be retried", async ({ 
 });
 
 test("the terminal paints while the shell resolves a build and preserves its page", async ({ page }) => {
-  const server = new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--allow-read",
-      "--allow-net",
-      "--allow-env",
-      "tests/e2e/loading-shell.ts",
-    ],
-    stdout: "piped",
-    stderr: "inherit",
-  }).spawn();
-  const reader = server.stdout.getReader();
-  const first = await reader.read();
-  reader.releaseLock();
-  const { port } = JSON.parse(new TextDecoder().decode(first.value));
-  const origin = `http://127.0.0.1:${port}`;
+  const { origin, stop } = await startShellProcess("loading-shell.ts");
   const commit = "a".repeat(40);
   try {
     await page.goto(
@@ -109,7 +95,6 @@ test("the terminal paints while the shell resolves a build and preserves its pag
       '"base":"/"',
     );
   } finally {
-    server.kill("SIGTERM");
-    await server.status;
+    await stop();
   }
 });

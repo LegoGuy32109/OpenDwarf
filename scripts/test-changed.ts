@@ -1,42 +1,86 @@
-// Runs only the unit tests a diff can affect.
-//
-//   deno task test:changed [--base main]
-//
-// `deno test --changed` follows the module graph from each unit test and runs
-// the ones that reach a changed file. It cannot see a file a test reads at run
-// time (docs, SQL), so `ALWAYS` runs regardless. Browser specs import almost
-// nothing from `src/`, so no import graph can choose them; CI shards them.
+// Run affected unit tests, plus tests that read their inputs from disk.
+//   bun run test:changed [--base main]
+import { dirname, relative, resolve } from "node:path";
+import ts from "typescript";
+import { runCommand } from "./run-command.ts";
 
-/** Tests whose inputs are files read at run time, so no import links them to a change. */
-const ALWAYS = [
-  "tests/lint",
+const root = resolve(import.meta.dir, "..");
+const unitDirs = ["tests/lint", "tests/shared", "tests/client", "tests/server"];
+const always = new Set([
   "tests/server/build_index_test.ts",
   "tests/server/migrations_test.ts",
   "tests/server/orca_script_test.ts",
-  "tests/server/shell_deploy_test.ts",
   "tests/server/store_turso_test.ts",
-];
-const FLAGS = ["--allow-read", "--allow-net", "--allow-env"];
+]);
 
-const base = Deno.args.includes("--base")
-  ? Deno.args[Deno.args.indexOf("--base") + 1]
-  : "main";
-
-async function test(...args: string[]) {
-  const { code } = await new Deno.Command("deno", {
-    args: ["test", ...FLAGS, ...args],
-    stdout: "inherit",
-    stderr: "inherit",
-  }).output();
-  return code === 0;
+async function git(args: string[]) {
+  const result = await runCommand("git", args, { cwd: root });
+  if (!result.success) {
+    throw new Error(new TextDecoder().decode(result.stderr).trim());
+  }
+  return new TextDecoder().decode(result.stdout);
 }
 
-Deno.chdir(new URL("..", import.meta.url));
-const changed = await test(
-  `--changed=${base}`,
-  "tests/shared",
-  "tests/client",
-  "tests/server",
+const args = process.argv.slice(2);
+if (args.length && (args.length !== 2 || args[0] !== "--base" || !args[1])) {
+  throw new Error("Usage: bun run test:changed [--base main]");
+}
+const base = (await git(["merge-base", "HEAD", args[1] ?? "main"])).trim();
+const [diff, untracked] = await Promise.all([
+  git(["diff", "--no-renames", "--name-only", "-z", base, "--"]),
+  git(["ls-files", "--others", "--exclude-standard", "-z"]),
+]);
+const changed = new Set((diff + untracked).split("\0").filter(Boolean));
+const graph = new Map<string, string[]>();
+const options: ts.CompilerOptions = {
+  allowJs: true,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+};
+
+function dependencies(file: string): string[] {
+  const cached = graph.get(file);
+  if (cached) return cached;
+  const path = resolve(root, file);
+  const source = ts.sys.readFile(path);
+  const imports = source
+    ? ts.preProcessFile(source, true, true).importedFiles
+    : [];
+  const targets = imports.flatMap(({ fileName }) => {
+    if (!fileName.startsWith(".")) return [];
+    const target = ts.resolveModuleName(fileName, path, options, ts.sys)
+      .resolvedModule?.resolvedFileName;
+    return [relative(root, target ?? resolve(dirname(path), fileName))];
+  });
+  graph.set(file, targets);
+  return targets;
+}
+
+function affected(file: string, seen = new Set<string>()): boolean {
+  if (changed.has(file)) return true;
+  if (seen.has(file)) return false;
+  seen.add(file);
+  return dependencies(file).some((target) => affected(target, seen));
+}
+
+// Changes to configuration or runtime inputs can affect a test without an import edge.
+const runAll = [...changed].some((file) =>
+  /^\.(?:npmrc|bun-version)$|^(?:bun\.lock|bunfig\.toml|package\.json|tsconfig\.json)$|fixtures\/|^migrations\//
+    .test(file)
 );
-const always = await test(...ALWAYS);
-if (!changed || !always) Deno.exit(1);
+const files = unitDirs.flatMap((dir) =>
+  [...new Bun.Glob("**/*_test.ts").scanSync({ cwd: resolve(root, dir) })]
+    .map((file) => `${dir}/${file}`)
+);
+const selected = files.filter((file) =>
+  runAll || file.startsWith("tests/lint/") || always.has(file) || affected(file)
+);
+const child = Bun.spawn(
+  [
+    process.execPath,
+    "--no-env-file",
+    "test",
+    ...selected.map((file) => "./" + file),
+  ],
+  { cwd: root, stdin: "inherit", stdout: "inherit", stderr: "inherit" },
+);
+process.exit(await child.exited);

@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { createOpenField as field } from "./fixtures.ts";
 import { assert, assertEquals } from "@std/assert";
 import { addPlayer, type World } from "../../src/shared/world.js";
@@ -36,7 +37,7 @@ const stoneCount = (world: World) =>
   inventoryOf(world.players.self).find((s) => s.kind === STONE_ITEM)?.count ??
     0;
 
-Deno.test("placing turns an open adjacent tile to stone and spends one stone", () => {
+test("placing turns an open adjacent tile to stone and spends one stone", () => {
   const { world } = builder();
   const result = placeStone(world, "self", { x: 6, y: 5, z: 1 });
   assertEquals(result, { ok: true, tile: { x: 6, y: 5, z: 1 } });
@@ -49,7 +50,7 @@ Deno.test("placing turns an open adjacent tile to stone and spends one stone", (
   ]]);
 });
 
-Deno.test("the last stone leaves the inventory, so the pickaxe is held again", () => {
+test("the last stone leaves the inventory, so the pickaxe is held again", () => {
   const { world } = builder();
   inventoryOf(world.players.self).find((s) => s.kind === STONE_ITEM)!.count = 1;
   assert(placeStone(world, "self", { x: 6, y: 5, z: 1 }).ok);
@@ -57,14 +58,14 @@ Deno.test("the last stone leaves the inventory, so the pickaxe is held again", (
   assertEquals(placeStone(world, "self", { x: 4, y: 5, z: 1 }).ok, false);
 });
 
-Deno.test("the host rejects a place with no stone held", () => {
+test("the host rejects a place with no stone held", () => {
   const { world } = builder();
   setHeldItem(world, "self", "pickaxe");
   assertPlacementRefused(world, { x: 6, y: 5, z: 1 }, "no stone held");
   assertEquals(stoneCount(world), 3);
 });
 
-Deno.test("the host rejects a place with zero stone", () => {
+test("the host rejects a place with zero stone", () => {
   const { world, player } = builder();
   inventoryOf(player).splice(
     inventoryOf(player).findIndex((s) => s.kind === STONE_ITEM),
@@ -73,7 +74,7 @@ Deno.test("the host rejects a place with zero stone", () => {
   assertPlacementRefused(world, { x: 6, y: 5, z: 1 }, "no stone held");
 });
 
-Deno.test("the host rejects a place out of reach or unseen, and allows another level", () => {
+test("the host rejects a place out of reach or unseen, and allows another level", () => {
   const { world } = builder();
   assertEquals(placeStone(world, "self", { x: 7, y: 5, z: 1 }), {
     ok: false,
@@ -96,7 +97,7 @@ Deno.test("the host rejects a place out of reach or unseen, and allows another l
   assertEquals(placeStone(world, "self", { x: 6, y: 5, z: 99 }).ok, false);
 });
 
-Deno.test("the host rejects a place on a solid tile", () => {
+test("the host rejects a place on a solid tile", () => {
   const { world } = builder();
   writeTile(world, 6, 5, 1, STONE);
   assertEquals(placeStone(world, "self", { x: 6, y: 5, z: 1 }), {
@@ -106,7 +107,7 @@ Deno.test("the host rejects a place on a solid tile", () => {
   assertEquals(stoneCount(world), 3);
 });
 
-Deno.test("the host rejects a place on a tile with dropped items", () => {
+test("the host rejects a place on a tile with dropped items", () => {
   const { world } = builder();
   dropItem(world, { x: 6, y: 5, z: 1 }, "coal", 1);
   assertEquals(placeStone(world, "self", { x: 6, y: 5, z: 1 }), {
@@ -117,7 +118,7 @@ Deno.test("the host rejects a place on a tile with dropped items", () => {
   assertEquals(droppedAt(world, { x: 6, y: 5, z: 1 }).length, 1);
 });
 
-Deno.test("the host rejects a place on the player's own tile", () => {
+test("the host rejects a place on the player's own tile", () => {
   const { world } = builder();
   assertEquals(placeStone(world, "self", { x: 5, y: 5, z: 1 }), {
     ok: false,
@@ -126,7 +127,7 @@ Deno.test("the host rejects a place on the player's own tile", () => {
   assertEquals(stoneCount(world), 3);
 });
 
-Deno.test("the host rejects a place on a tile another entity overlaps", () => {
+test("the host rejects a place on a tile another entity overlaps", () => {
   const { world } = builder();
   addPlayer(world, "guest", { x: 6, y: 5, z: 1 });
   assertEquals(placeStone(world, "self", { x: 6, y: 5, z: 1 }).ok, false);
@@ -136,7 +137,7 @@ Deno.test("the host rejects a place on a tile another entity overlaps", () => {
   assertEquals(placeStone(other, "self", { x: 6, y: 5, z: 1 }).ok, false);
 });
 
-Deno.test("an entity that straddles the tile edge, or is walking into it, blocks it", () => {
+test("an entity that straddles the tile edge, or is walking into it, blocks it", () => {
   const { world } = builder();
   const walker = enableLocomotion(
     addPlayer(world, "guest", { x: 7, y: 5, z: 1 }),
@@ -159,7 +160,7 @@ Deno.test("an entity that straddles the tile edge, or is walking into it, blocks
   assertEquals(placeStone(moving, "self", { x: 6, y: 5, z: 1 }).ok, false);
 });
 
-Deno.test("a stone cannot go on a trader NPC's tile", () => {
+test("a stone cannot go on a trader NPC's tile", () => {
   const world = field();
   const player = addPlayer(world, "self", {
     x: SHOPKEEPER_TILE.x,
@@ -182,7 +183,7 @@ Deno.test("a stone cannot go on a trader NPC's tile", () => {
   });
 });
 
-Deno.test("a placed stone can be mined again and drops one stone", () => {
+test("a placed stone can be mined again and drops one stone", () => {
   const { world } = builder();
   assert(placeStone(world, "self", { x: 6, y: 5, z: 1 }).ok);
   setHeldItem(world, "self", "pickaxe");
@@ -195,7 +196,7 @@ Deno.test("a placed stone can be mined again and drops one stone", () => {
   ]);
 });
 
-Deno.test("the wire accepts a place request with whole-number coordinates only", () => {
+test("the wire accepts a place request with whole-number coordinates only", () => {
   const request = { type: "place", x: 6, y: 5, z: 1 };
   assertEquals(decodeControl(request), request);
   assertEquals(decodeControl({ ...request, x: 6.5 }), null);

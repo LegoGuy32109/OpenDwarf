@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { interactPreview } from "../../src/shared/interact-preview.js";
 import { assert, assertEquals, assertThrows } from "@std/assert";
 import {
@@ -30,7 +31,7 @@ function small() {
     .fill({ minX: 1, maxX: 8, minY: 1, maxY: 8, minZ: 1, maxZ: 1 }, OPEN)
     .spawn({ x: 4, y: 4, z: 1 });
 }
-Deno.test("a serialized definition replays terrain, entities, inventory, and repeated spawn points", () => {
+test("a serialized definition replays terrain, entities, inventory, and repeated spawn points", () => {
   const definition = small().entity({
     id: "observer",
     at: { x: 2, y: 2, z: 1 },
@@ -44,10 +45,10 @@ Deno.test("a serialized definition replays terrain, entities, inventory, and rep
     b = createSimulation(JSON.parse(JSON.stringify(definition)));
   assertEquals(a.world.chunks, b.world.chunks);
   assertEquals(a.world.players, b.world.players);
-  assertEquals(inventoryOf(a.world.players.observer), [{
-    kind: "pickaxe",
-    count: 1,
-  }, { kind: "coal", count: 2 }]);
+  assertEquals(inventoryOf(a.world.players.observer), [
+    { kind: "pickaxe", count: 1 },
+    { kind: "coal", count: 2 },
+  ]);
   assertEquals(droppedAt(a.world, { x: 3, y: 3, z: 1 }), [{
     kind: "diamond",
     count: 2,
@@ -62,7 +63,7 @@ Deno.test("a serialized definition replays terrain, entities, inventory, and rep
     [[4, 4, 1], [4, 4, 1], [4, 4, 1]],
   );
 });
-Deno.test("spawning remains permissive inside solid terrain and occupied tiles", () => {
+test("spawning remains permissive inside solid terrain and occupied tiles", () => {
   const sim = createSimulation(
     worldBuilder().spawn({ x: 5, y: 5, z: 1 }).definition(),
   );
@@ -70,7 +71,7 @@ Deno.test("spawning remains permissive inside solid terrain and occupied tiles",
   assertEquals(sim.join("host").x, 5);
   assertEquals(sim.join("guest").x, 5);
 });
-Deno.test("structure placements translate terrain, entities, and spawn points with explicit overrides", () => {
+test("structure placements translate terrain, entities, and spawn points with explicit overrides", () => {
   const room: Structure = {
     paints: [{
       bounds: { minX: 0, maxX: 2, minY: 0, maxY: 2, minZ: 0, maxZ: 0 },
@@ -85,11 +86,11 @@ Deno.test("structure placements translate terrain, entities, and spawn points wi
     spawns: [{ x: 2, y: 2, z: 0 }],
   };
   const b = worldBuilder().place(room, { x: 2, y: 2, z: 1 }, { id: "first" })
-    .place(room, { x: 8, y: 8, z: 1 }, {
-      id: "second",
-      entities: false,
-      spawns: false,
-    }).tile({ x: 3, y: 3, z: 1 }, STONE);
+    .place(
+      room,
+      { x: 8, y: 8, z: 1 },
+      { id: "second", entities: false, spawns: false },
+    ).tile({ x: 3, y: 3, z: 1 }, STONE);
   const built = b.build();
   assertEquals(readTile(built.world, 2, 2, 1), OPEN);
   assertEquals(readTile(built.world, 3, 3, 1), STONE);
@@ -98,7 +99,7 @@ Deno.test("structure placements translate terrain, entities, and spawn points wi
   assertEquals(built.definition.spawns, [{ x: 4, y: 4, z: 1 }]);
   assertEquals(built.definition.entities[0].id, "first:shop");
 });
-Deno.test("declaration order survives chunk unload and regeneration, followed by gameplay edits", () => {
+test("declaration order survives chunk unload and regeneration, followed by gameplay edits", () => {
   const b = worldBuilder().generator("solid").fill({
     minX: 16,
     maxX: 20,
@@ -118,7 +119,7 @@ Deno.test("declaration order survives chunk unload and regeneration, followed by
   assertEquals(readTile(world, 18, 2, 1), OPEN);
   assertEquals(readTile(world, 17, 2, 1), STONE);
 });
-Deno.test("regenerating terrain does not recreate entities and explicit pinned chunks stay loaded", () => {
+test("regenerating terrain does not recreate entities and explicit pinned chunks stay loaded", () => {
   const sim = createSimulation(
     small().generator("solid").pin(0, 0).entity({
       id: "npc",
@@ -131,7 +132,7 @@ Deno.test("regenerating terrain does not recreate entities and explicit pinned c
   ensureChunk(sim.world, 1, 0);
   assertEquals(Object.keys(sim.world.players), ["npc"]);
 });
-Deno.test("fixed worlds do not expand and loaded chunk padding is solid", () => {
+test("fixed worlds do not expand and loaded chunk padding is solid", () => {
   const b = worldBuilder().base(OPEN).bounds({
     minX: 2,
     maxX: 5,
@@ -146,7 +147,7 @@ Deno.test("fixed worlds do not expand and loaded chunk padding is solid", () => 
   assertEquals(readTile(b.world, 2, 2, 0), STONE);
   assertEquals(readTile(b.world, 16, 2, 1), STONE);
 });
-Deno.test("definitions reject duplicate IDs, invalid materials, unsupported components, and non-JSON values", () => {
+test("definitions reject duplicate IDs, invalid materials, unsupported components, and non-JSON values", () => {
   assertThrows(() =>
     small().entity({ id: "same", at: { x: 2, y: 2, z: 1 } }).entity({
       id: "same",
@@ -172,7 +173,7 @@ Deno.test("definitions reject duplicate IDs, invalid materials, unsupported comp
     small().entity({ id: "__proto__", at: { x: 2, y: 2, z: 1 } }).definition()
   );
 });
-Deno.test("alternative registered generators and behaviors run headlessly", () => {
+test("alternative registered generators and behaviors run headlessly", () => {
   registerWorldGenerator(
     "unit-flat",
     (_seed, params) => () => createChunkData(Number(params.material)),
@@ -192,7 +193,7 @@ Deno.test("alternative registered generators and behaviors run headlessly", () =
   ensureChunk(sim.world, -1, 0);
   assertEquals(readTile(sim.world, -1, 2, 1), OPEN);
 });
-Deno.test("player actions apply next tick in submission order, including contested pickups", () => {
+test("player actions apply next tick in submission order, including contested pickups", () => {
   const sim = createSimulation(
     small().spawn({ x: 5, y: 4, z: 1 }).definition(),
   );
@@ -220,7 +221,7 @@ Deno.test("player actions apply next tick in submission order, including contest
     count: 1,
   }]);
 });
-Deno.test("actions enqueued by a result callback run on the following tick", () => {
+test("actions enqueued by a result callback run on the following tick", () => {
   const sim = createSimulation(small().definition());
   sim.join("host");
   sim.enqueue(
@@ -233,7 +234,7 @@ Deno.test("actions enqueued by a result callback run on the following tick", () 
   sim.advanceTicks();
   assertEquals(sim.world.players.host.name, "Second");
 });
-Deno.test("headless mining, pickup, holding, and placing use one authoritative runner", () => {
+test("headless mining, pickup, holding, and placing use one authoritative runner", () => {
   const sim = createSimulation(
     small().tile({ x: 5, y: 4, z: 1 }, STONE).definition(),
   );
@@ -253,7 +254,7 @@ Deno.test("headless mining, pickup, holding, and placing use one authoritative r
     count: 1,
   }]);
 });
-Deno.test("headless patrols, movement, stamina, and lifetimes progress entirely by ticks", () => {
+test("headless patrols, movement, stamina, and lifetimes progress entirely by ticks", () => {
   const sim = createSimulation(
     small().entity({
       id: "walker",
@@ -276,7 +277,7 @@ Deno.test("headless patrols, movement, stamina, and lifetimes progress entirely 
   assertEquals(sim.state("host").stamina.value, 1);
   drainSounds(sim.world);
 });
-Deno.test("built-in recipes preserve terrain and build Ulgar as an NPC", () => {
+test("built-in recipes preserve terrain and build Ulgar as an NPC", () => {
   const room = buildWorld(roomRecipe());
   const ulgar = room.world.players["npc-ulgar"];
   assertEquals(
@@ -294,7 +295,7 @@ Deno.test("built-in recipes preserve terrain and build Ulgar as an NPC", () => {
     "trader",
   );
 });
-Deno.test("Ulgar blocks movement: a move onto its tile is refused as occupied", () => {
+test("Ulgar blocks movement: a move onto its tile is refused as occupied", () => {
   const sim = createSimulation(roomRecipe(undefined, { npc: false }));
   const ulgar = sim.world.players["npc-ulgar"];
   const guest = sim.join("guest");
@@ -313,7 +314,7 @@ Deno.test("Ulgar blocks movement: a move onto its tile is refused as occupied", 
   assert(sim.world.players.guest.y > ulgar.y, "free movement stops at Ulgar");
   assertEquals({ x: ulgar.x, y: ulgar.y }, { x: 16, y: 12 });
 });
-Deno.test("a definition with an unknown entity role is refused when it loads", () => {
+test("a definition with an unknown entity role is refused when it loads", () => {
   assertThrows(
     () =>
       createSimulation(
@@ -334,7 +335,7 @@ Deno.test("a definition with an unknown entity role is refused when it loads", (
   assertEquals(createSimulation(trader).world.players.npc.role, "trader");
 });
 
-Deno.test("an entity with an unknown role is refused atomically by the wire", () => {
+test("an entity with an unknown role is refused atomically by the wire", () => {
   const sim = createSimulation(small().definition());
   sim.join("host");
   const packet = {
@@ -366,7 +367,7 @@ Deno.test("an entity with an unknown role is refused atomically by the wire", ()
   );
 });
 
-Deno.test("fixed boundaries stay solid even when a paint crosses them and mining is refused outside", () => {
+test("fixed boundaries stay solid even when a paint crosses them and mining is refused outside", () => {
   const b = worldBuilder().bounds({
     minX: 2,
     maxX: 5,
@@ -396,7 +397,7 @@ Deno.test("fixed boundaries stay solid even when a paint crosses them and mining
     null,
   );
 });
-Deno.test("definitions are frozen and isolated from caller mutation during replay", () => {
+test("definitions are frozen and isolated from caller mutation during replay", () => {
   const original = small().generator("solid").definition();
   const sim = createSimulation(original);
   original.paints.length = 0;
@@ -406,7 +407,7 @@ Deno.test("definitions are frozen and isolated from caller mutation during repla
   ensureChunk(sim.world, 1, 0);
   assertEquals(readTile(sim.world, 4, 4, 1), OPEN);
 });
-Deno.test("chunk lifetime follows simulation ticks without a wall clock", () => {
+test("chunk lifetime follows simulation ticks without a wall clock", () => {
   const sim = createSimulation(
     small().generator("solid").unloadGrace(20).definition(),
   );
@@ -417,7 +418,7 @@ Deno.test("chunk lifetime follows simulation ticks without a wall clock", () => 
   sim.advanceTicks(20);
   assert(!sim.world.chunks.has("5,5"));
 });
-Deno.test("a configured patrol also supports legacy tile movement without a browser", () => {
+test("a configured patrol also supports legacy tile movement without a browser", () => {
   const sim = createSimulation(
     small().entity({
       id: "walker",
@@ -426,10 +427,12 @@ Deno.test("a configured patrol also supports legacy tile movement without a brow
       behavior: {
         id: "patrol",
         params: {
-          waypoints: [{ x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }, {
-            x: 0,
-            y: 0,
-          }],
+          waypoints: [
+            { x: 1, y: 0 },
+            { x: 1, y: 1 },
+            { x: 0, y: 1 },
+            { x: 0, y: 0 },
+          ],
         },
       },
     }).definition(),
@@ -440,7 +443,7 @@ Deno.test("a configured patrol also supports legacy tile movement without a brow
   assertEquals(sim.world.players.walker.x, 3);
 });
 
-Deno.test("fixed-world bounds are carried by snapshots and invalid bounds are rejected", () => {
+test("fixed-world bounds are carried by snapshots and invalid bounds are rejected", () => {
   const sim = createSimulation(small().definition());
   sim.join("host");
   const packet = {
@@ -469,7 +472,7 @@ Deno.test("fixed-world bounds are carried by snapshots and invalid bounds are re
   );
 });
 
-Deno.test("participant IDs and queued actions cannot address object prototype properties", () => {
+test("participant IDs and queued actions cannot address object prototype properties", () => {
   const sim = createSimulation(small().definition());
   assertThrows(() => sim.join("__proto__"));
   let result: Record<string, unknown> | undefined;
@@ -485,7 +488,7 @@ Deno.test("participant IDs and queued actions cannot address object prototype pr
   assert(Object.hasOwn(sim.world.players, "toString"));
 });
 
-Deno.test("only explicit planar room definitions opt into authored floor styling", () => {
+test("only explicit planar room definitions opt into authored floor styling", () => {
   const replay = buildWorld(JSON.parse(JSON.stringify(roomRecipe())));
   assertEquals(replay.world.floorStyle, "spawn-room");
   assertEquals(buildWorld(authoredRecipe(32)).world.floorStyle, undefined);

@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import {
   COAL,
@@ -45,7 +46,7 @@ import {
 } from "../../src/shared/reveal.js";
 import { decodeState, encodeWorld } from "../../src/shared/wire.js";
 
-Deno.test("material ids are stable", () => {
+test("material ids are stable", () => {
   assertEquals(
     [
       UNKNOWN,
@@ -65,7 +66,7 @@ Deno.test("material ids are stable", () => {
   MATERIALS.forEach((info, id) => assertEquals(info.id, id));
 });
 
-Deno.test("each ore has its own atlas frame and item kind", () => {
+test("each ore has its own atlas frame and item kind", () => {
   assertEquals(ORE_MATERIALS.length, 7);
   const frames = ORE_MATERIALS.map((id) => materialInfo(id)?.oreFrame);
   assertEquals(new Set(frames).size, 7);
@@ -82,7 +83,7 @@ Deno.test("each ore has its own atlas frame and item kind", () => {
   assert(!isMaterial(2.5));
 });
 
-Deno.test("every material except air blocks movement like stone", () => {
+test("every material except air blocks movement like stone", () => {
   const world = createAuthoredWorld();
   for (const material of MATERIALS.map((info) => info.id)) {
     writeTile(world, 0, 0, 1, material);
@@ -94,7 +95,7 @@ Deno.test("every material except air blocks movement like stone", () => {
   }
 });
 
-Deno.test("chunks holding every material survive the wire", () => {
+test("chunks holding every material survive the wire", () => {
   const data = createChunkData(STONE);
   MATERIALS.forEach((info, i) => data[i * 5] = info.id);
   assertEquals(decodeChunk(encodeChunk(data)), data);
@@ -102,7 +103,7 @@ Deno.test("chunks holding every material survive the wire", () => {
   assertEquals(decodeChunks(encodeChunks(chunks)), chunks);
 });
 
-Deno.test("the wire rejects a material no one has defined", () => {
+test("the wire rejects a material no one has defined", () => {
   for (const bad of [MAX_MATERIAL + 1, 100, 255]) {
     const data = createChunkData(STONE);
     data[CHUNK_CELLS - 1] = bad;
@@ -110,7 +111,7 @@ Deno.test("the wire rejects a material no one has defined", () => {
   }
 });
 
-Deno.test("the authored area holds stone and every ore", () => {
+test("the authored area holds stone and every ore", () => {
   const world = createAuthoredWorld();
   const row = ORE_ROW.map((_, i) =>
     readTile(world, ORE_ROW_X + i, ORE_ROW_Y, 0)
@@ -119,7 +120,7 @@ Deno.test("the authored area holds stone and every ore", () => {
   assertEquals(readTile(world, ORE_ROW_X, ORE_ROW_Y, 1), OPEN);
 });
 
-Deno.test("a joining player's state and remembered terrain keep ore materials", () => {
+test("a joining player's state and remembered terrain keep ore materials", () => {
   const world = createAuthoredWorld();
   addPlayer(world, "viewer", { x: 5, y: 2, z: 0 });
   const remembered = new Map();

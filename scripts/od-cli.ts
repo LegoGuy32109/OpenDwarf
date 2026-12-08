@@ -7,14 +7,14 @@ export const LOCAL_BASE_URL = "http://localhost:8000";
 export const PROD_BASE_URL = "https://od.joshhale.me";
 
 export interface OdEnvironment {
-  fetch: typeof fetch;
+  fetch: (...args: Parameters<typeof fetch>) => ReturnType<typeof fetch>;
   /** The owner token. Reads work without one. */
   token?: string;
   out: (line: string) => void;
   err: (line: string) => void;
 }
 
-const USAGE = `Usage: deno task od [--base-url <url> | --prod] <command>
+const USAGE = `Usage: bun run od [--base-url <url> | --prod] <command>
 
 Commands:
   label set <name> <branch|sha>   Point a label at a branch (it follows the branch) or a commit
@@ -35,18 +35,17 @@ Writes need OD_OWNER_TOKEN (.env locally, .env.prod with --prod).`;
 
 const HELP: Record<string, string> = {
   "label set":
-    "Usage: deno task od label set <name> <branch|sha>\n\nCreates or moves a label. A branch name makes the label follow that branch's latest commit;\na commit SHA pins it. The shell checks that the branch or commit exists.",
+    "Usage: bun run od label set <name> <branch|sha>\n\nCreates or moves a label. A branch name makes the label follow that branch's latest commit;\na commit SHA pins it. The shell checks that the branch or commit exists.",
   "label rename":
-    "Usage: deno task od label rename <old> <new>\n\nRenames a label. Fails when <new> is taken.",
-  "label rm": "Usage: deno task od label rm <name>\n\nDeletes a label.",
+    "Usage: bun run od label rename <old> <new>\n\nRenames a label. Fails when <new> is taken.",
+  "label rm": "Usage: bun run od label rm <name>\n\nDeletes a label.",
   labels:
-    "Usage: deno task od labels\n\nLists labels with the commit each points to now.",
+    "Usage: bun run od labels\n\nLists labels with the commit each points to now.",
   promote:
-    "Usage: deno task od promote <label|branch|sha> [--note <text>]\n\nMakes the build main. The shell saves the resolved commit, so main does not follow later pushes.",
-  promotions:
-    "Usage: deno task od promotions\n\nLists promotions, newest first.",
+    "Usage: bun run od promote <label|branch|sha> [--note <text>]\n\nMakes the build main. The shell saves the resolved commit, so main does not follow later pushes.",
+  promotions: "Usage: bun run od promotions\n\nLists promotions, newest first.",
   status:
-    "Usage: deno task od status\n\nShows main, the labels with their resolved commits, and live sessions.",
+    "Usage: bun run od status\n\nShows main, the labels with their resolved commits, and live sessions.",
 };
 
 interface Label {

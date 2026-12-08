@@ -1,6 +1,7 @@
 import { openWorld, readWorld } from "./world.ts";
 import { expect, test } from "./fixtures.ts";
 import { evidenceShot } from "./evidence.ts";
+import { startShellProcess } from "./shell-process.ts";
 import { hasUi, ready, uiState } from "./ui.ts";
 async function waitForFirstVisitCache(page: import("@playwright/test").Page) {
   await expect.poll(() =>
@@ -117,27 +118,13 @@ for (const entry of ["/", "/b/local"]) {
 }
 
 test("one visit through the loading shell caches its resolved document for offline reload", async ({ context, page }) => {
-  const server = new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--allow-read",
-      "--allow-net",
-      "--allow-env",
-      "tests/e2e/loading-shell.ts",
-      "--bootstrap-local",
-    ],
-    env: { SIGNALING: "local" },
-    stdout: "piped",
-    stderr: "inherit",
-  }).spawn();
-  const reader = server.stdout.getReader();
-  const first = await reader.read();
-  reader.releaseLock();
-  const { port } = JSON.parse(new TextDecoder().decode(first.value));
+  const { origin, stop } = await startShellProcess("loading-shell.ts", [
+    "--bootstrap-local",
+  ]);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   try {
-    await openWorld(page, `http://127.0.0.1:${port}/?harness=1&tools=1`);
+    await openWorld(page, `${origin}/?harness=1&tools=1`);
     await ready(page);
     await waitForFirstVisitCache(page);
     const documents = await page.evaluate(async () => {
@@ -159,7 +146,6 @@ test("one visit through the loading shell caches its resolved document for offli
     await evidenceShot(page, "offline-loading-shell-first-visit");
   } finally {
     await context.setOffline(false);
-    server.kill("SIGTERM");
-    await server.status;
+    await stop();
   }
 });

@@ -31,7 +31,7 @@ tunnels, caves, and other recipes use the natural palette. The old tuff and
 cobbled-deepslate source copies remain available as historical source art but
 are absent from the runtime atlas and natural selection.
 
-`deno run --allow-run --allow-read --allow-write scripts/make-terrain-sheet.ts`
+`bun --no-env-file scripts/make-terrain-sheet.ts`
 assembles the eight unchanged tiles into `public/assets/terrain.png` with
 Aseprite batch mode. It does not open the Aseprite UI, edit `dwarf.png`, or replace
 the legacy floor atlas. `TERRAIN_TEXTURES` specifies the atlas order;

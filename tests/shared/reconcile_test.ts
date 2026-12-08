@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { createAuthoredWorld } from "../../src/shared/authored-terrain.js";
 import { assertEquals } from "@std/assert";
 import { mergeSnapshot } from "../../src/shared/reconcile.js";
@@ -18,7 +19,7 @@ function reconciliationPair(x: number) {
   return { local, snapshot };
 }
 
-Deno.test("unacknowledged local movement survives an older host snapshot", () => {
+test("unacknowledged local movement survives an older host snapshot", () => {
   const { local, snapshot } = reconciliationPair(8);
   assertEquals(startMove(local, "admin", 1, 0, 4).ok, true);
   advanceTicks(local, 5);
@@ -27,7 +28,7 @@ Deno.test("unacknowledged local movement survives an older host snapshot", () =>
   assertEquals(renderPosition(local.players.admin, local.tick).x, 8.5);
 });
 
-Deno.test("confirmed move keeps the client's animation clock", () => {
+test("confirmed move keeps the client's animation clock", () => {
   const { local, snapshot } = reconciliationPair(8);
   assertEquals(startMove(local, "admin", 1, 0, 4).ok, true);
   advanceTicks(local, 5);
@@ -38,7 +39,7 @@ Deno.test("confirmed move keeps the client's animation clock", () => {
   assertEquals(renderPosition(local.players.admin, local.tick).x, 8.5);
 });
 
-Deno.test("a completed local step stays put until the host acknowledges it", () => {
+test("a completed local step stays put until the host acknowledges it", () => {
   const { local, snapshot } = reconciliationPair(8);
   assertEquals(startMove(local, "admin", 1, 0, 4).ok, true);
   advanceTicks(local, 10);
@@ -47,7 +48,7 @@ Deno.test("a completed local step stays put until the host acknowledges it", () 
   assertEquals(local.players.admin.x, 9);
 });
 
-Deno.test("remote move adopts local tick once and ignores repeat snapshots", () => {
+test("remote move adopts local tick once and ignores repeat snapshots", () => {
   const { local, snapshot } = reconciliationPair(10);
   addPlayer(snapshot, "self", { x: 7, y: 7, z: 0 });
   advanceTicks(local, 100);
@@ -62,7 +63,7 @@ Deno.test("remote move adopts local tick once and ignores repeat snapshots", () 
   assertEquals(renderPosition(local.players.self, local.tick).x, 7.5);
 });
 
-Deno.test("rejected movement produces an authoritative correction", () => {
+test("rejected movement produces an authoritative correction", () => {
   const { local, snapshot } = reconciliationPair(8);
   assertEquals(startMove(local, "admin", 1, 0, 4).ok, true);
   advanceTicks(local, 5);
@@ -71,7 +72,7 @@ Deno.test("rejected movement produces an authoritative correction", () => {
   assertEquals(local.players.admin.x, 8);
 });
 
-Deno.test("a pending move cannot hide a different host path", () => {
+test("a pending move cannot hide a different host path", () => {
   const { local, snapshot } = reconciliationPair(7);
   assertEquals(startMove(local, "admin", 1, 0, 5).ok, true);
   assertEquals(startMove(snapshot, "admin", 0, 1, 4).ok, true);
@@ -80,7 +81,7 @@ Deno.test("a pending move cannot hide a different host path", () => {
   assertEquals(local.players.admin.move?.target, { x: 7, y: 8, z: 0 });
 });
 
-Deno.test("more than one unacknowledged step cannot drift away from the host", () => {
+test("more than one unacknowledged step cannot drift away from the host", () => {
   const local = createAuthoredWorld();
   const snapshot = createAuthoredWorld();
   addPlayer(local, "admin", { x: 10, y: 7, z: 0 });
@@ -90,7 +91,7 @@ Deno.test("more than one unacknowledged step cannot drift away from the host", (
   assertEquals(local.players.admin.x, 8);
 });
 
-Deno.test("a stopped predicted player settles to the host's exact position", () => {
+test("a stopped predicted player settles to the host's exact position", () => {
   const local = createAuthoredWorld();
   const snapshot = createAuthoredWorld();
   enableLocomotion(addPlayer(local, "admin", { x: 8.2, y: 7, z: 0 }));

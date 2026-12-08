@@ -1,14 +1,17 @@
 // Coordinator commands for running tickets as Orca workers.
 //
-//   deno task orca start --issue 60 --slug webgl-ui --title "..." [--base t22-ios-chat-bar] [--notes notes.md]
-//   deno task orca wait [--timeout-ms 3600000]
-//   deno task orca merge --pr 61 [--comment "..."] [--map 41 --decision "- [Title](url) — gist"]
+//   bun run orca start --issue 60 --slug webgl-ui --title "..." [--base t22-ios-chat-bar] [--notes notes.md]
+//   bun run orca wait [--timeout-ms 3600000]
+//   bun run orca merge --pr 61 [--comment "..."] [--map 41 --decision "- [Title](url) — gist"]
 //
 // The run comes from ORCA_RUN or `--run`. `start` fills docs/orca/worker-brief.md and starts a
 // Sonnet worker in a new worktree. `wait` acknowledges heartbeats and returns only reports that
 // need the coordinator: worker_done, escalation, and question. `merge` squash-merges a PR,
 // deletes its branch, releases its worker, removes its worktree, pulls, and records the
 // decision on the map issue.
+
+import { runCommand } from "./run-command.ts";
+import { readFile } from "node:fs/promises";
 
 const REPO = "LegoGuy32109/OpenDwarf";
 // A name, not an id: Orca gives the repo a new id when it is registered again.
@@ -22,7 +25,7 @@ type Json = Record<string, unknown>;
 function commandFailure(
   command: string,
   args: string[],
-  result: Deno.CommandOutput,
+  result: Awaited<ReturnType<typeof runCommand>>,
   out: string,
 ) {
   const err = new TextDecoder().decode(result.stderr);
@@ -36,18 +39,7 @@ async function run(
   args: string[],
   options: { input?: string; allowFailure?: boolean } = {},
 ): Promise<string> {
-  const child = new Deno.Command(command, {
-    args,
-    stdin: options.input === undefined ? "null" : "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  if (options.input !== undefined) {
-    const writer = child.stdin.getWriter();
-    await writer.write(new TextEncoder().encode(options.input));
-    await writer.close();
-  }
-  const result = await child.output();
+  const result = await runCommand(command, args, { input: options.input });
   const out = new TextDecoder().decode(result.stdout);
   if (!result.success && !options.allowFailure) {
     throw commandFailure(command, args, result, out);
@@ -82,7 +74,7 @@ async function orca(args: string[]): Promise<Json> {
 }
 
 function runId(flags: { run?: string }): string {
-  const id = flags.run ?? Deno.env.get("ORCA_RUN");
+  const id = flags.run ?? process.env.ORCA_RUN;
   if (!id) throw new Error("Set ORCA_RUN or pass --run <run_id>");
   return id;
 }
@@ -163,8 +155,8 @@ async function start(flags: Record<string, string | undefined>) {
   await checkOpenIssue(issue);
   const base = flags.base ?? "main";
   const port = Number(flags.port ?? 8100 + (issue % 100));
-  const notes = flags.notes ? await Deno.readTextFile(flags.notes) : "";
-  const spec = fillBrief(await Deno.readTextFile(BRIEF), {
+  const notes = flags.notes ? await readFile(flags.notes, "utf8") : "";
+  const spec = fillBrief(await readFile(BRIEF, "utf8"), {
     issue,
     slug,
     base,
@@ -381,7 +373,7 @@ async function merge(flags: Record<string, string | undefined>) {
 }
 
 if (import.meta.main) {
-  const [command, ...rest] = Deno.args;
+  const [command, ...rest] = process.argv.slice(2);
   const commands: Record<
     string,
     (f: Record<string, string | undefined>) => Promise<void>
@@ -393,14 +385,14 @@ if (import.meta.main) {
   const action = commands[command ?? ""];
   if (!action) {
     console.error(
-      "Usage: deno task orca <start|wait|merge> [flags]; see scripts/orca.ts",
+      "Usage: bun run orca <start|wait|merge> [flags]; see scripts/orca.ts",
     );
-    Deno.exit(2);
+    process.exit(2);
   }
   try {
     await action(parseFlags(rest));
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
-    Deno.exit(1);
+    process.exit(1);
   }
 }

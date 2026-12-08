@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import { createActionGesture } from "../../src/shared/single-plane.js";
 import {
@@ -8,12 +9,18 @@ import {
   releaseGesture,
 } from "../../src/client/action-gesture.js";
 
-Deno.test("pointer aim uses its origin, all eight octants, and CSS pixel dead zone", () => {
+test("pointer aim uses its origin, all eight octants, and CSS pixel dead zone", () => {
   for (
-    const [x, y] of [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [
-      0,
-      -1,
-    ], [1, -1]]
+    const [x, y] of [
+      [1, 0],
+      [1, 1],
+      [0, 1],
+      [-1, 1],
+      [-1, 0],
+      [-1, -1],
+      [0, -1],
+      [1, -1],
+    ]
   ) {
     const gesture = createActionGesture();
     armGesture(gesture, 200, 100);
@@ -33,7 +40,7 @@ Deno.test("pointer aim uses its origin, all eight octants, and CSS pixel dead zo
   assertEquals(releaseGesture(gesture).result, "throw");
 });
 
-Deno.test("aim history cancels at center and can re-enter aiming", () => {
+test("aim history cancels at center and can re-enter aiming", () => {
   for (const reenter of [false, true]) {
     const gesture = createActionGesture();
     armGesture(gesture);
@@ -45,7 +52,7 @@ Deno.test("aim history cancels at center and can re-enter aiming", () => {
   }
 });
 
-Deno.test("interrupting an aimed gesture never executes release", () => {
+test("interrupting an aimed gesture never executes release", () => {
   const gesture = createActionGesture();
   armGesture(gesture);
   dragGesture(gesture, 30, 0);

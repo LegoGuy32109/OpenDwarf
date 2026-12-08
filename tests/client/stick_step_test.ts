@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import { createStickStepper } from "../../src/client/stick-step.js";
 
@@ -6,7 +7,7 @@ const DOWN_RIGHT = { x: 1, y: 1 };
 const DOWN = { x: 0, y: 1 };
 const CENTER = { x: 0, y: 0 };
 
-Deno.test("a stick steps once when it leaves center", () => {
+test("a stick steps once when it leaves center", () => {
   const stepper = createStickStepper();
   assertEquals(stepper.update(CENTER, 0), null);
   assertEquals(stepper.update(RIGHT, 10), RIGHT);
@@ -14,7 +15,7 @@ Deno.test("a stick steps once when it leaves center", () => {
   assertEquals(stepper.update(RIGHT, 300), null);
 });
 
-Deno.test("a sweep across a diagonal within 200 ms does not step twice", () => {
+test("a sweep across a diagonal within 200 ms does not step twice", () => {
   const stepper = createStickStepper();
   assertEquals(stepper.update(RIGHT, 0), RIGHT);
   assertEquals(stepper.update(DOWN_RIGHT, 50), null);
@@ -22,7 +23,7 @@ Deno.test("a sweep across a diagonal within 200 ms does not step twice", () => {
   assertEquals(stepper.update(CENTER, 150), null);
 });
 
-Deno.test("a new direction steps once 200 ms after the last step", () => {
+test("a new direction steps once 200 ms after the last step", () => {
   const stepper = createStickStepper();
   assertEquals(stepper.update(RIGHT, 0), RIGHT);
   assertEquals(stepper.update(DOWN, 100), null);
@@ -33,7 +34,7 @@ Deno.test("a new direction steps once 200 ms after the last step", () => {
   assertEquals(stepper.update(DOWN, 600), DOWN);
 });
 
-Deno.test("a held direction repeats after 400 ms, then every 200 ms", () => {
+test("a held direction repeats after 400 ms, then every 200 ms", () => {
   const stepper = createStickStepper();
   assertEquals(stepper.update(RIGHT, 1000), RIGHT);
   assertEquals(stepper.update(RIGHT, 1399), null);
@@ -43,7 +44,7 @@ Deno.test("a held direction repeats after 400 ms, then every 200 ms", () => {
   assertEquals(stepper.update(RIGHT, 1800), RIGHT);
 });
 
-Deno.test("returning to center resets the rule", () => {
+test("returning to center resets the rule", () => {
   const stepper = createStickStepper();
   assertEquals(stepper.update(RIGHT, 0), RIGHT);
   assertEquals(stepper.update(CENTER, 50), null);
@@ -52,7 +53,7 @@ Deno.test("returning to center resets the rule", () => {
   assertEquals(stepper.update(DOWN, 80), DOWN);
 });
 
-Deno.test("releaseFirst ignores a held stick until it returns to center", () => {
+test("releaseFirst ignores a held stick until it returns to center", () => {
   const stepper = createStickStepper();
   stepper.releaseFirst();
   assertEquals(stepper.update(DOWN, 0), null);

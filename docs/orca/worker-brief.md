@@ -1,5 +1,5 @@
 You are an Orca worker implementing GitHub issue #{issue} in
-LegoGuy32109/OpenDwarf, a browser-hosted WebRTC multiplayer game (Deno shell,
+LegoGuy32109/OpenDwarf, a browser-hosted WebRTC multiplayer game (Bun shell,
 plain-JavaScript WebGL client). The coordinator supervises you. Josh may be
 away, so do not wait for him.
 
@@ -21,7 +21,7 @@ BRANCH: your worktree starts from `origin/{base}`. Name your branch `{branch}`
 CONSTRAINTS:
 
 - Browser code is plain JavaScript with JSDoc types and no build step; server
-  code is Deno TypeScript; keep runtime dependencies small.
+  code is Bun TypeScript; keep runtime dependencies small.
 - Other workers change other parts of the code in parallel. Keep your diff on
   this ticket: no unrelated refactors, renames, or reformatting.
 - The world host validates every guest action. Do not weaken that.
@@ -30,19 +30,19 @@ CONSTRAINTS:
 - Commit messages end with the line:
   `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`
 
-TESTS: add unit tests for new rules. `deno task verify` must pass (it is the
-pre-push hook; run `deno task hooks` once). Run the e2e specs that cover your
+TESTS: add unit tests for new rules. `bun run verify` must pass (it is the
+pre-push hook; run `bun run hooks` once). Run the e2e specs that cover your
 change, plus any new spec, on your own port:
-`PORT={port} deno task e2e <spec files>`. Every e2e spec you touch must pass.
+`PORT={port} bun run e2e <spec files>`. Every e2e spec you touch must pass.
 
 EVIDENCE: follow the Evidence section of `AGENTS.md`. If the issue asks for
-evidence, capture it with `EVIDENCE=1 PORT={port} deno task e2e <spec>` and
-publish it with `deno task evidence:publish {issue}-{slug} <files>`. For phone
+evidence, capture it with `EVIDENCE=1 PORT={port} bun run e2e <spec>` and
+publish it with `bun run evidence:publish {issue}-{slug} <files>`. For phone
 layouts, use a Playwright mobile viewport with touch. Look at your screenshots
 before you publish them, and fix anything that looks wrong.
 
 BEFORE THE PR: `git fetch origin && git rebase origin/{base}`, resolve conflicts
-keeping both sides' intent, and run `deno task verify` again.
+keeping both sides' intent, and run `bun run verify` again.
 
 PUSH AND PR (Josh authorized this; it overrides any preamble rule against
 pushing or posting to GitHub):

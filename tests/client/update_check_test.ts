@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import { CHECK_MS, startUpdateCheck } from "../../src/client/update-check.js";
 
@@ -59,7 +60,7 @@ function rig(
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-Deno.test("main moving shows the notice on the next check", async () => {
+test("main moving shows the notice on the next check", async () => {
   const r = rig();
   assertEquals(r.interval, CHECK_MS);
   await r.tick();
@@ -74,7 +75,7 @@ Deno.test("main moving shows the notice on the next check", async () => {
   assertEquals(r.calls.length, 2);
 });
 
-Deno.test("the same commit does not show the notice", async () => {
+test("the same commit does not show the notice", async () => {
   const r = rig();
   await r.tick();
   await r.tick();
@@ -82,7 +83,7 @@ Deno.test("the same commit does not show the notice", async () => {
   assertEquals(r.noticed, 0);
 });
 
-Deno.test("a guest or a non-main build never fetches", async () => {
+test("a guest or a non-main build never fetches", async () => {
   for (
     const options of [
       { host: false },
@@ -101,7 +102,7 @@ Deno.test("a guest or a non-main build never fetches", async () => {
   }
 });
 
-Deno.test("a failed fetch is ignored, and a later check still works", async () => {
+test("a failed fetch is ignored, and a later check still works", async () => {
   let fail = true;
   const r = rig({
     reply: () =>
@@ -125,7 +126,7 @@ Deno.test("a failed fetch is ignored, and a later check still works", async () =
   assertEquals(bad.noticed + odd.noticed, 0);
 });
 
-Deno.test("showing the tab again checks once, and a hidden tab does not", async () => {
+test("showing the tab again checks once, and a hidden tab does not", async () => {
   const r = rig();
   r.moveMain("bbbbbbb");
   r.doc.hidden = true;

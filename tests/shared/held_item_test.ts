@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { addPlayer, type World } from "../../src/shared/world.js";
 import { createFixtureWorld as createWorld } from "../../src/shared/world-builder.js";
@@ -33,12 +34,12 @@ function miner(): World {
   return world;
 }
 
-Deno.test("a new entity holds its pickaxe", () => {
+test("a new entity holds its pickaxe", () => {
   const world = miner();
   assertEquals(heldItem(world.players.self), PICKAXE);
 });
 
-Deno.test("an entity can hold any item in its inventory, and no other", () => {
+test("an entity can hold any item in its inventory, and no other", () => {
   const world = miner();
   assertEquals(setHeldItem(world, "self", "coal"), { ok: true, kind: "coal" });
   assertEquals(heldItem(world.players.self), "coal");
@@ -50,14 +51,14 @@ Deno.test("an entity can hold any item in its inventory, and no other", () => {
   assertEquals(heldItem(world.players.self), PICKAXE);
 });
 
-Deno.test("a held item that left the inventory falls back to the pickaxe", () => {
+test("a held item that left the inventory falls back to the pickaxe", () => {
   const world = miner();
   setHeldItem(world, "self", "coal");
   inventoryOf(world.players.self).splice(1, 1); // the coal is sold
   assertEquals(heldItem(world.players.self), PICKAXE);
 });
 
-Deno.test("a held non-pickaxe item prevents mining, and switching back allows it", () => {
+test("a held non-pickaxe item prevents mining, and switching back allows it", () => {
   const world = miner();
   setHeldItem(world, "self", "coal");
   const refused = startMining(world, "self", { x: 6, y: 5, z: 1 });
@@ -66,7 +67,7 @@ Deno.test("a held non-pickaxe item prevents mining, and switching back allows it
   assert(startMining(world, "self", { x: 6, y: 5, z: 1 }).ok);
 });
 
-Deno.test("changing the held item cancels mining", () => {
+test("changing the held item cancels mining", () => {
   const world = miner();
   assert(startMining(world, "self", { x: 6, y: 5, z: 1 }).ok);
   assertEquals(miningActions(world).size, 1);
@@ -80,7 +81,7 @@ Deno.test("changing the held item cancels mining", () => {
   assertEquals(stepMining(world), []);
 });
 
-Deno.test("hold messages and the held message are validated", () => {
+test("hold messages and the held message are validated", () => {
   assertEquals(decodeControl({ type: "hold", kind: "coal" }) !== null, true);
   assertEquals(decodeControl({ type: "hold", kind: "unobtainium" }), null);
   assertEquals(decodeControl({ type: "hold" }), null);
@@ -89,7 +90,7 @@ Deno.test("hold messages and the held message are validated", () => {
   assertEquals(decodeHeld({ type: "other", kind: "coal" }), null);
 });
 
-Deno.test("the panel selection steps on a grid and stops at the edges", () => {
+test("the panel selection steps on a grid and stops at the edges", () => {
   assertEquals(COLUMNS, 4);
   // Ten stacks: rows of 4, 4, and 2.
   assertEquals(stepInventorySelection(0, 10, 1, 0), 1);

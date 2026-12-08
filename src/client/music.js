@@ -138,7 +138,7 @@ function trackName(key) {
  * @property {number} [crossfade] Seconds.
  * @property {() => number} [random]
  * @property {(key:string, hash?:string) => string} [mediaUrl]
- * @property {typeof fetch} [fetch]
+ * @property {(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>} [fetch]
  * @property {{open(name:string):Promise<Cache>,}} [caches]
  * @property {Pick<Storage,"getItem"|"setItem">} [storage]
  * @property {() => AudioContext} [createContext]

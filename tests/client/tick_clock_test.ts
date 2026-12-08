@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import {
   BACKGROUND_CATCH_UP_MS,
@@ -47,7 +48,7 @@ function fakeEnv(withWorker: boolean) {
   return { env, setHidden, intervals };
 }
 
-Deno.test("the clock starts when the tab hides and stops when it shows", () => {
+test("the clock starts when the tab hides and stops when it shows", () => {
   const { env, setHidden } = fakeEnv(true);
   let ticks = 0;
   const clock = createTickClock(() => ticks++, 50, env);
@@ -65,14 +66,14 @@ Deno.test("the clock starts when the tab hides and stops when it shows", () => {
   assertEquals(FakeWorker.made[0].terminated, true);
 });
 
-Deno.test("a tab that is already hidden starts the clock at once", () => {
+test("a tab that is already hidden starts the clock at once", () => {
   const { env } = fakeEnv(true);
   env.document.hidden = true;
   const clock = createTickClock(() => {}, 50, env);
   assertEquals(clock.running, true);
 });
 
-Deno.test("catch-up is 250 ms while visible and 2 s in the background", () => {
+test("catch-up is 250 ms while visible and 2 s in the background", () => {
   assertEquals(catchUpMs(100, false), 100);
   assertEquals(catchUpMs(10_000, false), VISIBLE_CATCH_UP_MS);
   assertEquals(catchUpMs(1_500, true), 1_500);
@@ -80,7 +81,7 @@ Deno.test("catch-up is 250 ms while visible and 2 s in the background", () => {
   assertEquals(BACKGROUND_CATCH_UP_MS, 2000);
 });
 
-Deno.test("without Worker the clock falls back to setInterval", () => {
+test("without Worker the clock falls back to setInterval", () => {
   const { env, setHidden, intervals } = fakeEnv(false);
   let ticks = 0;
   const clock = createTickClock(() => ticks++, 50, env);
@@ -93,7 +94,7 @@ Deno.test("without Worker the clock falls back to setInterval", () => {
   assertEquals(intervals.size, 0);
 });
 
-Deno.test("a Worker error falls back to setInterval", () => {
+test("a Worker error falls back to setInterval", () => {
   const { env, setHidden, intervals } = fakeEnv(true);
   createTickClock(() => {}, 50, env);
   setHidden(true);
@@ -102,7 +103,7 @@ Deno.test("a Worker error falls back to setInterval", () => {
   assertEquals(intervals.size, 1);
 });
 
-Deno.test("a step whose time falls before the last one adds no time", () => {
+test("a step whose time falls before the last one adds no time", () => {
   assertEquals(catchUpMs(-3, false), 0);
   assertEquals(catchUpMs(-3, true), 0);
 });

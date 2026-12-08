@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import {
   assertEquals,
   assertNotStrictEquals,
@@ -18,7 +19,7 @@ const mask = () => ({
   data: new Uint8ClampedArray([170, 170, 170, 255]),
 });
 
-Deno.test("arrow palettes share mask reads and cache by color values, not palette identity", async () => {
+test("arrow palettes share mask reads and cache by color values, not palette identity", async () => {
   let reads = 0, files = 0;
   const loader = createArrowPaletteLoader({
     readMask: () => {
@@ -40,7 +41,7 @@ Deno.test("arrow palettes share mask reads and cache by color values, not palett
   assertEquals([reads, files], [2, 1]);
   assertEquals(Array.from(a.cardinal.data), [245, 182, 48, 255]);
 });
-Deno.test("palette mutation during mask loading cannot poison a cached color set", async () => {
+test("palette mutation during mask loading cannot poison a cached color set", async () => {
   let resolve!: () => void;
   const gate = new Promise<void>((done) => {
     resolve = done;
@@ -63,7 +64,7 @@ Deno.test("palette mutation during mask loading cannot poison a cached color set
     255,
   ]);
 });
-Deno.test("failed mask or palette fetches can be retried", async () => {
+test("failed mask or palette fetches can be retried", async () => {
   let fail = true;
   const loader = createArrowPaletteLoader({
     readMask: () => {
@@ -85,7 +86,7 @@ Deno.test("failed mask or palette fetches can be retried", async () => {
     255,
   ]);
 });
-Deno.test("palette eviction and explicit clearing retain the shared source masks", async () => {
+test("palette eviction and explicit clearing retain the shared source masks", async () => {
   let reads = 0;
   const loader = createArrowPaletteLoader({
     maxPalettes: 1,

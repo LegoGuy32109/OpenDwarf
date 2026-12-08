@@ -1,3 +1,6 @@
+import { runCommand } from "./run-command.ts";
+import { mkdir, writeFile } from "node:fs/promises";
+
 import { analyzeObserverTrace } from "./motion-evidence.ts";
 import { cliArgs } from "./cli-args.ts";
 import { chromium, type Page } from "@playwright/test";
@@ -47,7 +50,7 @@ type PageHarness = typeof globalThis & {
   __motionBenchmarkTrace: Trace[];
   __motionBenchmarkStop: boolean;
 };
-const args = cliArgs(Deno.args);
+const args = cliArgs(process.argv.slice(2));
 const allowed = new Set([
   "url",
   "count",
@@ -105,18 +108,14 @@ const percentile = (values: number[], p: number) => {
     0;
 };
 const revision = new TextDecoder().decode(
-  (await new Deno.Command("git", {
-    args: ["rev-parse", "HEAD"],
-  }).output()).stdout,
+  (await runCommand("git", ["rev-parse", "HEAD"])).stdout,
 ).trim();
 const dirty = new TextDecoder().decode(
-  (await new Deno.Command("git", {
-    args: ["status", "--porcelain"],
-  }).output()).stdout,
+  (await runCommand("git", ["status", "--porcelain"])).stdout,
 ).trim().length > 0;
 const runId = new Date().toISOString().replace(/[:.]/g, "-");
 const output = `exports/benchmarks/${runId}`;
-await Deno.mkdir(output, { recursive: true });
+await mkdir(output, { recursive: true });
 const failures: string[] = [];
 const chatChecks: { kind: string; ok: boolean; latencyMs: number }[] = [];
 const samples: {
@@ -212,10 +211,10 @@ async function chatCheck(host: Page) {
   await speaker.page.keyboard.press("Enter");
   const sent = performance.now();
   for (
-    const [kind, page] of [["message-to-host", host], [
-      "message-to-own-feed",
-      speaker.page,
-    ]] as const
+    const [kind, page] of [
+      ["message-to-host", host],
+      ["message-to-own-feed", speaker.page],
+    ] as const
   ) {
     try {
       await page.waitForFunction(
@@ -418,7 +417,8 @@ try {
   const lostConnections = samples.filter((sample) =>
     sample.stats.connections.filter((item) =>
       item.connected
-    ).length !== config.count
+    ).length !==
+      config.count
   ).length;
   if (lostConnections) {
     failures.push(`${lostConnections} samples had fewer connected peers`);
@@ -456,7 +456,7 @@ try {
     hostTrace,
     observerTraces,
   };
-  await Deno.writeTextFile(
+  await writeFile(
     `${output}/report.json`,
     JSON.stringify(report, null, 2),
   );
@@ -484,7 +484,7 @@ try {
     }/${chatChecks.length}. Failures: ${
       failures.length ? failures.join("; ") : "none"
     }.\n\nRaw lag includes intended presentation delay and transport delay. Pauses and fast steps are diagnostic counts, not pass/fail thresholds; frame sampling gaps above 200 ms are excluded. This same-machine test measures data-channel payload and application delivery loss, not physical uplink or SCTP packet loss. The requested rate requires the server's motionHz harness support; baseline ignores it. Raw traces, channel counters, and build timings are in report.json.\n`;
-  await Deno.writeTextFile(`${output}/report.md`, markdown);
+  await writeFile(`${output}/report.md`, markdown);
   console.log(
     `${config.label}: ${
       report.payloadBytesPerSecond.toFixed(0)
@@ -494,7 +494,7 @@ try {
   );
 } catch (error) {
   failures.push(String(error));
-  await Deno.writeTextFile(
+  await writeFile(
     `${output}/report.json`,
     JSON.stringify(
       { config, revision, failures, samples, joined: guests.length },
@@ -502,7 +502,7 @@ try {
       2,
     ),
   );
-  await Deno.writeTextFile(
+  await writeFile(
     `${output}/report.md`,
     `# Interrupted benchmark\n\n${failures.join("\n")}\n`,
   );

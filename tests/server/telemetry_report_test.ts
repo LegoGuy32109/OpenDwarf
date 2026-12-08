@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { growth, parseLog, sessionReport } from "../../scripts/telemetry.ts";
 
@@ -22,7 +23,7 @@ const line = (ts: string, body: Record<string, unknown>) =>
     }) + "\n",
   });
 
-Deno.test("the log parser keeps telemetry lines only, oldest first", () => {
+test("the log parser keeps telemetry lines only, oldest first", () => {
   const text = [
     line("2026-10-08T22:00:10Z", { kind: "summary" }),
     JSON.stringify({ timestamp: "2026-10-08T22:00:05Z", body: "Listening on" }),
@@ -34,7 +35,24 @@ Deno.test("the log parser keeps telemetry lines only, oldest first", () => {
   assertEquals(events.map((e) => e.kind), ["connection", "summary"]);
 });
 
-Deno.test("a counter's growth survives a page reload", () => {
+test("the log parser accepts Vercel runtime records with numeric timestamps", () => {
+  const timestamp = "2026-10-08T22:00:00.000Z";
+  const { body } = JSON.parse(line(timestamp, { kind: "summary" }));
+  const text = [
+    JSON.stringify({
+      type: "log",
+      data: { message: body, timestamp: Date.parse(timestamp) },
+    }),
+    JSON.stringify({ type: "summary", recordsReturned: 1 }),
+  ].join("\n");
+  const events = parseLog(text);
+  assertEquals(events.map(({ kind, ts }) => ({ kind, ts })), [{
+    kind: "summary",
+    ts: timestamp,
+  }]);
+});
+
+test("a counter's growth survives a page reload", () => {
   assertEquals(growth([3, 5, 9]), 6);
   // Reloaded after 9: the new page counts from zero.
   assertEquals(growth([3, 9, 2, 4]), 6 + 2 + 2);
@@ -42,7 +60,7 @@ Deno.test("a counter's growth survives a page reload", () => {
   assertEquals(growth([]), 0);
 });
 
-Deno.test("a session report names players, frames, network and spikes", () => {
+test("a session report names players, frames, network and spikes", () => {
   const events = parseLog([
     line("2026-10-08T22:00:00Z", {
       kind: "summary",

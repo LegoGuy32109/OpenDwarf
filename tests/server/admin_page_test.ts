@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { createApp } from "../../src/server/app.ts";
 import { createAdminApi } from "../../src/server/admin-api.ts";
@@ -17,7 +18,7 @@ function shell() {
   return { store, get: (path: string) => app(new Request(`http://t${path}`)) };
 }
 
-Deno.test("the shell serves the admin dashboard's page and files", async () => {
+test("the shell serves the admin dashboard's page and files", async () => {
   const { get } = shell();
   const types: Record<string, string> = {
     "/admin": "text/html",
@@ -32,10 +33,10 @@ Deno.test("the shell serves the admin dashboard's page and files", async () => {
     await response.body?.cancel();
   }
   assertEquals((await get("/admin/other.js")).status, 404);
-  assertEquals((await get("/admin/../deno.json")).status, 404);
+  assertEquals((await get("/admin/../package.json")).status, 404);
 });
 
-Deno.test("the dashboard page holds no credential and no write call", async () => {
+test("the dashboard page holds no credential and no write call", async () => {
   const { get } = shell();
   for (const path of ["/admin", "/admin/admin.js"]) {
     const text = await (await get(path)).text();
@@ -57,7 +58,7 @@ Deno.test("the dashboard page holds no credential and no write call", async () =
   }
 });
 
-Deno.test("shell deploys are a public read, newest first, and empty before the first", async () => {
+test("shell deploys are a public read, newest first, and empty before the first", async () => {
   const { store, get } = shell();
   assertEquals(await (await get("/api/v1/shell-deploys")).json(), {
     deploys: [],
@@ -75,7 +76,7 @@ Deno.test("shell deploys are a public read, newest first, and empty before the f
   );
 });
 
-Deno.test("the shell deploys route refuses writes without the owner token", async () => {
+test("the shell deploys route refuses writes without the owner token", async () => {
   const { get } = shell();
   const response = await get("/api/v1/shell-deploys");
   assertEquals(response.status, 200);

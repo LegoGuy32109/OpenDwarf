@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { test } from "bun:test";
 import { commitResponse } from "./network_fakes.ts";
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import {
@@ -16,7 +18,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8">
     <base href="/">
     <title>Open Dwarf</title></head><body></body></html>`;
 
-Deno.test("local builds serve palette JSON with its MIME type while remote builds keep CDN asset delivery", async () => {
+test("local builds serve palette JSON with its MIME type while remote builds keep CDN asset delivery", async () => {
   const path = "https://dwarf.joshhale.me/assets/ui/palettes/gold.json";
   const local = createApp(
     createBuilds({ store: createMemoryStore(), localBuild: true }),
@@ -41,7 +43,7 @@ function network(
 ) {
   const calls: string[] = [];
   const headers: Record<string, string>[] = [];
-  const stub = ((input: Request | URL | string, init?: RequestInit) => {
+  const stub = (input: Request | URL | string, init?: RequestInit) => {
     const url = String(input);
     calls.push(url);
     headers.push(Object.fromEntries(new Headers(init?.headers)));
@@ -53,7 +55,7 @@ function network(
         ? new Response(pages[sha])
         : new Response("", { status: 404 }),
     );
-  }) as typeof fetch;
+  };
   return { stub, calls, headers };
 }
 
@@ -81,7 +83,7 @@ async function configOf(response: Response) {
   return { html, config: match ? JSON.parse(match[1]) : null };
 }
 
-Deno.test("resolution tries a label, then a branch, then a commit SHA", async () => {
+test("resolution tries a label, then a branch, then a commit SHA", async () => {
   const { store, builds } = setup({
     "heads/feature": FEATURE,
     "heads/main-label": MAIN,
@@ -106,7 +108,7 @@ Deno.test("resolution tries a label, then a branch, then a commit SHA", async ()
   assertEquals(await builds.resolve("../x"), null);
 });
 
-Deno.test("a branch's commit is cached about 60 seconds, a commit longer", async () => {
+test("a branch's commit is cached about 60 seconds, a commit longer", async () => {
   const { net, builds, advance } = setup({
     "heads/feature": FEATURE,
     [PUSHED.slice(0, 7)]: PUSHED,
@@ -137,7 +139,7 @@ Deno.test("a branch's commit is cached about 60 seconds, a commit longer", async
   assertEquals(net.calls, []);
 });
 
-Deno.test("GitHub requests carry GITHUB_TOKEN only when one is set", async () => {
+test("GitHub requests carry GITHUB_TOKEN only when one is set", async () => {
   const without = setup({ "heads/x": MAIN });
   await without.builds.resolve("x");
   assertEquals(without.net.headers[0].authorization, undefined);
@@ -150,19 +152,18 @@ Deno.test("GitHub requests carry GITHUB_TOKEN only when one is set", async () =>
   assertEquals(withToken.net.headers[0].authorization, "Bearer t0ken");
 });
 
-Deno.test("a GitHub outage is an error page, not an unknown name", async () => {
+test("a GitHub outage is an error page, not an unknown name", async () => {
   const store = createMemoryStore();
   const builds = createBuilds({
     store,
-    fetch: (() =>
-      Promise.resolve(new Response("", { status: 403 }))) as typeof fetch,
+    fetch: () => Promise.resolve(new Response("", { status: 403 })),
   });
   const response = await builds.serve("/b/feature");
   assertEquals(response.status, 502);
   await response.body?.cancel();
 });
 
-Deno.test("the page rewrite sets the file origin and the build config", () => {
+test("the page rewrite sets the file origin and the build config", () => {
   const html = rewritePage(PAGE, cdnBase(FEATURE), {
     base: "/b/feature/",
     api: "",
@@ -197,7 +198,7 @@ Deno.test("the page rewrite sets the file origin and the build config", () => {
   assertStringIncludes(bare, "$&");
 });
 
-Deno.test("a build page is served at /b/<name> and under it", async () => {
+test("a build page is served at /b/<name> and under it", async () => {
   const { builds, net } = setup({ "heads/feature": FEATURE }, {
     [FEATURE]: PAGE,
   });
@@ -219,7 +220,7 @@ Deno.test("a build page is served at /b/<name> and under it", async () => {
   assertEquals((await builds.serve("/b/feature/js/app.js")).status, 404);
 });
 
-Deno.test("an unknown name gets a 404 page that links to /admin", async () => {
+test("an unknown name gets a 404 page that links to /admin", async () => {
   const { builds } = setup({});
   const response = await builds.serve("/b/nope");
   assertEquals(response.status, 404);
@@ -228,7 +229,7 @@ Deno.test("an unknown name gets a 404 page that links to /admin", async () => {
   assertEquals((await builds.serve(`/b/${PUSHED}`)).status, 404);
 });
 
-Deno.test("/ serves main, or a clear message before the first promotion", async () => {
+test("/ serves main, or a clear message before the first promotion", async () => {
   const { store, builds } = setup({}, { [MAIN]: PAGE });
   const before = await builds.serve("/");
   assertEquals(before.status, 200);
@@ -240,7 +241,7 @@ Deno.test("/ serves main, or a clear message before the first promotion", async 
   assertEquals((await builds.serve("/join/abcd1234")).status, 200);
 });
 
-Deno.test("the local build serves the working tree only when enabled", async () => {
+test("the local build serves the working tree only when enabled", async () => {
   const readLocalPage = () => Promise.resolve(PAGE);
   const on = setup({}, {}, { localBuild: true, readLocalPage });
   assertEquals(on.builds.local, true);
@@ -258,7 +259,7 @@ Deno.test("the local build serves the working tree only when enabled", async () 
   assertEquals((await off.builds.serve("/b/local")).status, 404);
 });
 
-Deno.test("only the shell's own origin may set a join link", () => {
+test("only the shell's own origin may set a join link", () => {
   const request = new Request("https://shell.example/api/v1/qr/abcd1234");
   assertEquals(
     joinLink(request, "abcd1234", "https://shell.example/b/x/join/abcd1234"),
@@ -270,7 +271,7 @@ Deno.test("only the shell's own origin may set a join link", () => {
   );
 });
 
-Deno.test("the app serves build pages, and disk files only for the local build", async () => {
+test("the app serves build pages, and disk files only for the local build", async () => {
   const shell = setup({}, {}, { localBuild: false });
   const app = createApp(shell.builds);
   assertEquals(
@@ -290,7 +291,7 @@ Deno.test("the app serves build pages, and disk files only for the local build",
   await script.body?.cancel();
 });
 
-Deno.test("the early terminal does not wait for promotion or CDN resolution", async () => {
+test("the early terminal does not wait for promotion or CDN resolution", async () => {
   let mainReads = 0;
   const store = createMemoryStore();
   const builds = createBuilds({
@@ -330,7 +331,7 @@ Deno.test("the early terminal does not wait for promotion or CDN resolution", as
   );
 });
 
-Deno.test("every domain serves shell icons without build resolution", async () => {
+test("every domain serves shell icons without build resolution", async () => {
   const store = createMemoryStore();
   const builds = createBuilds({
     store: {
@@ -366,7 +367,7 @@ Deno.test("every domain serves shell icons without build resolution", async () =
       const source = path === "/favicon.ico" ? "/assets/icon-32.png" : path;
       assertEquals(
         new Uint8Array(await response.arrayBuffer()),
-        await Deno.readFile(`public${source}`),
+        new Uint8Array(await readFile(`public${source}`)),
       );
     }
   }

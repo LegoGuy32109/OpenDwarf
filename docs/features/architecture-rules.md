@@ -22,7 +22,7 @@ registration line in a hub, so two features do not edit the same hub file.
 ## Run it
 
 ```sh
-deno task arch
+bun run arch
 ```
 
 The task runs `fallow architecture` against `fallow-baseline.json`. The baseline

@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { createAuthoredWorld } from "../../src/shared/authored-terrain.js";
 import { assertEquals } from "@std/assert";
 import { acceptMoveIntent } from "../../src/shared/protocol.js";
@@ -26,7 +27,7 @@ function deliver(
   return lastSequence;
 }
 
-Deno.test("delayed, reordered and duplicated move intents apply at most once", () => {
+test("delayed, reordered and duplicated move intents apply at most once", () => {
   const world = createAuthoredWorld();
   addPlayer(world, "admin", { x: 8, y: 7, z: 0 });
   const last = deliver(world, [
@@ -46,7 +47,7 @@ Deno.test("delayed, reordered and duplicated move intents apply at most once", (
   assertEquals(world.players.admin.move, null);
 });
 
-Deno.test("lost first request can retry without moving twice", () => {
+test("lost first request can retry without moving twice", () => {
   const world = createAuthoredWorld();
   addPlayer(world, "admin", { x: 8, y: 7, z: 0 });
   const retry = { at: 200, sequence: 1, dx: 0, dy: -1 };
@@ -58,7 +59,7 @@ Deno.test("lost first request can retry without moving twice", () => {
   assertEquals(world.players.admin.y, 6);
 });
 
-Deno.test("host correction cancels a predicted move", () => {
+test("host correction cancels a predicted move", () => {
   const client = createAuthoredWorld();
   const host = createAuthoredWorld();
   addPlayer(client, "admin", { x: 14, y: 8, z: 0 });
@@ -73,7 +74,7 @@ Deno.test("host correction cancels a predicted move", () => {
   assertEquals(reconciled.players.admin.x, 15);
 });
 
-Deno.test("name claims and typing state belong to one world", () => {
+test("name claims and typing state belong to one world", () => {
   const world = createAuthoredWorld();
   addPlayer(world, "self");
   addPlayer(world, "admin");

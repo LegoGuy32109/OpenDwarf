@@ -1,0 +1,50 @@
+{
+  "name": "opendwarf",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "OD_LOCAL_BUILD=1 bun --no-env-file --watch main.ts",
+    "start": "bun --no-env-file main.ts",
+    "start:env": "bun --env-file=.env main.ts",
+    "fmt": "dprint fmt",
+    "fmt:check": "dprint check",
+    "lint": "bun --no-env-file run --bun eslint .",
+    "check": "bun --no-env-file run --bun tsc --noEmit",
+    "test": "bun --no-env-file test --timeout 30000 ./tests/lint ./tests/shared ./tests/client ./tests/server",
+    "e2e": "bun --no-env-file run --bun playwright test",
+    "e2e:smoke": "bun --no-env-file run --bun playwright test --grep @smoke",
+    "simulate": "bun --no-env-file scripts/simulate.ts",
+    "stress": "bun --no-env-file scripts/stress.ts",
+    "smoke": "bun --no-env-file scripts/smoke.ts",
+    "telemetry": "bun --no-env-file scripts/telemetry.ts",
+    "media": "bun --env-file=.env scripts/media.ts",
+    "orca": "bun --no-env-file scripts/orca.ts",
+    "evidence:publish": "bun --no-env-file scripts/publish-evidence.ts",
+    "capture:sync": "bun --no-env-file scripts/capture-visual-sync.ts",
+    "arch": "bunx fallow@3.33.1 architecture --baseline fallow-baseline.json",
+    "test:coverage": "bun --no-env-file test --timeout 30000 ./tests/lint ./tests/shared ./tests/client ./tests/server --coverage --coverage-reporter=lcov --coverage-dir=exports/coverage/bun",
+    "test:changed": "bun --no-env-file scripts/test-changed.ts",
+    "verify": "bun run fmt:check && bun run lint && bun run check && bun run test",
+    "od": "bun --no-env-file scripts/od.ts",
+    "deploy": "bun --no-env-file scripts/deploy.ts",
+    "db:migrate": "bun --env-file=.env scripts/migrate.ts",
+    "db:migrate:prod": "bun --env-file=.env.prod scripts/migrate.ts",
+    "hooks": "git config core.hooksPath .githooks"
+  },
+  "dependencies": {
+    "@tursodatabase/serverless": "1.4.0",
+    "qrcode-svg": "1.1.0"
+  },
+  "devDependencies": {
+    "@dprint/markdown": "0.20.0",
+    "@dprint/typescript": "0.96.1",
+    "@playwright/test": "1.63.0",
+    "@std/assert": "npm:@jsr/std__assert@1.0.19",
+    "@types/bun": "1.4.5",
+    "@types/qrcode-svg": "1.1.5",
+    "dprint": "0.66.2",
+    "eslint": "10.16.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
+  }
+}

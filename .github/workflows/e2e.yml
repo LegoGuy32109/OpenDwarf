@@ -31,11 +31,12 @@ jobs:
       XIRSYS_CHANNEL: ${{ secrets.XIRSYS_CHANNEL }}
     steps:
       - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
+      - uses: oven-sh/setup-bun@v2
         with:
-          deno-version: v2.x
-      - run: deno run -A npm:playwright@1.63.0 install --with-deps chromium
-      - run: deno task e2e --shard=${{ matrix.shard }}/4
+          bun-version-file: ".bun-version"
+      - run: bun install --frozen-lockfile
+      - run: bun run --bun playwright install --with-deps chromium
+      - run: bun run e2e --shard=${{ matrix.shard }}/4
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -49,10 +50,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
+      - uses: oven-sh/setup-bun@v2
         with:
-          deno-version: v2.x
-      - run: deno task arch
+          bun-version-file: ".bun-version"
+      - run: bun install --frozen-lockfile
+      - run: bun run arch
   report:
     needs: [browser-shard, architecture]
     if: failure() && github.event_name == 'schedule'
