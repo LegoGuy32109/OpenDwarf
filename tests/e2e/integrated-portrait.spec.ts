@@ -55,8 +55,16 @@ test("real portrait drag throws once while moving and taps or a return to center
     type: "touchStart" | "touchMove" | "touchEnd",
     touchPoints: typeof left[],
   ) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
-  await touch("touchStart", [left, right]);
+  // Establish the movement touch before the action touch. Simultaneous
+  // touches belong to the camera.
+  await touch("touchStart", [left]);
   left.y += 30;
+  await touch("touchMove", [left]);
+  await waitFor(
+    guest,
+    () => readWorld(guest, (w) => w.scene.movementInput.y === 1),
+  );
+  await touch("touchStart", [left, right]);
   await touch("touchMove", [left, north]);
   await waitTicks(guest, 2);
   expect(await readWorld(guest, (w) => w.scene.aim)).toEqual({ x: 0, y: -1 });
