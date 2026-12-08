@@ -38,7 +38,7 @@ test("walking mines a contacted wall and release cancels before it breaks", asyn
   await page.keyboard.up("f");
 });
 
-test("stone palette applies to rendered terrain, exports and resets on reload", async ({ page, context }) => {
+test("stone palette previews each texture, applies in place, exports and resets on reload", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await openWorld(page, "/?harness=1");
   await ready(page);
@@ -47,12 +47,41 @@ test("stone palette applies to rendered terrain, exports and resets on reload", 
   await evidenceShot(page, "simple-stone-before");
   await say(page, "/palette");
   const dialog = page.getByRole("dialog", { name: "Stone palette" });
-  const color = dialog.getByLabel("Shade color");
+  const red = dialog.getByRole("spinbutton", { name: "Red" });
+  const green = dialog.getByRole("spinbutton", { name: "Green" });
+  const blue = dialog.getByRole("spinbutton", { name: "Blue" });
+  const texture = dialog.getByRole("combobox", { name: "Preview texture" });
+  const apply = dialog.getByRole("button", { name: "Apply" });
+  const preview = dialog.locator("canvas");
+  const pixels = () =>
+    preview.evaluate((tile: HTMLCanvasElement) => tile.toDataURL());
   await expect(dialog).toBeVisible();
-  const original = await color.inputValue();
-  await color.fill("#309060");
-  await dialog.getByRole("button", { name: "Apply" }).click();
-  await expect(dialog).toBeHidden();
+  await expect(texture).toHaveValue("0");
+  await expect(red).toHaveValue("79");
+  await expect(green).toHaveValue("67");
+  await expect(blue).toHaveValue("57");
+  const stone = await pixels();
+  await red.fill("256");
+  await expect(apply).toBeDisabled();
+  expect(await pixels()).toBe(stone);
+  await red.fill("48");
+  await green.fill("144");
+  await blue.fill("96");
+  await expect(apply).toBeEnabled();
+  const editedStone = await pixels();
+  expect(editedStone).not.toBe(stone);
+  const textures = new Set([editedStone]);
+  for (const label of ["Andesite", "Diorite", "Granite"]) {
+    await texture.selectOption({ label });
+    textures.add(await pixels());
+  }
+  expect(textures.size).toBe(4);
+  await texture.selectOption({ label: "Stone" });
+  expect(await pixels()).toBe(editedStone);
+  await apply.click();
+  await expect(dialog).toBeVisible();
+  await evidenceShot(page, "simple-palette-editor");
+  await dialog.getByRole("button", { name: "Close" }).click();
   expect(await canvas.screenshot()).not.toEqual(before);
   await evidenceShot(page, "simple-stone-after");
   await say(page, "/palette export");
@@ -65,5 +94,6 @@ test("stone palette applies to rendered terrain, exports and resets on reload", 
   await page.reload();
   await ready(page);
   await say(page, "/palette");
-  await expect(color).toHaveValue(original);
+  await expect(red).toHaveValue("79");
+  expect(await pixels()).toBe(stone);
 });

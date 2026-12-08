@@ -1,10 +1,11 @@
 // @ts-check
 import { cancelPendingAction } from "./action-cancellation.js";
 import { notify } from "./context.js";
+import { NATURAL_TERRAIN_TEXTURES } from "../shared/surface.js";
 
 /** @typedef {import('./client-context.js').Context} Context */
 /** @typedef {import('./terrain-palette.js').Shade} Shade */
-/** @typedef {Pick<Awaited<ReturnType<typeof import('./render.js').createRenderer>>, "terrainPalette"|"applyTerrainPalette">} PaletteRenderer */
+/** @typedef {Pick<Awaited<ReturnType<typeof import('./render.js').createRenderer>>, "terrainPalette"|"terrainPalettePreview"|"applyTerrainPalette">} PaletteRenderer */
 
 /** @type {WeakMap<Context,PaletteRenderer>} */
 const renderers = new WeakMap();
@@ -17,13 +18,6 @@ export function bindPaletteEditor(ctx, renderer) {
 /** @param {Shade} shade */
 const hex = (shade) =>
   "#" + shade.map((value) => value.toString(16).padStart(2, "0")).join("");
-
-/** @param {string} color @returns {Shade} */
-const rgb = (color) => [
-  Number.parseInt(color.slice(1, 3), 16),
-  Number.parseInt(color.slice(3, 5), 16),
-  Number.parseInt(color.slice(5, 7), 16),
-];
 
 /** @param {Context} ctx @param {PaletteRenderer} renderer */
 async function copyPalette(ctx, renderer) {
@@ -75,15 +69,58 @@ function openEditor(ctx, renderer, shades) {
   title.textContent = "Stone palette";
   const swatches = document.createElement("div");
   swatches.className = "terrain-swatches";
-  const picker = document.createElement("input");
-  picker.type = "color";
-  picker.setAttribute("aria-label", "Shade color");
   const apply = document.createElement("button");
   apply.textContent = "Apply";
   const copy = document.createElement("button");
   copy.textContent = "Copy applied palette";
 
+  const preview = document.createElement("canvas");
+  preview.className = "terrain-palette-preview";
+  preview.setAttribute("role", "img");
+  preview.setAttribute("aria-label", "Stone preview");
+  const previewContext = preview.getContext("2d");
+  const texture = document.createElement("select");
+  for (const [frame, name] of NATURAL_TERRAIN_TEXTURES.entries()) {
+    const option = document.createElement("option");
+    option.value = String(frame);
+    option.textContent = name[0].toUpperCase() + name.slice(1);
+    texture.append(option);
+  }
+  texture.addEventListener("change", drawPreview);
+  function drawPreview() {
+    const pixels = renderer.terrainPalettePreview(
+      shades,
+      Number(texture.value),
+    );
+    if (!pixels || !previewContext) return;
+    preview.width = pixels.width;
+    preview.height = pixels.height;
+    previewContext.putImageData(pixels, 0, 0);
+  }
+
+  const channels = document.createElement("div");
+  channels.className = "terrain-palette-channels";
   let selected = 0;
+  const inputs = ["Red", "Green", "Blue"].map((name, channel) => {
+    const label = document.createElement("label");
+    label.textContent = name;
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "0";
+    input.max = "255";
+    input.step = "1";
+    input.required = true;
+    input.addEventListener("input", () => {
+      apply.disabled = inputs.some((field) => !field.validity.valid);
+      if (!input.validity.valid) return;
+      shades[selected][channel] = input.valueAsNumber;
+      buttons[selected].style.backgroundColor = hex(shades[selected]);
+      drawPreview();
+    });
+    label.append(input);
+    channels.append(label);
+    return input;
+  });
   const buttons = shades.map((shade, i) => {
     const button = document.createElement("button");
     button.textContent = String(i + 1);
@@ -98,25 +135,29 @@ function openEditor(ctx, renderer, shades) {
     buttons[selected].setAttribute("aria-pressed", "false");
     selected = index;
     buttons[selected].setAttribute("aria-pressed", "true");
-    picker.value = hex(shades[selected]);
+    inputs.forEach((input, channel) => {
+      input.value = String(shades[selected][channel]);
+    });
+    apply.disabled = false;
   }
   select(0);
-  picker.addEventListener("input", () => {
-    shades[selected] = rgb(picker.value);
-    buttons[selected].style.backgroundColor = picker.value;
-  });
+  drawPreview();
   apply.addEventListener("click", () => {
     renderer.applyTerrainPalette(shades);
-    dialog.close();
   });
   copy.addEventListener("click", () => {
-    dialog.close();
     void copyPalette(ctx, renderer);
   });
   const actions = document.createElement("div");
   actions.className = "terrain-palette-actions";
-  actions.append(picker, apply, copy, closeButton(dialog));
-  dialog.append(title, swatches, actions);
+  actions.append(apply, copy, closeButton(dialog));
+  const sample = document.createElement("label");
+  sample.className = "terrain-palette-sample";
+  sample.append("Preview texture", texture);
+  const previewRow = document.createElement("div");
+  previewRow.className = "terrain-palette-preview-row";
+  previewRow.append(preview, sample);
+  dialog.append(title, previewRow, swatches, channels, actions);
   mountDialog(ctx, dialog);
 }
 

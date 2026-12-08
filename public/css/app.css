@@ -61,19 +61,47 @@ body {
   font-size: 1rem;
 }
 .terrain-swatches,
+.terrain-palette-channels,
 .terrain-palette-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
   margin-bottom: 0.5rem;
 }
+.terrain-palette-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.terrain-palette-preview {
+  width: 6rem;
+  height: 6rem;
+  image-rendering: pixelated;
+}
+.terrain-palette-sample,
+.terrain-palette-channels label {
+  display: grid;
+  gap: 0.25rem;
+}
+.terrain-palette input,
+.terrain-palette select,
 .terrain-palette button {
   border: 1px solid #706958;
   background: #333438;
   color: #f3e7c9;
   font: inherit;
   padding: 0.35rem;
+}
+.terrain-palette input {
+  width: 4.25rem;
+  box-sizing: border-box;
+}
+.terrain-palette button:not(:disabled) {
   cursor: pointer;
+}
+.terrain-palette button:disabled {
+  opacity: 0.5;
 }
 .terrain-swatches button {
   width: 2rem;

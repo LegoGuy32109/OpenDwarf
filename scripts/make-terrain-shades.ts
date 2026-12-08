@@ -45,8 +45,9 @@ export async function writeTerrainShades(path = "public/assets/terrain.png") {
       let end = first + 1;
       while (end < frameSize && sorted[end] === sorted[first]) end++;
       if (frame === 0) {
-        const gray = sorted[first];
-        shades.push([gray, gray, gray]);
+        // Plain stone already uses the warm stone colors behind the ore.
+        const pixel = brightness.indexOf(sorted[first]) * 4;
+        shades.push(Array.from(pixels.stdout.subarray(pixel, pixel + 3)));
         ends.push(end);
       }
       const rank = (first + end) / 2;

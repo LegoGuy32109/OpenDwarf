@@ -16,7 +16,11 @@ import {
 } from "../shared/speech.js";
 import { Z_LEVELS_BELOW } from "../shared/world.js";
 import { materialInfo, ORE_FRAMES } from "../shared/materials.js";
-import { openTerrainAtlas, recolorTerrainAtlas } from "./terrain-palette.js";
+import {
+  openTerrainAtlas,
+  previewStone,
+  recolorTerrainAtlas,
+} from "./terrain-palette.js";
 import { directionMarkers } from "./cursor.js";
 import { DECAL_FRAMES, decalFrame } from "../shared/mining.js";
 import { cycleIndex, ITEM_FRAMES, itemInfo } from "../shared/items.js";
@@ -1374,6 +1378,10 @@ export async function createRenderer(canvas, options = {}) {
           [r, g, b],
         ) => [r, g, b],
       );
+    },
+    /** @param {import("./terrain-palette.js").Shade[]} palette @param {number} frame */
+    terrainPalettePreview(palette, frame) {
+      return terrainAtlas && previewStone(terrainAtlas, palette, frame);
     },
     applyTerrainPalette: uploadTerrainPalette,
     /** What the last `render` drew. @type {RenderStats} */

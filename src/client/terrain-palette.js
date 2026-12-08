@@ -29,10 +29,28 @@ export function openTerrainAtlas(image, data) {
 
 /** @param {ReturnType<typeof openTerrainAtlas>} atlas @param {Shade[]} palette */
 export function recolorTerrainAtlas(atlas, palette) {
-  for (let i = 0; i < atlas.indices.length; i++) {
-    const [r, g, b] = palette[atlas.indices[i]];
-    atlas.pixels.data.set([r, g, b, 255], i * 4);
-  }
+  paintTerrainShades(atlas.pixels, atlas.indices, palette);
   atlas.shades = palette.map(([r, g, b]) => [r, g, b]);
   return atlas.pixels;
+}
+
+/** @param {ReturnType<typeof openTerrainAtlas>} atlas @param {Shade[]} palette @param {number} frame */
+export function previewStone(atlas, palette, frame) {
+  const height = atlas.height / NATURAL_TERRAIN_TEXTURES.length;
+  const pixels = new ImageData(atlas.width, height);
+  paintTerrainShades(
+    pixels,
+    atlas.indices,
+    palette,
+    frame * atlas.width * height,
+  );
+  return pixels;
+}
+
+/** @param {ImageData} pixels @param {number[]} indices @param {Shade[]} palette @param {number} [offset] */
+function paintTerrainShades(pixels, indices, palette, offset = 0) {
+  for (let i = 0; i < pixels.width * pixels.height; i++) {
+    const [r, g, b] = palette[indices[offset + i]];
+    pixels.data.set([r, g, b, 255], i * 4);
+  }
 }

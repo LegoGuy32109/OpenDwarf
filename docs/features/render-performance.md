@@ -77,15 +77,18 @@ flight on the current level. Inventory, flight, and landing remain host logic.
 
 `public/assets/terrain-shades.json` stores one shade index per pixel in the
 four natural atlas frames. Each frame uses its own brightness ranks and the
-same RGB shades, initialized from plain stone. The atlas generator
+same warm RGB shades from plain stone, which shares its base colors with ore
+tiles. The atlas generator
 writes both the image and its indices. The browser uploads the recolored
 natural frames to the terrain texture. Cached meshes and dynamic tiles share
 that texture, so editing the palette updates both without a mesh rebuild.
 Paving and ores keep their own colors. Floor lighting and remembered color
 still apply.
 
-On desktop, `/palette` opens the shade editor. Select a swatch, choose its RGB
-color, and apply. `/palette export` copies the applied ramp as versioned JSON.
+On desktop, `/palette` opens the shade editor. Select a swatch and enter red,
+green, and blue values from 0 to 255. Choose any natural stone texture to
+preview those values as you edit. Apply updates the world and leaves the
+editor open. `/palette export` copies the applied ramp as versioned JSON.
 Reload restores the defaults. Palette edits stay in that tab.
 Both render paths pass world X and Y to the surface color lookup, where a
 future per-tile tint can complement the shared texture palette.
