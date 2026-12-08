@@ -4,6 +4,25 @@ import { PICKAXE } from "../shared/items.js";
 /** @typedef {import('./ui-layout-context.js').LayoutContext} LayoutContext */
 /** @typedef {import('./ui-types.js').UiElement} UiElement */
 
+/** @param {LayoutContext} ctx @param {number} x @param {number} y @param {number} size @param {boolean} touch */
+export function layoutSprint(ctx, x, y, size, touch) {
+  const rect = ctx.box(x, y, size, size);
+  const stamina = ctx.view.stamina;
+  ctx.add({
+    id: "btn:sprint",
+    kind: "button",
+    rect,
+    hit: touch,
+    act: touch ? "down" : undefined,
+    glyph: "sprint",
+    on: stamina?.on,
+    locked: stamina?.locked,
+    recovering: stamina?.recovering,
+    fill: stamina?.value ?? 1,
+  });
+  return rect;
+}
+
 /** One low movement stick and an independent equipped-item control. @param {LayoutContext} ctx */
 export function layoutControls(ctx) {
   const {
@@ -105,19 +124,13 @@ export function layoutControls(ctx) {
     item: view.held ?? PICKAXE,
     on: Boolean(view.bagOpenButton),
   });
-  const stamina = view.stamina ?? { value: 1, on: false, locked: false };
-  button(
-    "btn:sprint",
+  controlRects.push(layoutSprint(
+    ctx,
     right - gutter - small,
     itemRect.y - gap - small,
     small,
-    {
-      glyph: "sprint",
-      on: stamina.on,
-      locked: stamina.locked,
-      fill: stamina.value,
-    },
-  );
+    true,
+  ));
   controlsTop = regionY;
   return { controlsTop, controlRects };
 }

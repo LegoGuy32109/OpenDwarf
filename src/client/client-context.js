@@ -3,6 +3,7 @@
 
 import { cancelPendingAction } from "./action-cancellation.js";
 import { createActionGesture } from "../shared/single-plane.js";
+import { createSprintInput } from "./sprint-input.js";
 import { createWorld } from "../shared/world.js";
 import { createVisibility } from "../shared/visibility.js";
 import { layoutFromParams } from "../shared/spawn-room.js";
@@ -90,6 +91,7 @@ export function createContext() {
     touchGesture: false,
     visibility: createVisibility(),
     camera: { x: 480, y: 480 },
+    cameraControl: { free: false, x: 0, y: 0 },
     renderOffset: { x: 0, y: 0, z: 0 },
     presentation: createPresentation(),
     chatFeed: /** @type {import('../shared/chat.js').DisplayChatRecord[]} */ (
@@ -291,6 +293,7 @@ export function createContext() {
     sequence: 0,
     /** Local stamina. A guest predicts with it; the world host decides for guests. */
     stamina: createStamina(),
+    sprintInput: createSprintInput(),
     lastInputDirection: { x: 0, y: 0 },
     lastInputSent: -100,
     lastTyping: false,

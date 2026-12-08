@@ -18,9 +18,13 @@ import {
 
 const TICKS_PER_SECOND = 1000 / TICK_MS;
 
-function run(stamina: ReturnType<typeof createStamina>, seconds: number) {
+function run(
+  stamina: ReturnType<typeof createStamina>,
+  seconds: number,
+  moving = true,
+) {
   for (let i = 0; i < Math.round(seconds * TICKS_PER_SECOND); i++) {
-    stepStamina(stamina);
+    stepStamina(stamina, moving);
   }
 }
 
@@ -32,13 +36,15 @@ test("sprint drains a full reserve over six seconds", () => {
   assert(stamina.sprint);
 });
 
-test("stamina refills in proportion over twelve seconds", () => {
+test("a sprint request refills at the drain rate while stationary", () => {
   const stamina = createStamina();
   stamina.value = 0.5;
-  run(stamina, REFILL_SECONDS / 4);
+  setSprint(stamina, true);
+  run(stamina, REFILL_SECONDS / 4, false);
   assertAlmostEquals(stamina.value, 0.75, 0.02);
-  run(stamina, REFILL_SECONDS);
+  run(stamina, REFILL_SECONDS / 4, false);
   assertEquals(stamina.value, 1);
+  assert(stamina.sprint);
 });
 
 test("turning sprint off by hand allows sprint again above zero", () => {
@@ -86,7 +92,7 @@ test("a guest that claims sprint without stamina moves at walk speed", () => {
       // The host applies each claimed sprint through the stamina rules.
       setSprint(stamina, true);
       moveEntity(world, "self", 1, 0, speedTilesPerSecond(stamina.sprint));
-      stepStamina(stamina);
+      stepStamina(stamina, true);
     }
     return player.x - 2;
   };

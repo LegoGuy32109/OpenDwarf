@@ -4,8 +4,8 @@ import { TICK_MS } from "./world.js";
 
 /** Sprint empties a full stamina reserve in this many seconds. */
 export const SPRINT_SECONDS = 6;
-/** A reserve refills from empty in this many seconds while not sprinting. */
-export const REFILL_SECONDS = 12;
+/** A reserve refills from empty at the same rate it drains. */
+export const REFILL_SECONDS = SPRINT_SECONDS;
 
 /**
  * @typedef {object} Stamina
@@ -26,16 +26,20 @@ export function setSprint(stamina, on) {
 }
 
 /** Advance the reserve by one simulation tick. */
-/** @param {Stamina} stamina @param {number} [seconds] */
-export function stepStamina(stamina, seconds = TICK_MS / 1000) {
-  if (stamina.sprint) {
+/** @param {Stamina} stamina @param {boolean} moving @param {number} [seconds] */
+export function stepStamina(stamina, moving, seconds = TICK_MS / 1000) {
+  if (stamina.sprint && moving) {
     stamina.value = Math.max(0, stamina.value - seconds / SPRINT_SECONDS);
-    if (stamina.value === 0) {
+    if (stamina.value < 1e-9) {
+      stamina.value = 0;
       stamina.sprint = false;
       stamina.locked = true;
     }
     return;
   }
   stamina.value = Math.min(1, stamina.value + seconds / REFILL_SECONDS);
-  if (stamina.value === 1) stamina.locked = false;
+  if (stamina.value > 1 - 1e-9) {
+    stamina.value = 1;
+    stamina.locked = false;
+  }
 }

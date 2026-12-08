@@ -36,7 +36,8 @@
  * @property {boolean} [held] the slot of the held item
  * @property {boolean} [dim]
  * @property {boolean} [locked]
- * @property {number} [fill] a 0 to 1 bar, such as stamina
+ * @property {boolean} [recovering]
+ * @property {number} [fill] a fill fraction from 0 to 1
  * @property {string} [key] the keyboard action: a character or a named key
  * @property {string} [name] the name of a row (its shop row key)
  * @property {number} [speaker] characters at the start of `text` that name a speaker
@@ -68,7 +69,7 @@
  * @property {{tools:boolean,players:number,joinOpen:boolean,qr:boolean,offline?:boolean}} [host]
  * @property {import("../shared/single-plane.js").ActionGesture} [actionGesture]
  * @property {string} [held] the held item kind
- * @property {{value:number,on:boolean,locked:boolean}} [stamina]
+ * @property {{value:number,on:boolean,locked:boolean,recovering:boolean}} [stamina]
  * @property {{open:boolean,pressed?:boolean}} [logButton]
  * @property {boolean} [bagOpenButton]
  * @property {boolean} [pickupOpen] reserve room for the world pickup grid

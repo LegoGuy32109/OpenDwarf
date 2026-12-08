@@ -142,6 +142,15 @@ const BITMAPS = {
     "##....##....",
     "#.....#.....",
   ],
+  lock: [
+    "..###..",
+    ".#...#.",
+    ".#...#.",
+    "#######",
+    "###.###",
+    "###.###",
+    "#######",
+  ],
 };
 
 /**
@@ -321,6 +330,7 @@ function paintLine(ctx) {
 /** @param {ElementPaint} ctx */
 function paintButton(ctx) {
   const { paint, element, rect, ts, bw, down } = ctx;
+  if (element.glyph === "sprint") return paintSprint(ctx);
   const edge = element.on ? PALETTE.orange : PALETTE.panelEdge;
   const fill = down
     ? rgb(0x4a4d54)
@@ -329,9 +339,7 @@ function paintButton(ctx) {
     : PALETTE.button;
   framed(paint, rect, bw, edge, fill);
   if (element.sel) outline(paint, rect, 3 * bw, PALETTE.orange);
-  if (element.glyph === "sprint") {
-    sprintGlyph(paint, element, ts, 0, PALETTE.cream);
-  } else if (element.glyph) {
+  if (element.glyph) {
     bitmap(
       paint,
       element.glyph,
@@ -573,22 +581,31 @@ export function drawUi(paint, layout, state) {
   }
 }
 
-/** @param {Painter} paint @param {UiElement} element @param {number} ts @param {number} oy @param {Color} ink */
-function sprintGlyph(paint, element, ts, oy, ink) {
-  const cx = element.cx ?? 0, cy = element.cy ?? 0, r = element.r ?? 0;
-  const on = Boolean(element.on), locked = Boolean(element.locked);
-  bitmap(paint, "sprint", cx, cy - 4 * ts + oy, r * 0.9, ink);
-  const w = r * 1.2;
-  const y = cy + r * 0.45 + oy;
-  paint.rect(cx - w / 2, y, w, 4 * ts, rgb(0x282b2f, 0.2));
+/** @param {ElementPaint} ctx */
+function paintSprint({ paint, element, rect, bw }) {
+  const { x, y, w, h } = rect;
+  const edge = element.locked ? PALETTE.gold : PALETTE.panelEdge;
+  framed(paint, rect, bw, edge, PALETTE.button);
   const fill = Math.max(0, Math.min(1, element.fill ?? 0));
-  paint.rect(
-    cx - w / 2,
-    y,
-    w * fill,
-    4 * ts,
-    on ? PALETTE.white : locked ? rgb(0xe4a34a) : rgb(0x2f8f4e),
-  );
+  const fillHeight = (h - 2 * bw) * fill;
+  const reserve = element.recovering
+    ? PALETTE.price
+    : element.on
+    ? rgb(0x32844b)
+    : rgb(0x296840);
+  paint.rect(x + bw, y + h - bw - fillHeight, w - 2 * bw, fillHeight, reserve);
+  const arrows = element.recovering ? rgb(0x54544e) : PALETTE.cream;
+  bitmap(paint, "sprint", x + w / 2, y + h / 2, Math.min(w, h) * 0.43, arrows);
+  if (element.locked) {
+    bitmap(
+      paint,
+      "lock",
+      x + w * 0.8,
+      y + h * 0.2,
+      Math.min(w, h) * 0.21,
+      PALETTE.gold,
+    );
+  }
 }
 
 /**
@@ -602,8 +619,8 @@ function drawStick(paint, element, ts, knob) {
       paint,
       element.cx ?? 0,
       element.cy ?? 0,
-      (element.r ?? 0) * 0.25,
-      rgb(0xffffff, 0.25),
+      (element.r ?? 0) * 0.8,
+      rgb(0xffffff, 0.12),
       Math.max(1, 2 * ts),
     );
     return;

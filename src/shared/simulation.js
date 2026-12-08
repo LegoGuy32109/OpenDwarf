@@ -308,7 +308,9 @@ export function createSimulation(definition, options = {}) {
         for (const tick of npcs) tick();
         conversations.step();
         for (const [id, state] of actors) {
-          if (!world.players[id]) continue;
+          const player = world.players[id];
+          if (!player) continue;
+          const { x, y } = player;
           moveEntity(
             world,
             id,
@@ -316,7 +318,11 @@ export function createSimulation(definition, options = {}) {
             state.direction.y,
             speedTilesPerSecond(state.stamina.sprint),
           );
-          stepStamina(state.stamina);
+          stepStamina(
+            state.stamina,
+            Boolean(state.direction.x || state.direction.y) &&
+              (player.x !== x || player.y !== y),
+          );
         }
         stepMining(world, sees);
         stepThrows(world);

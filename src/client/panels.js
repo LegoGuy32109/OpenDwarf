@@ -218,15 +218,15 @@ export function gridKey(ctx, code, repeat) {
   moveSelection(ctx.pickupGrid, pickupGridStacks(ctx).length, step[0], step[1]);
 }
 
-/** A tap on a square selects it. @param {Context} ctx @param {number} clientX @param {number} clientY */
-export function tapPickupGrid(ctx, clientX, clientY) {
+/** A tap on a square selects it. @param {Context} ctx @param {number} x canvas x @param {number} y canvas y */
+export function tapPickupGrid(ctx, x, y) {
   const { scene } = ctx;
   if (!isPickupGridOpen(ctx.pickupGrid)) return;
   const rect = ctx.canvas.getBoundingClientRect();
   const cell = cellAtPoint(
     scene.pickupCells,
-    (clientX - rect.left - rect.width / 2) / scene.zoom + scene.camera.x,
-    (clientY - rect.top - rect.height / 2) / scene.zoom + scene.camera.y,
+    (x - rect.width / 2) / scene.zoom + scene.camera.x,
+    (y - rect.height / 2) / scene.zoom + scene.camera.y,
   );
   if (cell) {
     selectStack(ctx.pickupGrid, pickupGridStacks(ctx).length, cell.index);

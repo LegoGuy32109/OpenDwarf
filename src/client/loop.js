@@ -31,7 +31,8 @@ import {
   moveEntity,
   speedTilesPerSecond,
 } from "../shared/locomotion.js";
-import { stepStamina } from "../shared/stamina.js";
+import { setSprint, stepStamina } from "../shared/stamina.js";
+import { clearSprintInput, sprintRequested } from "./sprint-input.js";
 import { clamp } from "./context.js";
 import {
   heldDisplay,
@@ -39,7 +40,7 @@ import {
   itemsDisplay,
   miningDisplay,
 } from "./display.js";
-import { updateAction } from "./action-input.js";
+import { actionCapabilities, updateAction } from "./action-input.js";
 import {
   actionDirection,
   cameraInput,
@@ -92,9 +93,11 @@ function move(ctx) {
   const changed = direction.x !== ctx.lastInputDirection.x ||
     direction.y !== ctx.lastInputDirection.y;
   ctx.lastInputDirection = direction;
+  setSprint(stamina, sprintRequested(ctx));
   const speed = speedTilesPerSecond(stamina.sprint);
   sendDirection(ctx, direction, changed);
   const player = scene.world.players[scene.localId];
+  const x = player?.x, y = player?.y;
   const before = player
     ? { x: centerTile(player.x), y: centerTile(player.y), z: player.z }
     : null;
@@ -106,7 +109,14 @@ function move(ctx) {
     speed,
   );
   ctx.sounds.ownSteps(stamina.sprint);
-  stepStamina(stamina);
+  stepStamina(
+    stamina,
+    Boolean(
+      player && (direction.x || direction.y) &&
+        (player.x !== x || player.y !== y),
+    ),
+  );
+  if (stamina.locked) clearSprintInput(ctx);
   if (
     !ctx.isAdmin && moved && player &&
     movedTile(player, before)
@@ -133,7 +143,7 @@ function simulationStep(ctx, simulation) {
   const { scene, canvas } = ctx;
   const direction = scene.chatOpen ? { x: 0, y: 0 } : inputDirection(ctx);
   ctx.pressed.clear();
-  simulation.input(scene.localId, direction, ctx.stamina.sprint);
+  simulation.input(scene.localId, direction, sprintRequested(ctx));
   const view = scene.viewMode === "master" && canvas.clientWidth > 0
     ? masterViewTiles(
       scene.camera,
@@ -149,6 +159,7 @@ function simulationStep(ctx, simulation) {
     ? { x: centerTile(local.x), y: centerTile(local.y), z: local.z }
     : null;
   simulation.advanceTicks();
+  if (ctx.stamina.locked) clearSprintInput(ctx);
   ctx.sounds.ownSteps(ctx.stamina.sprint);
   ctx.host?.tick();
   if (
@@ -252,8 +263,20 @@ function steerCamera(ctx, local, now, dt) {
       : { x: 7, y: 7, z: 0 };
     const targetX = (pos.x + scene.renderOffset.x + 0.5) * 64;
     const targetY = (pos.y + scene.renderOffset.y + 0.5) * 64;
-    scene.camera.x = targetX;
-    scene.camera.y = targetY;
+    const camera = scene.cameraControl;
+    if (camera.free) {
+      const gesture = scene.actionGesture;
+      if (!gesture.down || !actionCapabilities(heldDisplay(ctx)).aim) {
+        camera.x += masterPanStep(cameraX, dt, scene.zoom);
+        camera.y += masterPanStep(cameraY, dt, scene.zoom);
+      }
+    } else {
+      const decay = Math.exp(-dt / 115);
+      camera.x = Math.abs(camera.x) < 0.5 ? 0 : camera.x * decay;
+      camera.y = Math.abs(camera.y) < 0.5 ? 0 : camera.y * decay;
+    }
+    scene.camera.x = targetX + camera.x;
+    scene.camera.y = targetY + camera.y;
   }
   if (scene.viewMode === "master") {
     const zoom = scene.zoom;

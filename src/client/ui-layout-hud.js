@@ -2,6 +2,7 @@
 // The corner readouts: status, diagnostics, held item and display. Each function adds its elements to `ctx`.
 
 import { ascii, wrapText } from "./ui-kit.js";
+import { layoutSprint } from "./ui-layout-controls.js";
 
 /** @typedef {import('./ui-layout-context.js').LayoutContext} LayoutContext */
 
@@ -239,12 +240,21 @@ export function layoutHeld(ctx, input) {
   const rightY = top + edge + fullscreenSize + 6 * s;
   if (view.held && !touch) {
     const size = 52 * s;
+    const heldY = bottom - edge - size;
+    const sprintSize = 44 * s;
     add({
       id: "icon:held",
       kind: "icon",
-      rect: box(right - edge - size, bottom - edge - size, size, size),
+      rect: box(right - edge - size, heldY, size, size),
       item: view.held,
     });
+    layoutSprint(
+      ctx,
+      right - edge - sprintSize,
+      heldY - 8 * s - sprintSize,
+      sprintSize,
+      false,
+    );
   }
   const displayText = ascii(view.displayStatus ?? "");
   if (displayText) {
@@ -268,12 +278,19 @@ export function layoutHeld(ctx, input) {
   }
   if (view.zoom) {
     const w = view.zoom.length * cw + 16 * s;
+    const menu = touch
+      ? ctx.elements.find((element) => element.id === "btn:menu")
+      : null;
+    const toolbarBottom = Math.max(
+      top + edge + (touch ? fullscreenSize : 0),
+      menu ? menu.rect.y + menu.rect.h : top,
+    );
     add({
       id: "text:zoom",
       kind: "text",
       rect: box(
         (left + right) / 2 - w / 2,
-        top + edge + 6 * s,
+        toolbarBottom + 6 * s,
         w,
         pitch + 4 * s,
       ),

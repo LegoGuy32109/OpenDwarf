@@ -95,7 +95,8 @@ function uiView(ctx) {
     stamina: {
       value: stamina.value,
       on: stamina.sprint,
-      locked: stamina.locked,
+      locked: ctx.sprintInput.latched,
+      recovering: stamina.locked,
     },
     logButton: { open: ui.logOpen },
     bagOpenButton: bag.isOpen,

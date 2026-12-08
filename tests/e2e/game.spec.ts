@@ -1,6 +1,7 @@
 import { openWorld, readWorld } from "./world.ts";
 import { expect, test } from "./fixtures.ts";
-import { holdUntil, waitTicks } from "./time.ts";
+import { evidenceShot } from "./evidence.ts";
+import { holdUntil, waitFor, waitTicks } from "./time.ts";
 import {
   chatDraft,
   clickUi,
@@ -12,6 +13,7 @@ import {
   stickDirection,
   tapKeys,
   tapUi,
+  uiCenter,
   uiRect,
   uiState,
 } from "./ui.ts";
@@ -465,7 +467,7 @@ test("Ctrl+R keeps browser refresh available and leaves the view level", async (
   await expect.poll(() => readWorld(page, (__world) => __world.scene.viewZ))
     .toBe(1);
 });
-test("two-finger drag preserves the plane and pinch smoothly changes zoom", async ({ browser }) => {
+test("two fingers pan and pinch, and a two-finger double tap recenters", async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 3,
@@ -475,12 +477,23 @@ test("two-finger drag preserves the plane and pinch smoothly changes zoom", asyn
   const page = await context.newPage();
   await openWorld(page, "/?harness=1");
   await ready(page);
+  const offset = () =>
+    readWorld(page, (w) => {
+      const { scene } = w;
+      const p = scene.world.players[scene.localId];
+      return scene.camera.y - (p.y + 0.5) * 64;
+    });
   const cdp = await context.newCDPSession(page);
-  const touch = (type: "touchStart" | "touchMove" | "touchEnd", points: {
-    x: number;
-    y: number;
-    id: number;
-  }[]) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+  const touch = (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    points: { x: number; y: number; id: number }[],
+    timestamp?: number,
+  ) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: points,
+      timestamp,
+    });
 
   await touch("touchStart", [{ x: 140, y: 300, id: 1 }, {
     x: 240,
@@ -492,12 +505,29 @@ test("two-finger drag preserves the plane and pinch smoothly changes zoom", asyn
     y: 400,
     id: 2,
   }]);
+  await waitFor(page, async () => await offset() < -60, {
+    message: "touch panning",
+  });
+  await evidenceShot(page, "camera-touch-panned");
   await expect.poll(() => readWorld(page, (__world) => __world.scene.viewZ))
     .toBe(1);
   await touch("touchEnd", []);
   await expect.poll(() =>
     readWorld(page, (__world) => __world.scene.touchGesture)
   ).toBe(false);
+  const y = () =>
+    readWorld(page, (w) => w.scene.world.players[w.scene.localId].y);
+  const beforeWalk = await y();
+  const pannedBy = await offset();
+  const stick = await uiCenter(page, "stick:move");
+  await touch("touchStart", [{ ...stick, id: 7 }]);
+  await touch("touchMove", [{ x: stick.x, y: stick.y + 42, id: 7 }]);
+  await waitFor(page, async () => (await y()) > beforeWalk + 0.4, {
+    message: "joystick movement after pan",
+  });
+  await touch("touchEnd", []);
+  await waitTicks(page, 5);
+  expect(await offset()).toBeCloseTo(pannedBy, -1);
   await touch("touchStart", [{ x: 140, y: 300, id: 3 }, {
     x: 240,
     y: 300,
@@ -512,7 +542,49 @@ test("two-finger drag preserves the plane and pinch smoothly changes zoom", asyn
     readWorld(page, (__world) => __world.scene.zoomTarget)
   ).toBeGreaterThan(1.5);
   await touch("touchEnd", []);
+  // CDP uses epoch seconds. The gesture only compares differences.
+  const tapAt = 1_900_000_000;
+  for (let i = 0; i < 2; i++) {
+    await touch("touchStart", [{ x: 140, y: 300, id: 5 }, {
+      x: 240,
+      y: 300,
+      id: 6,
+    }], tapAt + i * 0.14);
+    await touch("touchEnd", [], tapAt + i * 0.14 + 0.045);
+  }
+  await waitFor(page, async () => Math.abs(await offset()) < 1, {
+    message: "two-finger recenter",
+  });
+  expect(await readWorld(page, (w) => w.scene.zoomTarget)).toBeGreaterThan(1.5);
   await context.close();
+});
+
+test("H pans relative to the moving character and H again eases back", async ({ page }) => {
+  await openWorld(page, "/?harness=1&world=32");
+  await ready(page);
+  const camera = () =>
+    readWorld(page, (w) => {
+      const { scene } = w;
+      const player = scene.world.players[scene.localId];
+      return {
+        player: player.x,
+        offset: scene.camera.x - (player.x + 0.5) * 64,
+      };
+    });
+  await page.keyboard.press("h");
+  await holdUntil(page, "l", async () => (await camera()).offset > 105);
+  const panned = await camera();
+  await holdUntil(
+    page,
+    "f",
+    async () => (await camera()).player > panned.player + 0.5,
+  );
+  await waitTicks(page, 5);
+  expect((await camera()).offset).toBeCloseTo(panned.offset, -1);
+  await evidenceShot(page, "camera-keyboard-offset");
+  await page.keyboard.press("h");
+  expect((await camera()).offset).toBeGreaterThan(4);
+  await waitFor(page, async () => Math.abs((await camera()).offset) < 1);
 });
 test("joining player connects over WebRTC and moves in the host world", {
   tag: "@smoke",

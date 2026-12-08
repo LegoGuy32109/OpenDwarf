@@ -14,11 +14,17 @@ interpolation. See [movement design](../movement-design.md) and
 
 On a keyboard, ESDF moves the player continuously in eight directions. Keyboard
 diagonals and the left stick share the same full walking speed, 30 ft or 1 tile
-per second; release a direction to stop between tile centers. H toggles sprint,
-which doubles walking speed and drains stamina in 6 s. An empty reserve refills
-in 12 s while not sprinting. Exhaustion locks sprint until stamina is full. On a
-touch screen, the sprint button sits beside the right stick and shows the
-remaining stamina.
+per second; release a direction to stop between tile centers. Hold Left Shift
+or the touch sprint button to double walking speed. Double-tap the same
+control to lock or unlock sprint. ZL still toggles this lock on a gamepad.
+The reserve drains only while sprinting and making progress. It replenishes
+while walking or standing still, including while sprint is locked.
+
+The sprint indicator is above the equipped item. Its green background drains
+from the top down during six seconds of sprinting. A padlock shows that sprint
+is locked on. Exhaustion clears the padlock and disables the arrows. The
+background refills in yellow from the bottom at the same rate and turns green
+when sprint is available again.
 
 Movement begins locally on the next 50 ms simulation tick. The browser host
 applies each joining player's eight-direction input on its 20 Hz simulation

@@ -12,7 +12,15 @@ import { TEXT_SIZE_KEY, TEXT_SIZES } from "../shared/chat.js";
 import { VOICES_KEY, VOICES_LEVELS } from "./chatter.js";
 import { MUSIC_KEY, MUSIC_LEVELS } from "./music.js";
 import { EFFECTS_KEY, EFFECTS_LEVELS } from "./sfx.js";
-import { setSprint } from "../shared/stamina.js";
+import { toggleFreeCamera } from "./camera-control.js";
+import { createTouchCamera } from "./touch-camera.js";
+import { hitTest } from "./ui-controls.js";
+import {
+  clearSprintInput,
+  pressSprint,
+  releaseSprint,
+  toggleSprintLatch,
+} from "./sprint-input.js";
 import { createPointerRouter } from "./ui-pointer.js";
 import { clamp, notify } from "./context.js";
 import { openLevel, panelLookInput, stickDirection } from "./input-values.js";
@@ -49,11 +57,6 @@ import { joinSession } from "./session.js";
 import { MENU_ROWS } from "./menu-nav.js";
 
 /** @typedef {import('./client-context.js').Context} Context */
-
-/** Sprint doubles walk speed. It needs stamina and stays off while locked. @param {Context} ctx */
-function toggleSprint(ctx) {
-  setSprint(ctx.stamina, !ctx.stamina.sprint);
-}
 
 /** @param {Context} ctx @param {(Gamepad|null)[]} pads */
 function selectGamepad(ctx, pads) {
@@ -200,7 +203,7 @@ function gamepadActions(ctx, newlyPressed, menuOpen) {
   }
   if (!scene.chatOpen && newlyPressed(7)) confirmOrInteract(ctx, "gamepad");
   if (!scene.chatOpen && !scene.menu) {
-    if (newlyPressed(6) && !menuOpen) toggleSprint(ctx);
+    if (newlyPressed(6) && !menuOpen) toggleSprintLatch(ctx);
   }
 }
 
@@ -286,7 +289,6 @@ function steerMenu(ctx, pressed, now) {
 const UI_ACTIONS = {
   "btn:interact": (ctx) => confirmOrInteract(ctx, "pointer"),
   "btn:nav-back": goBack,
-  "btn:sprint": toggleSprint,
   "btn:chat": openChat,
   "btn:log": toggleLog,
   "btn:menu": toggleMenu,
@@ -387,60 +389,6 @@ function uiAction(ctx, element) {
   if (Object.hasOwn(UI_ACTIONS, id)) return UI_ACTIONS[id](ctx);
 }
 
-/**
- * Pinch zoom uses world pointers only: a pointer that starts on a UI element
- * never joins a gesture.
- * @param {Context} ctx
- */
-function bindWorldGesture(ctx) {
-  const { scene } = ctx;
-  /** @type {Map<number,{x:number,y:number}>} */
-  const pointers = new Map();
-  /** @type {{distance:number,zoom:number}|null} */
-  let gesture = null;
-  const updateGesture = () => {
-    if (!gesture || pointers.size !== 2) return;
-    const [a, b] = [...pointers.values()];
-    const distance = Math.hypot(a.x - b.x, a.y - b.y);
-    scene.zoomTarget = clamp(
-      gesture.zoom * distance / Math.max(1, gesture.distance),
-      0.25,
-      2,
-    );
-  };
-  /** @param {PointerEvent} event */
-  const down = (event) => {
-    tapPickupGrid(ctx, event.clientX, event.clientY);
-    if (event.pointerType !== "touch") return;
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pointers.size === 2) {
-      const [a, b] = [...pointers.values()];
-      if (!a || !b) return;
-      gesture = {
-        distance: Math.hypot(a.x - b.x, a.y - b.y),
-        zoom: scene.zoomTarget,
-      };
-      scene.touchGesture = true;
-    }
-  };
-  /** @param {PointerEvent} event */
-  const move = (event) => {
-    if (event.pointerType !== "touch" || !pointers.has(event.pointerId)) return;
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    updateGesture();
-  };
-  /** @param {PointerEvent} event */
-  const release = (event) => {
-    if (!pointers.delete(event.pointerId)) return;
-    if (pointers.size < 2) {
-      gesture = null;
-      scene.touchGesture = false;
-      scene.hudUntil = 0;
-    }
-  };
-  return { down, move, release };
-}
-
 /** @type {Record<string,[number,number]>} */
 const MENU_KEYS = { KeyI: [0, -1], KeyK: [0, 1], KeyJ: [-1, 0], KeyL: [1, 0] };
 
@@ -457,7 +405,9 @@ const KEY_ACTIONS = {
   KeyR: replaceWithBag,
   KeyT: openChat,
   Slash: (ctx) => openChat(ctx, "/"),
-  KeyH: toggleSprint,
+  KeyH: (ctx) => {
+    if (openLevel(ctx) === null) toggleFreeCamera(ctx);
+  },
   Space: confirmOrInteract,
 };
 /** @param {Context} ctx @param {KeyboardEvent} event */
@@ -516,6 +466,11 @@ function menuKey(ctx, event) {
 /** @param {Context} ctx @param {KeyboardEvent} event */
 function worldKey(ctx, event) {
   const { scene, bag, held, pressed } = ctx;
+  if (event.code === "ShiftLeft") {
+    event.preventDefault();
+    if (!event.repeat) pressSprint(ctx, "keyboard", event.timeStamp);
+    return;
+  }
   gridKey(ctx, event.code, event.repeat);
   held.add(event.code);
   if (
@@ -566,18 +521,20 @@ function keyDown(ctx, event) {
  */
 export function createInput(ctx) {
   const { scene, ui, canvas } = ctx;
-  let cancellingPointer = false;
   /** The pointer routing over the UI layer. Elements act on pointer down. */
   const router = createPointerRouter({
     layout: () => currentLayout(ctx),
-    onAction: (element) => uiAction(ctx, element),
+    onAction: (element, point) => {
+      if (element.id === "btn:sprint") {
+        pressSprint(ctx, "touch", point.at ?? performance.now());
+      } else uiAction(ctx, element);
+    },
     onInteract: (event) =>
       actionPointer(ctx, event, () => confirmOrInteract(ctx, "pointer")),
-    onRelease: (element) => {
+    onRelease: (element, cancelled, point) => {
       if (element.id === "key:backspace") stopBackspaceRepeat(ctx);
-      if (element.id === "btn:interact") {
-        if (cancellingPointer) cancelAction(ctx);
-        else releaseAction(ctx, "pointer");
+      if (element.id === "btn:sprint") {
+        releaseSprint(ctx, "touch", point.at ?? performance.now(), cancelled);
       }
     },
     onStick: (id, state) => {
@@ -600,7 +557,11 @@ export function createInput(ctx) {
     document.addEventListener("fullscreenchange", () => {
       scene.displayStatus = "";
     });
-    const world = bindWorldGesture(ctx);
+    /** @param {import('./ui-pointer.js').PointerPoint} point */
+    const routePointer = (point) => {
+      if (router.down(point) === "world") tapPickupGrid(ctx, point.x, point.y);
+    };
+    const touch = createTouchCamera(ctx, router, routePointer);
     /** @param {PointerEvent} event */
     const point = (event) => {
       const box = canvas.getBoundingClientRect();
@@ -608,6 +569,7 @@ export function createInput(ctx) {
         id: event.pointerId,
         x: event.clientX - box.left,
         y: event.clientY - box.top,
+        at: event.timeStamp,
       };
     };
     // A touch pointerdown is not a user activation (only pointerup and
@@ -628,18 +590,22 @@ export function createInput(ctx) {
       } catch {
         // A pointer that already ended cannot be captured.
       }
-      if (router.down(point(event)) === "world") world.down(event);
+      const at = point(event);
+      if (
+        event.pointerType !== "touch" ||
+        !touch.down(at, hitTest(currentLayout(ctx), at.x, at.y))
+      ) routePointer(at);
     });
     canvas.addEventListener("pointermove", (event) => {
-      router.move(point(event));
-      world.move(event);
+      const at = point(event);
+      if (event.pointerType !== "touch" || !touch.move(at)) router.move(at);
     });
     /** @param {PointerEvent} event @param {boolean} cancelled */
     const finish = (event, cancelled) => {
-      cancellingPointer = cancelled;
-      router.up(point(event), cancelled);
-      cancellingPointer = false;
-      world.release(event);
+      const at = point(event);
+      if (event.pointerType !== "touch" || !touch.up(at, cancelled)) {
+        router.up(at, cancelled);
+      }
     };
     canvas.addEventListener("pointerup", (event) => {
       unlockAudio();
@@ -669,6 +635,9 @@ export function createInput(ctx) {
         // Arm the open menu now, so a quick press after the release counts.
         ctx.nav.update(openLevel(ctx), false);
       }
+      if (event.code === "ShiftLeft") {
+        releaseSprint(ctx, "keyboard", event.timeStamp);
+      }
       ctx.held.delete(event.code);
       ctx.gridKeysAtOpen.delete(event.code);
       if (["KeyV", "KeyU", "KeyO"].includes(event.code)) {
@@ -680,7 +649,9 @@ export function createInput(ctx) {
       ctx.held.clear();
       ctx.pressed.clear();
       ctx.confirmKeyHeld = false;
+      touch.cancel();
       router.releaseAll();
+      clearSprintInput(ctx, true);
       ctx.joystick = { x: 0, y: 0 };
       ctx.cameraStick = { x: 0, y: 0 };
       ctx.gamepadDirection = { x: 0, y: 0 };

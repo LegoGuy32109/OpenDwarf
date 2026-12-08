@@ -150,8 +150,7 @@ export function shopOpen(page: Page) {
   return hasUi(page, "panel:shop");
 }
 /**
- * The sprint state: stamina from 0 to 1, pressed, and locked. On a touch
- * screen it reads the sprint button's look; elsewhere, the stamina itself.
+ * The sprint indicator's reserve, active, latched and recovering states.
  */
 export function sprintState(page: Page) {
   return readWorld(page, (__world) => {
@@ -162,11 +161,13 @@ export function sprintState(page: Page) {
         stamina: element.fill ?? -1,
         on: Boolean(element.on),
         locked: Boolean(element.locked),
+        recovering: Boolean(element.recovering),
       }
       : {
         stamina: od.stamina.value,
         on: od.stamina.sprint,
-        locked: od.stamina.locked,
+        locked: false,
+        recovering: od.stamina.locked,
       };
   });
 }

@@ -7,6 +7,8 @@ Escape sits at the top center. There is no touch hearing-log button or look
 stick. Landscape uses the same arrangement. The in-game keyboard replaces the
 controls while typing; inventory and conversation panels fit above the lower
 controls. Control sizes stop growing when the safe area has no more room.
+The idle joystick guide is a faint circle at 80% of the base diameter. The
+active base still appears at the touch origin.
 
 `ui-pointer.js` owns each pointer independently. Its optional `onInteract`
 callback receives press, move, release, and cancel for the action button, with

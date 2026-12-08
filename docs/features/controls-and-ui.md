@@ -14,9 +14,16 @@ menu's root page shows the same build line in small text at the bottom.
 In entity view, ESDF or the left movement stick sets the retained facing octant.
 Releasing movement stops walking and keeps that target. Facing starts south.
 IJKL and the gamepad right stick select temporary directional aim only while an
-eligible item action is armed. In master view they pan the camera horizontally
-in the world plane. Holding U/O smoothly zooms out/in; the mouse wheel and touch
-pinch also zoom. There are no level-change keys or touch gestures.
+eligible item action is armed. In master view they pan in the world plane.
+In entity view, H enables free camera and IJKL pans relative to the moving
+player. H again eases back to the player. Holding U/O smoothly zooms out or
+in. The mouse wheel and a touch pinch also zoom.
+
+Place two fingers together anywhere during play. Move them together to pan,
+or spread and pinch to zoom. Double-tap with two fingers to ease back to the
+player at the current zoom. The panned view keeps its offset as the player
+moves. To sprint and steer together, establish the sprint hold or joystick
+touch first, then add the other finger.
 
 Space, ZR (button 7), or the action button starts a press. Explicit NPC, pickup,
 and panel interactions consume one press. Holding the control never repeats a
@@ -143,9 +150,10 @@ Three client modules make the layer, and `render.js` keeps the one draw path:
   on pointer down, because iOS sends no click while another finger is down; rows
   in a scrolling list act on release without a drag; the fullscreen button acts
   on release, because the browser starts fullscreen only from one. Each stick
-  follows one pointer. A pointer that starts on no element belongs to the world,
-  and only those pointers join a pinch. The action button uses optional
-  press/move/release/cancel events; other buttons keep their normal behavior.
+  follows one pointer. During play, `touch-camera.js` takes simultaneous touches
+  before they reach the router. An established control keeps its pointer when
+  another finger arrives. The action button uses press, move, release, and
+  cancel events.
 - `src/client/ui-draw.js` draws a layout through a painter that `render.js`
   provides (rectangles, text, item icons, the QR texture).
 

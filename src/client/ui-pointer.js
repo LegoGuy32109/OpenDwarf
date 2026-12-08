@@ -5,10 +5,9 @@ import { hitTest, stickVector } from "./ui-controls.js";
 /**
  * Routes pointer events over the UI layout. It keeps today's input rules:
  * every pointer is tracked on its own, so several fingers work at once; a
- * button acts when its pointer goes down, because iOS sends no click while
- * another finger is down; each stick follows one pointer; and a pointer that
- * starts on no element belongs to the world, which is where pinch and
- * two-finger level drags work.
+ * button may act on pointer down, because iOS sends no click while another
+ * finger is down. Each stick follows one pointer. Camera gestures arbitrate
+ * touch input before it reaches this router.
  *
  * It holds no DOM. `input.js` feeds it pointer events as plain objects.
  */
@@ -18,7 +17,7 @@ const DRAG_SLOP = 8;
 
 /** @typedef {import('./ui-types.js').UiElement} UiElement */
 /** @typedef {import('./ui-types.js').UiLayout} UiLayout */
-/** @typedef {{id:number,x:number,y:number}} PointerPoint */
+/** @typedef {{id:number,x:number,y:number,at?:number}} PointerPoint */
 
 /**
  * @typedef {object} Tracked
@@ -33,8 +32,8 @@ const DRAG_SLOP = 8;
 /**
  * @param {object} options
  * @param {()=>UiLayout} options.layout the layout for the current frame
- * @param {(element:UiElement)=>void} options.onAction a button was pressed
- * @param {(element:UiElement)=>void} [options.onRelease] a pressed button's pointer lifted
+ * @param {(element:UiElement,point:PointerPoint)=>void} options.onAction a button was pressed
+ * @param {(element:UiElement,cancelled:boolean,point:PointerPoint)=>void} [options.onRelease] a pressed button's pointer lifted
  * @param {(stick:string,state:{x:number,y:number,knobX:number,knobY:number,active:boolean,originX?:number,originY?:number})=>void} options.onStick
  * @param {(event:import('../shared/single-plane.js').ActionPointerEvent)=>void} [options.onInteract] action-button gesture events
  * @param {(list:string,pixels:number)=>void} options.onScroll
@@ -102,10 +101,9 @@ export function createPointerRouter(
         return "ui";
       }
       if (
-        element.id === "btn:interact" && onInteract &&
-        [...tracked.values()].some((entry) =>
-          entry.element.id === "btn:interact"
-        )
+        (element.id === "btn:sprint" ||
+          (element.id === "btn:interact" && onInteract)) &&
+        [...tracked.values()].some((entry) => entry.element.id === element.id)
       ) return "ui";
       if (element.act) {
         tracked.set(point.id, {
@@ -123,7 +121,7 @@ export function createPointerRouter(
           point,
           "press",
         );
-      } else if (element.act === "down") onAction(element);
+      } else if (element.act === "down") onAction(element, point);
       return "ui";
     },
     /** @param {PointerPoint} point */
@@ -174,14 +172,14 @@ export function createPointerRouter(
         return;
       }
       if (element.act === "down") {
-        onRelease?.(element);
+        onRelease?.(element, cancelled, point);
         return;
       }
       if (cancelled || entry.moved) return;
-      if (element.act === "tap") onAction(element);
+      if (element.act === "tap") onAction(element, point);
       if (element.act === "release") {
         const now = hitTest(layout(), point.x, point.y);
-        if (now?.id === element.id) onAction(element);
+        if (now?.id === element.id) onAction(element, point);
       }
     },
     /**

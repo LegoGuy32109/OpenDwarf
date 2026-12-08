@@ -211,10 +211,11 @@ test.describe("phone", () => {
     expect(await chatDraft(page)).toBe("hi");
     await send("touchEnd", []);
   });
-  test("a finger that starts on a control never joins a world pinch", async ({ page }) => {
+  test("a simultaneous pinch over sprint and movement takes over both controls", async ({ page }) => {
     await openWorld(page, "/?harness=1");
     await ready(page);
     const stick = await uiCenter(page, "stick:move");
+    const sprint = await uiCenter(page, "btn:sprint");
     const touch = await page.context().newCDPSession(page);
     const send = (type: "touchStart" | "touchMove" | "touchEnd", points: {
       x: number;
@@ -222,29 +223,14 @@ test.describe("phone", () => {
       id: number;
     }[]) =>
       touch.send("Input.dispatchTouchEvent", { type, touchPoints: points });
-    const world = { x: 100, y: 300 };
-    await send("touchStart", [{ ...stick, id: 1 }]);
-    await send("touchStart", [{ ...stick, id: 1 }, { ...world, id: 2 }]);
+    await send("touchStart", [{ ...stick, id: 1 }, { ...sprint, id: 2 }]);
     await send("touchMove", [
-      { x: stick.x + 20, y: stick.y, id: 1 },
-      { x: world.x - 80, y: world.y, id: 2 },
+      { x: stick.x - 55, y: stick.y, id: 1 },
+      { x: sprint.x, y: sprint.y - 45, id: 2 },
     ]);
-    await waitFrames(page, 3);
-    expect((await scene(page)).zoomTarget).toBe(1);
-    await send("touchEnd", []);
-    // Two fingers on the world still pinch.
-    await send("touchStart", [{ x: 150, y: 300, id: 3 }, {
-      x: 250,
-      y: 300,
-      id: 4,
-    }]);
-    await send("touchMove", [{ x: 80, y: 300, id: 3 }, {
-      x: 320,
-      y: 300,
-      id: 4,
-    }]);
-    await expect.poll(async () => (await scene(page)).zoomTarget)
-      .toBeGreaterThan(1.5);
+    await waitFor(page, async () => (await scene(page)).zoomTarget > 1.1);
+    expect(await readWorld(page, (w) => w.stamina.sprint)).toBe(false);
+    expect((await uiState(page)).sticks.move.active).toBe(false);
     await send("touchEnd", []);
   });
   for (const screen of SCREENS) {
