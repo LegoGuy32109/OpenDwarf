@@ -11,7 +11,6 @@ export function layoutControls(ctx) {
     W,
     H,
     s,
-    ts,
     left,
     right,
     top,
@@ -75,7 +74,7 @@ export function layoutControls(ctx) {
   /** @param {string} id @param {number} x @param {number} y @param {number} size @param {Partial<UiElement>} extra */
   function button(id, x, y, size, extra) {
     const rect = box(x, y, size, size);
-    if (id !== "btn:menu") controlRects.push(rect);
+    controlRects.push(rect);
     return add({
       id,
       kind: "round",
@@ -119,10 +118,6 @@ export function layoutControls(ctx) {
       fill: stamina.value,
     },
   );
-  button("btn:menu", (left + right - small) / 2, top + gutter, small, {
-    text: "ESC",
-    scale: ts,
-  });
   controlsTop = regionY;
   return { controlsTop, controlRects };
 }

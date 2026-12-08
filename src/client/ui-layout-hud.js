@@ -48,6 +48,7 @@ export function layoutStatus(ctx) {
     pitch,
     edge,
     touch,
+    keyboard,
     safeRect,
     left,
     right,
@@ -71,7 +72,7 @@ export function layoutStatus(ctx) {
       kind: "round",
       rect,
       hit: true,
-      round: true,
+      round: false,
       act: "release",
       glyph: view.fullscreenOn ? "x" : "fullscreen",
       cx: rect.x + rect.w / 2,
@@ -120,6 +121,28 @@ export function layoutStatus(ctx) {
     });
     hostLeft = qrX;
     topRight.push(box(qrX, toolY, rightEdge - qrX, toolH));
+  }
+  if (touch && !keyboard) {
+    const side = Math.min(56, 44 * s, safeRect.w * 0.15);
+    const lastX = hostLeft - side - 8 * s;
+    const minX = left + edge;
+    const fits = lastX >= minX;
+    const centerX = (left + right - side) / 2;
+    const x = fits ? Math.max(minX, Math.min(centerX, lastX)) : centerX;
+    const y = top + edge + (fits ? 0 : fullscreenSize + 8 * s);
+    const rect = box(x, y, side, side);
+    add({
+      id: "btn:menu",
+      kind: "button",
+      rect,
+      hit: true,
+      act: "down",
+      text: "ESC",
+    });
+    if (fits) {
+      topRight.push(rect);
+      hostLeft = x;
+    }
   }
   const statusText = ascii(view.status ?? "");
   // The touch Back button (`layoutBack`) takes the top left while a menu is open.

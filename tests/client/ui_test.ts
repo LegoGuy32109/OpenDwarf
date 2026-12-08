@@ -310,6 +310,16 @@ test("a menu or loading screen takes every pointer", () => {
   assertEquals(hitTest(loading, interact.cx!, interact.cy!)?.id, "loading");
 });
 
+test("the touch Escape button fits beside the host controls", () => {
+  const layout = layoutUi(view(PORTRAIT, {
+    fullscreen: true,
+    host: { tools: true, players: 1, joinOpen: false, qr: true },
+  }));
+  const menu = layout.byId.get("btn:menu")!.rect;
+  const qr = layout.byId.get("btn:qr")!.rect;
+  assert(menu.x + menu.w < qr.x);
+});
+
 test("the layout scales with the UI scale setting", () => {
   const one = layoutUi(view(LANDSCAPE, { scale: 1, held: "pickaxe" }));
   const two = layoutUi(view(LANDSCAPE, { scale: 2, held: "pickaxe" }));
