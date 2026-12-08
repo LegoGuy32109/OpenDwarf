@@ -19,6 +19,7 @@ import {
 } from "../../src/shared/terrain.js";
 import {
   addStack,
+  collectOverlappingDrops,
   cycleIndex,
   dropItem,
   droppedAt,
@@ -87,6 +88,32 @@ test("every entity starts with one pickaxe, held", () => {
   assertEquals(inventoryOf(player), [{ kind: PICKAXE, count: 1 }]);
   assertEquals(heldItem(player), PICKAXE);
   assert(inventoryOf(player) === inventoryOf(player), "one live list");
+});
+
+test("automatic pickup requires overlap, respects the level and leaves full stacks", () => {
+  const world = field();
+  const player = addPlayer(world, "self", { x: 5.4375, y: 5, z: 1 });
+  const upstairs = { ...tile, z: 2 };
+  dropItem(world, tile, "coal", 2);
+  dropItem(world, tile, "stone");
+  dropItem(world, upstairs, "coin");
+  addStack(inventoryOf(player), "stone", MAX_STACK_COUNT);
+  const picked: string[] = [];
+  const collect = () =>
+    collectOverlappingDrops(
+      world,
+      player,
+      (_id, _tile, kind) => picked.push(kind),
+    );
+
+  collect();
+  assertEquals(picked, []);
+  player.x = 5.45;
+  collect();
+  collect();
+  assertEquals(picked, ["coal"]);
+  assertEquals(droppedAt(world, tile), [{ kind: "stone", count: 1 }]);
+  assertEquals(droppedAt(world, upstairs), [{ kind: "coin", count: 1 }]);
 });
 
 test("finished mining drops the material's item kind on the tile", () => {

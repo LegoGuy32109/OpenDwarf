@@ -12,6 +12,7 @@ import { addPlayer } from "../shared/world.js";
 import { enableLocomotion } from "../shared/locomotion.js";
 import { authoredRecipe, roomRecipe } from "../shared/world-recipes.js";
 import { createSimulation } from "../shared/simulation.js";
+import { pickupLine } from "../shared/items.js";
 import { worldSeedFromParams } from "../shared/generation.js";
 import { completeStartup, failStartup, reportStartup } from "./startup.js";
 import { bindPaletteEditor } from "./palette-editor.js";
@@ -61,6 +62,18 @@ export async function startApp(startup = {}) {
             generator: true,
             seed,
           })),
+      {
+        onPickup(id, tile, kind, count) {
+          const line = pickupLine(kind, count);
+          if (id === scene.localId) {
+            scene.systemLine(line);
+            ctx.sounds.own(["pickup"], tile);
+          } else {
+            ctx.host?.tell(id, line);
+            ctx.host?.confirmPickup(id, tile);
+          }
+        },
+      },
     );
     scene.world = ctx.simulation.world;
     ctx.stamina = ctx.simulation.state("self").stamina;

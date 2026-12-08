@@ -20,7 +20,7 @@ import {
 import { cancelMining, holdMining, startMining, stepMining } from "./mining.js";
 import { startThrow, stepThrows } from "./throws.js";
 import { decodeControl } from "./control-wire.js";
-import { pickUp, pickupLine } from "./items.js";
+import { collectOverlappingDrops, pickUp, pickupLine } from "./items.js";
 import { setHeldItem } from "./held-item.js";
 import { createConversations } from "./npc-conversation.js";
 import {
@@ -111,7 +111,7 @@ export function registerWorldBehavior(id, factory) {
   }
   behaviors.set(id, factory);
 }
-/** @param {WorldDefinition} definition @param {{random?:()=>number}} [options] `random` picks NPC replies and thinking jitter */
+/** @param {WorldDefinition} definition @param {{random?:()=>number,onPickup?:import('./items.js').AutoPickup}} [options] `random` picks NPC replies and thinking jitter */
 export function createSimulation(definition, options = {}) {
   const built = buildWorld(definition);
   const { world } = built;
@@ -320,6 +320,14 @@ export function createSimulation(definition, options = {}) {
         }
         stepMining(world, sees);
         stepThrows(world);
+        if (world.planeZ !== undefined) {
+          for (const id of actors.keys()) {
+            const player = world.players[id];
+            if (player?.z === world.planeZ && !player.npc) {
+              collectOverlappingDrops(world, player, options.onPickup);
+            }
+          }
+        }
         const made = generateAround(world, Object.values(world.players));
         let remaining = 2 - made;
         for (const view of views) {

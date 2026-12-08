@@ -89,7 +89,7 @@ test("host and guest share held mining and refuse other levels and distant targe
     .toContain("reach");
   expect(await material(host, 2)).toBe(2);
 });
-test("held mining retargets immediately on turns and tunnels forward without pickup spam", async ({ page }) => {
+test("held mining retargets on turns and collects a drop while tunneling forward", async ({ page }) => {
   await setup(page);
   await placePlayer(page, 6, 6);
   await facePlayer(page, 1, 0);
@@ -107,7 +107,7 @@ test("held mining retargets immediately on turns and tunnels forward without pic
   await page.keyboard.up("Space");
   await page.keyboard.up("e");
   await placePlayer(page, 6, 6);
-  await setTile(page, 7, 6, 1, 2);
+  await setTile(page, 7, 6, 1, 3);
   await setTile(page, 8, 6, 1, 2);
   await page.keyboard.down("f");
   await page.keyboard.down("Space");
@@ -117,9 +117,9 @@ test("held mining retargets immediately on turns and tunnels forward without pic
   expect(
     await readWorld(
       page,
-      (w) => w.scene.inventory.find((s) => s.kind === "stone")?.count ?? 0,
+      (w) => w.scene.inventory.find((s) => s.kind === "coal")?.count ?? 0,
     ),
-  ).toBe(0);
+  ).toBe(1);
   await evidenceShot(page, "134-forward-tunnel");
 });
 test.describe("phone held action", () => {
@@ -135,7 +135,8 @@ test.describe("phone held action", () => {
     await setTile(page, 4, 1, 1, 8);
     const action = await uiCenter(page, "btn:interact");
     const rect = await uiRect(page, "btn:interact");
-    expect(rect.h).toBeGreaterThan(rect.w);
+    expect(rect.w).toBeGreaterThan(150);
+    expect(rect.h).toBeGreaterThan(150);
     const cdp = await context.newCDPSession(page);
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchStart",

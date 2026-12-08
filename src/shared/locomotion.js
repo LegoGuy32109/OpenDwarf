@@ -4,6 +4,8 @@ import { isSolid, TICK_MS, WORLD_TOP } from "./world.js";
 
 /** @typedef {import('./world.js').World} World */
 /** @typedef {import('./world.js').Player} Player */
+/** @typedef {import('./world.js').Tile} Tile */
+/** @typedef {(tile:Tile)=>void} Contact */
 
 export const PLAYER_SIZE = 0.5;
 /** One tile is a 5 ft square and a D&D round is 6 seconds. */
@@ -83,17 +85,21 @@ function entityBlocked(world, player, x, y, z) {
   });
 }
 
-/** @param {World} world @param {Player} player @param {number} x @param {number} y @param {number} z */
-function terrainBlocked(world, player, x, y, z) {
+/** @param {World} world @param {Player} player @param {number} x @param {number} y @param {number} z @param {Contact} [contact] */
+function terrainBlocked(world, player, x, y, z, contact) {
   const size = player.size ?? PLAYER_SIZE;
   const [left, right] = cells(x, size);
   const [top, bottom] = cells(y, size);
+  let blocked = false;
   for (let ty = top; ty <= bottom; ty++) {
     for (let tx = left; tx <= right; tx++) {
-      if (isSolid(world, tx, ty, z)) return true;
+      if (!isSolid(world, tx, ty, z)) continue;
+      if (!contact) return true;
+      blocked = true;
+      contact({ x: tx, y: ty, z });
     }
   }
-  return false;
+  return blocked;
 }
 
 /** @param {World} world @param {Player} player @param {number} x @param {number} y @param {number} z */
@@ -205,19 +211,21 @@ function raisedContact(world, player, dx, dy) {
   }
   return 0;
 }
-/** @param {World} world @param {Player} player @param {number} dx @param {number} dy @param {number} speed @param {number} parts @returns {1|-1} */
-function slideTangent(world, player, dx, dy, speed, parts) {
+/** @param {World} world @param {Player} player @param {number} dx @param {number} dy @param {number} speed @param {number} parts @param {Contact} [contact] @returns {1|-1} */
+function slideTangent(world, player, dx, dy, speed, parts, contact) {
   const sideX = player.x + Math.sign(dx) * speed * TICK_MS / 1000 / parts;
   const sideY = player.y + Math.sign(dy) * speed * TICK_MS / 1000 / parts;
   if (
-    dx && clear(world, player, sideX, player.y, player.z) &&
+    dx && !terrainBlocked(world, player, sideX, player.y, player.z, contact) &&
+    !entityBlocked(world, player, sideX, player.y, player.z) &&
     supported(world, sideX, player.y, player.z)
   ) {
     player.x = sideX;
     return 1;
   }
   if (
-    dy && clear(world, player, player.x, sideY, player.z) &&
+    dy && !terrainBlocked(world, player, player.x, sideY, player.z, contact) &&
+    !entityBlocked(world, player, player.x, sideY, player.z) &&
     supported(world, player.x, sideY, player.z)
   ) {
     player.y = sideY;
@@ -227,17 +235,17 @@ function slideTangent(world, player, dx, dy, speed, parts) {
   player.vy = 0;
   return -1;
 }
-/** @param {World} world @param {Player} player @param {number} dx @param {number} dy @param {number} speed @param {number} parts @returns {1|2|-1} */
-function movePart(world, player, dx, dy, speed, parts) {
+/** @param {World} world @param {Player} player @param {number} dx @param {number} dy @param {number} speed @param {number} parts @param {Contact} [report] @returns {1|2|-1} */
+function movePart(world, player, dx, dy, speed, parts, report) {
   const x = player.x + dx, y = player.y + dy;
-  if (clear(world, player, x, y, player.z)) {
-    const moved = advanceClearPosition(world, player, x, y);
-    if (moved) return moved;
-  } else if (terrainBlocked(world, player, x, y, player.z)) {
+  if (terrainBlocked(world, player, x, y, player.z, report)) {
     const contact = raisedContact(world, player, dx, dy);
     if (contact) return contact;
+  } else if (!entityBlocked(world, player, x, y, player.z)) {
+    const moved = advanceClearPosition(world, player, x, y);
+    if (moved) return moved;
   }
-  return slideTangent(world, player, dx, dy, speed, parts);
+  return slideTangent(world, player, dx, dy, speed, parts, report);
 }
 
 /** @param {World} world @param {string} id @param {number} dx @param {number} dy @param {number} [speed] tiles per second */
@@ -246,6 +254,28 @@ export function moveEntity(world, id, dx, dy, speed = WALK_SPEED) {
   if (!player?.free || !Number.isFinite(dx) || !Number.isFinite(dy)) {
     return false;
   }
+  return stepMovement(world, player, dx, dy, speed);
+}
+
+/** Probe the same planar movement sweep without advancing the player.
+ * @param {World} world @param {Player} player @param {number} dx @param {number} dy
+ * @param {number} speed @param {Contact} contact
+ */
+export function movementContacts(world, player, dx, dy, speed, contact) {
+  if (!player.free || world.planeZ === undefined || (!dx && !dy)) return;
+  // Probe the intended step at walking speed, independent of braking or a
+  // collision having just reset the actual velocity.
+  const length = Math.hypot(dx, dy);
+  const probe = {
+    ...player,
+    vx: dx / length * speed,
+    vy: dy / length * speed,
+  };
+  stepMovement(world, probe, dx, dy, speed, contact);
+}
+
+/** @param {World} world @param {Player} player @param {number} dx @param {number} dy @param {number} speed @param {Contact} [contact] */
+function stepMovement(world, player, dx, dy, speed, contact) {
   if (dx || dy) player.facing = { x: Math.sign(dx), y: Math.sign(dy) };
   if (dx) player.facingLeft = dx < 0;
   if (
@@ -273,6 +303,7 @@ export function moveEntity(world, id, dx, dy, speed = WALK_SPEED) {
       remainingY,
       speed,
       parts,
+      contact,
     );
     if (result === 2) return true;
     if (result === -1) break;

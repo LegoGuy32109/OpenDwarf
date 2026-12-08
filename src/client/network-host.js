@@ -814,6 +814,7 @@ export function startHost(scene, session, sounds = {}) {
         }
       },
       tick: tickPeer,
+      confirmAction: hostPeer.confirmAction,
       hear,
       music: sendMusic,
       sprinting: () => stamina.sprint,
@@ -987,6 +988,10 @@ export function startHost(scene, session, sounds = {}) {
     announce,
     tell,
     tick,
+    /** @param {string} id @param {import('../shared/world.js').Tile} tile */
+    confirmPickup(id, tile) {
+      peers.get(id)?.confirmAction({ type: "pickup", ...tile }, { ok: true });
+    },
     /**
      * The conductor started a track: tell every guest, and each guest that joins.
      * @param {{key:string,hash:string}} track

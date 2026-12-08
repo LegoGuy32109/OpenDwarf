@@ -23,7 +23,12 @@ import {
 } from "./terrain-palette.js";
 import { directionMarkers } from "./cursor.js";
 import { DECAL_FRAMES, decalFrame } from "../shared/mining.js";
-import { cycleIndex, ITEM_FRAMES, itemInfo } from "../shared/items.js";
+import {
+  cycleIndex,
+  DROP_SIZE,
+  ITEM_FRAMES,
+  itemInfo,
+} from "../shared/items.js";
 import { entityOpacity, tileVisibility } from "../shared/visibility.js";
 import { drawUi } from "./ui-draw.js";
 import { viewMotionOpacity } from "../shared/view.js";
@@ -813,7 +818,7 @@ export async function createRenderer(canvas, options = {}) {
       const stack = entry.stacks[cycleIndex(entry.stacks.length, itemNow)];
       const frame = itemInfo(stack?.kind)?.frame;
       if (frame === undefined) continue;
-      const side = TILE * 0.625;
+      const side = TILE * DROP_SIZE;
       quad(
         textures.items,
         false,

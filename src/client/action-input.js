@@ -5,7 +5,8 @@ import {
   MINING_REFRESH_TICKS,
 } from "../shared/single-plane.js";
 import { OPEN, readTile } from "../shared/terrain.js";
-import { PLAYER_SIZE } from "../shared/locomotion.js";
+import { movementContacts, speedTilesPerSecond } from "../shared/locomotion.js";
+import { miningTicks } from "../shared/mining.js";
 import { highlightedTile } from "../shared/target.js";
 import { inReach } from "../shared/reach.js";
 import { hasItemTag } from "../shared/items.js";
@@ -29,7 +30,7 @@ import {
 
 /** @typedef {import('./client-context.js').Context} Context */
 /** @typedef {import('../shared/world.js').Tile} Tile */
-/** @typedef {{target:Tile|null,facing:{x:number,y:number},tick:number}} MiningState */
+/** @typedef {{target:Tile|null,facing:{x:number,y:number}|null,tick:number}} MiningState */
 /** @typedef {MiningState & {source:string,item:string}} ActionState */
 /** @type {WeakMap<Context,ActionState>} */
 const states = new WeakMap();
@@ -135,7 +136,7 @@ export function updateAction(ctx) {
   if (capabilities.mine) updateMining(ctx, state, ctx.scene.aim, targetOf(ctx));
 }
 
-/** Initiate mining only when movement reaches the face of its target tile. @param {Context} ctx */
+/** Mine a solid tile that blocks the intended step, preferring the current tile. @param {Context} ctx */
 function updateMovementMining(ctx) {
   const { world, localId, viewMode, chatOpen } = ctx.scene;
   const player = world.players[localId];
@@ -146,33 +147,52 @@ function updateMovementMining(ctx) {
     (!direction.x && !direction.y)
   ) return cancelMovementMining(ctx);
 
-  const facing = stickDirection(direction.x, direction.y, 0.18);
-  const target = highlightedTile(player, facing, player.z, world);
-  // Locomotion splits a tick into movements no wider than 0.04 tiles.
-  const contact = (1 + (player.size ?? PLAYER_SIZE)) / 2 + 0.04;
-  if (
-    !target || Math.abs(target.x - player.x) >= contact ||
-    Math.abs(target.y - player.y) >= contact ||
-    readTile(world, target.x, target.y, target.z) === OPEN
-  ) return cancelMovementMining(ctx);
-
   let state = movementMining.get(ctx);
+  const current = state?.target;
+  const candidates = /** @type {Tile[]} */ ([]);
+  movementContacts(
+    world,
+    player,
+    direction.x,
+    direction.y,
+    speedTilesPerSecond(ctx.stamina.sprint),
+    (tile) => {
+      if (
+        miningTicks(readTile(world, tile.x, tile.y, tile.z)) !== null &&
+        inReach(
+          world,
+          player,
+          tile,
+          (at) => ctx.scene.visibility.visible.has(`${at.x},${at.y},${at.z}`),
+        )
+      ) candidates.push(tile);
+    },
+  );
+  const target = candidates.find((tile) => sameTile(current, tile)) ??
+    candidates[0];
+  if (!target) return cancelMovementMining(ctx);
+
   if (!state) {
-    state = { target: null, facing, tick: -Infinity };
+    state = { target: null, facing: null, tick: -Infinity };
     movementMining.set(ctx, state);
     registerActionCancellation(ctx, () => cancelAction(ctx));
   }
-  updateMining(ctx, state, facing, target);
+  updateMining(ctx, state, null, target);
 }
 
-/** @param {Context} ctx @param {MiningState} state @param {{x:number,y:number}} facing @param {Tile|null} target */
+/** @param {Tile|null|undefined} a @param {Tile|null|undefined} b */
+function sameTile(a, b) {
+  return a != null && b != null && a.x === b.x && a.y === b.y && a.z === b.z;
+}
+
+/** @param {Context} ctx @param {MiningState} state @param {{x:number,y:number}|null} facing @param {Tile|null} target */
 function updateMining(ctx, state, facing, target) {
   const { world, localId, visibility } = ctx.scene;
   const player = world.players[localId];
-  const turned = facing.x !== state.facing.x || facing.y !== state.facing.y;
-  const changedContact = movementMining.get(ctx) === state && state.target &&
-    (!target || state.target.x !== target.x || state.target.y !== target.y ||
-      state.target.z !== target.z);
+  const turned = facing &&
+    (facing.x !== state.facing?.x || facing.y !== state.facing?.y);
+  const changedContact = !facing && state.target &&
+    !sameTile(state.target, target);
   if (turned || changedContact) {
     if (state.target) stopMining(ctx);
     state.target = null;

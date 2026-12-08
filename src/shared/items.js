@@ -1,6 +1,6 @@
 // @ts-check
 
-import { centerTile } from "./locomotion.js";
+import { centerTile, PLAYER_SIZE } from "./locomotion.js";
 import { recordSound } from "./sound.js";
 import { WORLD_TOP } from "./terrain.js";
 
@@ -31,6 +31,8 @@ import { WORLD_TOP } from "./terrain.js";
 
 export const STONE_ITEM = "stone";
 export const COIN = "coin";
+/** Width of a dropped item square, in tiles. */
+export const DROP_SIZE = 0.625;
 /** The item kind that lets an entity mine while it is held. */
 export const PICKAXE = "pickaxe";
 
@@ -248,6 +250,29 @@ export function pickUp(world, playerId, tile, kind) {
     source: playerId,
   });
   return { ok: true, kind: stack.kind, count: stack.count };
+}
+
+/** @typedef {(id:string,tile:Tile,kind:string,count:number)=>void} AutoPickup */
+
+/** Collect all stacks whose drop square intersects the player's footprint.
+ * @param {World} world @param {Player} player @param {AutoPickup} [notify]
+ */
+export function collectOverlappingDrops(world, player, notify) {
+  const { tiles } = droppedItems(world);
+  if (!tiles.size) return;
+  const { x, y, z } = player;
+  const reach = ((player.size ?? PLAYER_SIZE) + DROP_SIZE) / 2;
+  for (let ty = Math.floor(y - reach) + 1; ty < y + reach; ty++) {
+    for (let tx = Math.floor(x - reach) + 1; tx < x + reach; tx++) {
+      const tile = { x: tx, y: ty, z };
+      const entry = tiles.get(tileKey(tile));
+      if (!entry) continue;
+      for (const { kind } of [...entry.stacks]) {
+        const result = pickUp(world, player.id, tile, kind);
+        if (result.ok) notify?.(player.id, tile, kind, result.count);
+      }
+    }
+  }
 }
 
 /** The system line for a pickup, such as "Picked up coal ×1". @param {string} kind @param {number} count */

@@ -2,9 +2,10 @@
 
 ## Mining
 
-With the pickaxe equipped, move into a tile to start mining on contact.
-Releasing movement or steering away cancels that action. Holding the action
-control still mines the facing neighbor. The input adapter renews the action
+With the pickaxe equipped, move toward a wall to mine the tile blocking your
+footprint. Turning diagonally preserves progress while that tile still blocks
+the attempted step. Releasing movement or steering clear cancels the action.
+Holding the action control still mines the facing neighbor. The input adapter renews the action
 every four world ticks and cancels it on release or interruption. The host grants a ten-tick lease.
 Renewing the same target preserves its start tick and progress. A changed target
 stops the previous action even if the new target is refused. Without a renewal,
@@ -43,6 +44,11 @@ pickaxe. `heldItem` in `mining.js` returns the chosen item, with the pickaxe as
 the default.
 
 ## Pickup
+
+The host automatically collects all stacks that fit when a player's footprint
+overlaps a dropped item on the same level. The overlap uses the square drawn
+for the dropped item. The host checks once per tick, including when a new drop
+lands under a stationary player. Full stacks stay on the ground.
 
 Several kinds on one tile take turns showing their icon about once a second, and
 a number marks a stack of more than one. Interact on a highlighted tile that
@@ -94,8 +100,8 @@ diagonal directions are normalized to the same world distance.
 `stepThrows` sweeps each segment through terrain and other players' and NPCs'
 half-tile hitboxes. The thrower is excluded. Walls and closed corners stop an
 item on the last open tile; an entity stops it on that entity's occupied tile.
-There is no damage, bounce, automatic catching, or stone placement. Landing uses
-ordinary dropped stacks and pickup. If a stack already contains 9,999 of the
+There is no damage, bounce, automatic catching in flight, or stone placement.
+Once an item lands, the normal pickup rules apply. If a stack already contains 9,999 of the
 item, the host retains a stationary flight entry and retries landing after
 pickup frees space. This bounded-stack fallback prevents loss or duplication.
 The host refuses new throws at 1,024 concurrent entries.

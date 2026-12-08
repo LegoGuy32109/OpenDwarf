@@ -2,7 +2,13 @@ import { expect, test } from "./fixtures.ts";
 import { evidenceShot } from "./evidence.ts";
 import { waitFor, waitTicks } from "./time.ts";
 import { ready, say } from "./ui.ts";
-import { openWorld, placePlayer, readWorld } from "./world.ts";
+import {
+  dropItems,
+  openWorld,
+  placePlayer,
+  readWorld,
+  setTile,
+} from "./world.ts";
 
 test("walking mines a contacted wall and release cancels before it breaks", async ({ page }) => {
   await openWorld(page, "/?harness=1");
@@ -36,6 +42,97 @@ test("walking mines a contacted wall and release cancels before it breaks", asyn
   await evidenceShot(page, "simple-walk-to-mine");
   await waitFor(page, async () => await block() === 1, { maxTicks: 60 });
   await page.keyboard.up("f");
+});
+
+test("turning diagonally keeps mining the same tile while it blocks movement", async ({ page }) => {
+  await openWorld(page, "/?harness=1");
+  await ready(page);
+  await placePlayer(page, 6, 6.245, 1);
+  await setTile(page, 7, 6, 1, 3);
+  await setTile(page, 6, 7, 1, 2);
+  await setTile(page, 7, 7, 1, 1);
+  const progress = () =>
+    readWorld(
+      page,
+      (w) =>
+        w.scene.mining?.find((item) => item.x === 7 && item.y === 6)
+          ?.progress ?? 0,
+    );
+  await page.keyboard.down("f");
+  await waitFor(page, async () => await progress() >= 0.3, { maxTicks: 25 });
+  await page.keyboard.down("d");
+  await waitTicks(page, 4);
+  expect(await progress()).toBeGreaterThan(0.3);
+  await evidenceShot(page, "simple-diagonal-mining");
+  await waitFor(
+    page,
+    () =>
+      readWorld(
+        page,
+        (w) => w.materials.readTile(w.scene.world, 7, 6, 1) === 1,
+      ),
+    { maxTicks: 35 },
+  );
+  await page.keyboard.up("d");
+  await page.keyboard.up("f");
+});
+
+test("a guest automatically collects all stacks when its footprint overlaps the drop", async ({ page: host, browser }) => {
+  const guest = await browser.newPage();
+  try {
+    await openWorld(host, "/?harness=1");
+    await ready(host);
+    const session = await readWorld(host, (w) => w.scene.sessionId);
+    await openWorld(guest, `/join/${session}?harness=1`);
+    await ready(guest);
+    const id = await readWorld(guest, (w) => w.scene.localId);
+    await waitFor(
+      host,
+      () =>
+        readWorld(host, (w, playerId) => !!w.scene.world.players[playerId], id),
+    );
+    const spawn = await readWorld(host, (w, playerId) => {
+      const { x, y } = w.scene.world.players[playerId];
+      return { x, y };
+    }, id);
+    const at = { x: Math.round(spawn.x) + 1, y: Math.round(spawn.y) };
+    await dropItems(host, at.x, at.y, "coal", 2);
+    await dropItems(host, at.x, at.y, "coin", 3);
+    await waitFor(
+      guest,
+      () =>
+        readWorld(
+          guest,
+          (w, tile) =>
+            w.scene.items?.some((drop) =>
+              drop.x === tile.x && drop.y === tile.y && drop.stacks.length === 2
+            ) === true,
+          at,
+        ),
+    );
+    const inventory = () => readWorld(guest, (w) => w.scene.inventory);
+    expect(await inventory()).toEqual([{ kind: "pickaxe", count: 1 }]);
+    await guest.bringToFront();
+    await guest.keyboard.down("f");
+    await waitFor(guest, async () => (await inventory()).length === 3);
+    await guest.keyboard.up("f");
+    expect(await inventory()).toEqual([
+      { kind: "pickaxe", count: 1 },
+      { kind: "coal", count: 2 },
+      { kind: "coin", count: 3 },
+    ]);
+    expect(
+      await readWorld(
+        guest,
+        (w, tile) =>
+          w.scene.items?.some((drop) => drop.x === tile.x && drop.y === tile.y),
+        at,
+      ),
+    ).toBe(false);
+    await evidenceShot(guest, "simple-automatic-pickup");
+  } finally {
+    await guest.close();
+  }
 });
 
 test("stone palette previews each texture, applies in place, exports and resets on reload", async ({ page, context }) => {
