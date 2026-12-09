@@ -166,14 +166,15 @@ even when a sprite is recolored or drawn at a different scale.
 - The three hotbar tiles and bag fit the small portrait safe area. One finger
   can use the hotbar while the other has an established movement control.
 
-## Art prototype
+## Monster sprites
 
-The editable zombie and skeleton in `art/monsters/` each contain one indexed,
+The editable `zombie.ase` and `skeleton.ase` in `public/assets/` each contain one indexed,
 front-facing 16×16 frame. The renderer samples the two frames with nearest
 neighbor filtering. The gameplay hitbox stays separate from the sprite size.
-Regenerate the sheet from the project root after editing either placeholder.
+Regenerate the sheet as RGB from the project root to preserve each sprite's palette.
 
 ```sh
-aseprite -b art/monsters/zombie.aseprite art/monsters/skeleton.aseprite \
+aseprite -b public/assets/zombie.ase --color-mode rgb \
+  public/assets/skeleton.ase --color-mode rgb \
   --sheet-type vertical --sheet public/assets/monsters.png
 ```
