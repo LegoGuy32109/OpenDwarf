@@ -42,6 +42,7 @@ import {
 } from "./hotbar.js";
 import {
   cancelPreparation,
+  meleeActionLocked,
   MONSTER_HEALTH,
   prepareSwing,
   releaseSwing,
@@ -312,6 +313,18 @@ export function createSimulation(definition, options = {}) {
     ) {
       return { ok: false, reason: "switching items" };
     }
+    if (
+      [
+        "mine",
+        "mine-hold",
+        "throw",
+        "sword-prepare",
+        "sword-release",
+        "pickup",
+        "talk",
+      ]
+        .includes(String(message.type)) && meleeActionLocked(world, player)
+    ) return { ok: false, reason: "recovering from sword swing" };
     const tile = /** @type {import("./world.js").Tile} */ ({
       x: message.x,
       y: message.y,

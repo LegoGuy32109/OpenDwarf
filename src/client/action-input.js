@@ -11,7 +11,7 @@ import { highlightedTile } from "../shared/target.js";
 import { inReach } from "../shared/reach.js";
 import { hasItemTag } from "../shared/items.js";
 import { registerActionCancellation } from "./action-cancellation.js";
-import { swingOctant } from "../shared/melee.js";
+import { swingLocked, swingOctant } from "../shared/melee.js";
 import { displayedSwitch, heldDisplay } from "./display.js";
 import {
   actionDirection,
@@ -70,9 +70,18 @@ function targetOf(ctx) {
     : null;
 }
 
+/** @param {Context} ctx */
+function attackLocked(ctx) {
+  const { swings, localId, world } = ctx.scene;
+  const swing = swings?.find((entry) => entry.id === localId);
+  return Boolean(swing && swingLocked(swing, world.tick));
+}
+
 /** A press may be consumed by an explicit pickup or panel interaction. @param {Context} ctx @param {string} source @param {number} [x] @param {number} [y] */
 export function pressAction(ctx, source, x = 0, y = 0) {
-  if (states.has(ctx) || ctx.scene.chatOpen || ctx.scene.menu) return;
+  if (
+    states.has(ctx) || ctx.scene.chatOpen || ctx.scene.menu || attackLocked(ctx)
+  ) return;
   cancelMovementMining(ctx);
   if (interact(ctx)) return;
   if (
@@ -111,7 +120,8 @@ function validAction(ctx) {
   if (
     ctx.scene.chatOpen || openLevel(ctx) !== null ||
     ctx.scene.viewMode !== "entity" ||
-    displayedSwitch(ctx) || heldDisplay(ctx) !== state.item ||
+    attackLocked(ctx) || displayedSwitch(ctx) ||
+    heldDisplay(ctx) !== state.item ||
     !ctx.scene.world.players[ctx.scene.localId]
   ) {
     cancelAction(ctx);
@@ -157,7 +167,7 @@ function updateMovementMining(ctx) {
   const direction = inputDirection(ctx);
   if (
     !player || viewMode !== "entity" || chatOpen || openLevel(ctx) !== null ||
-    world.planeZ === undefined || displayedSwitch(ctx) ||
+    world.planeZ === undefined || attackLocked(ctx) || displayedSwitch(ctx) ||
     !actionCapabilities(heldDisplay(ctx)).mine ||
     (!direction.x && !direction.y)
   ) return cancelMovementMining(ctx);

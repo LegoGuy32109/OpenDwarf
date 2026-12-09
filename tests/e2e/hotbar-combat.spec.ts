@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures.ts";
+import { swingRecoveryStart } from "../../src/shared/melee.js";
 import { evidenceShot } from "./evidence.ts";
 import { waitFor, waitTicks } from "./time.ts";
 import { ready, tapUi, uiCenter, uiRect } from "./ui.ts";
@@ -125,4 +126,37 @@ test.describe("portrait guest", () => {
     );
     await waitTicks(guest, 2);
   });
+});
+
+test("the action key stays disarmed in recovery and works on a fresh press afterward", async ({ page }) => {
+  await openWorld(page, "/?harness=1&combat=1");
+  await ready(page);
+  await page.keyboard.press("1");
+  await waitFor(
+    page,
+    () =>
+      readWorld(
+        page,
+        (w) => w.ui.layout().byId.get("icon:held")?.item === "stone sword",
+      ),
+  );
+  await page.keyboard.press("Space");
+  const swing = () =>
+    readWorld(
+      page,
+      (w) => w.scene.swings?.find((entry) => entry.id === w.scene.localId),
+    );
+  await waitFor(page, async () => Boolean(await swing()));
+  const recovery = swingRecoveryStart((await swing())!);
+  await waitFor(
+    page,
+    () => readWorld(page, (w, tick) => w.scene.world.tick >= tick, recovery),
+  );
+  await page.keyboard.down("Space");
+  expect(await readWorld(page, (w) => w.scene.actionGesture?.down)).toBe(false);
+  await waitFor(page, async () => !await swing());
+  expect(await readWorld(page, (w) => w.scene.actionGesture?.down)).toBe(false);
+  await page.keyboard.up("Space");
+  await page.keyboard.press("Space");
+  await waitFor(page, async () => Boolean(await swing()));
 });

@@ -21,7 +21,14 @@ import {
   previewStone,
   recolorTerrainAtlas,
 } from "./terrain-palette.js";
-import { MELEE_WEAPONS } from "../shared/melee.js";
+import {
+  MELEE_WEAPONS,
+  SWING_ANIMATION_TICKS,
+  SWING_FRAME_TICKS,
+  SWING_FRAMES,
+  SWING_START_DELAY,
+  swingRecoveryStart,
+} from "../shared/melee.js";
 import { directionMarkers } from "./cursor.js";
 import { DECAL_FRAMES, decalFrame } from "../shared/mining.js";
 import {
@@ -54,7 +61,6 @@ import {
 import { arrowAtlas, createArrowPaletteLoader } from "./arrow-palettes.js";
 
 const TILE = 64;
-const SWORD_STREAK_FRAMES = 8;
 // Positions in 16×16 sprite pixels relative to the dwarf's center, east first.
 // The diagonal sprite faces northeast in its source tile.
 const STREAK_OFFSETS = [
@@ -132,6 +138,20 @@ function image(src) {
     result.onerror = () => reject(new Error(`Cannot load ${src}`));
     result.src = src;
   });
+}
+
+/** @param {HTMLImageElement} sprite */
+function whiteSilhouette(sprite) {
+  const canvas = document.createElement("canvas");
+  canvas.width = sprite.width;
+  canvas.height = sprite.height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Cannot create dwarf recovery mask");
+  context.drawImage(sprite, 0, 0);
+  context.globalCompositeOperation = "source-in";
+  context.fillStyle = "white";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  return canvas;
 }
 
 /** @param {WebGL2RenderingContext} gl @param {TexImageSource} source */
@@ -282,6 +302,7 @@ export async function createRenderer(canvas, options = {}) {
     textures.floor = texture(gl, floor);
     loadTerrain(terrain, images[8]);
     textures.sprite = texture(gl, sprite);
+    textures.recovery = texture(gl, whiteSilhouette(sprite));
     textures.monsters = texture(
       gl,
       /** @type {HTMLImageElement} */ (images[10]),
@@ -936,20 +957,38 @@ export async function createRenderer(canvas, options = {}) {
         : player.role === "trader"
         ? depthTint.map((channel, i) => channel * TRADER_TINT[i])
         : depthTint;
+      const x = snap((pos.x + offset.x) * TILE, cameraX, width);
+      const y = snap((pos.y + offset.y) * TILE, cameraY, height);
       quad(
         player.monster ? textures.monsters : textures.sprite,
         false,
-        snap((pos.x + offset.x) * TILE, cameraX, width),
-        snap((pos.y + offset.y) * TILE, cameraY, height),
+        x,
+        y,
         TILE,
         TILE,
         /** @type {[number,number,number,number]} */ (uv),
         /** @type {[number,number,number,number]} */ ([...tint, visible]),
       );
       if (swing) {
+        const tick = scene.world.tick + alpha;
+        const elapsed = tick - swingRecoveryStart(swing);
+        const recovery = MELEE_WEAPONS[swing.kind].recovery;
+        if (elapsed >= 0 && elapsed < recovery) {
+          const drained = Math.floor(elapsed / recovery * 16) / 16;
+          quad(
+            textures.recovery,
+            false,
+            x,
+            y + TILE * drained,
+            TILE,
+            TILE * (1 - drained),
+            [uv[0], drained, uv[2], 1 - drained],
+            [1, 1, 1, visible * 0.24],
+          );
+        }
         drawSwing(
           swing,
-          scene.world.tick + alpha,
+          tick,
           snap((pos.x + offset.x + 0.5) * TILE, cameraX, width),
           snap((pos.y + offset.y + 0.5) * TILE, cameraY, height),
           visible,
@@ -980,13 +1019,11 @@ export async function createRenderer(canvas, options = {}) {
 
   /** @param {import('../shared/melee.js').Swing} swing @param {number} tick @param {number} x @param {number} y @param {number} opacity */
   function drawSwing(swing, tick, x, y, opacity) {
-    const hitTick = swing.startTick + MELEE_WEAPONS[swing.kind].windup;
-    // Play eight 25 ms frames around the hit on the 50 ms world clock.
-    const elapsed = tick - hitTick + 2;
-    if (elapsed < 0 || elapsed >= 4) return;
-    const frame = Math.floor(elapsed * 2);
+    const elapsed = tick - swing.startTick - SWING_START_DELAY;
+    if (elapsed < 0 || elapsed >= SWING_ANIMATION_TICKS) return;
+    const frame = Math.floor(elapsed / SWING_FRAME_TICKS);
     const column = options.swingHandedness === "left-handed"
-      ? SWORD_STREAK_FRAMES - 1 - frame
+      ? SWING_FRAMES - 1 - frame
       : frame;
     const diagonal = swing.octant % 2;
     const quarterTurns = (Math.floor((swing.octant + diagonal) / 2)) % 4;
@@ -999,9 +1036,9 @@ export async function createRenderer(canvas, options = {}) {
       TILE,
       TILE,
       [
-        column / SWORD_STREAK_FRAMES,
+        column / SWING_FRAMES,
         diagonal / 2,
-        1 / SWORD_STREAK_FRAMES,
+        1 / SWING_FRAMES,
         0.5,
       ],
       [...SWING_TINT, opacity],

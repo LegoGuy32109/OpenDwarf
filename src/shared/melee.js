@@ -3,21 +3,26 @@ import { STONE_SWORD } from "./items.js";
 import { PLAYER_SIZE } from "./locomotion.js";
 import { heldItem } from "./mining.js";
 import { wallHit } from "./throws.js";
-import { removePlayer } from "./world.js";
+import { removePlayer, TICK_MS } from "./world.js";
 
 /** @typedef {import('./world.js').World} World */
 /** @typedef {import('./world.js').Player} Player */
 /** @typedef {{id:string,startTick:number,octant:number,kind:string}} Swing */
 /** @typedef {{reach:number,arc:number,windup:number,active:number,recovery:number,damage:number,auto:boolean}} Weapon */
 
+export const SWING_FRAMES = 8;
+export const SWING_FRAME_TICKS = 100 / TICK_MS;
+export const SWING_START_DELAY = 1;
+export const SWING_ANIMATION_TICKS = SWING_FRAMES * SWING_FRAME_TICKS;
+
 /** @type {Readonly<Record<string,Weapon>>} */
 export const MELEE_WEAPONS = Object.freeze({
   [STONE_SWORD]: {
     reach: 0.95,
     arc: 100,
-    windup: 3,
+    windup: SWING_START_DELAY + SWING_ANIMATION_TICKS / 2,
     active: 1,
-    recovery: 6,
+    recovery: 1000 / TICK_MS,
     damage: 1,
     auto: true,
   },
@@ -99,14 +104,30 @@ function hits(world, player, target, kind, octant) {
   }, distance);
 }
 
-/** @type {WeakMap<Player,{preparedUntil:number,availableAt:number,swing:Swing|null}>} */
+/** @param {Swing} swing */
+export function swingRecoveryStart(swing) {
+  return swing.startTick + SWING_START_DELAY + SWING_ANIMATION_TICKS;
+}
+
+/** @param {Swing} swing @param {number} tick */
+export function swingLocked(swing, tick) {
+  return tick < swingRecoveryStart(swing) + MELEE_WEAPONS[swing.kind].recovery;
+}
+
+/** @param {World} world @param {Player} player */
+export function meleeActionLocked(world, player) {
+  const swing = actions.get(player)?.swing;
+  return Boolean(swing && swingLocked(swing, world.tick));
+}
+
+/** @type {WeakMap<Player,{preparedUntil:number,swing:Swing|null}>} */
 const actions = new WeakMap();
 
 /** @param {Player} player */
 function stateOf(player) {
   let state = actions.get(player);
   if (!state) {
-    state = { preparedUntil: 0, availableAt: 0, swing: null };
+    state = { preparedUntil: 0, swing: null };
     actions.set(player, state);
   }
   return state;
@@ -123,7 +144,9 @@ function readyWeapon(world, player) {
 
 /** @param {World} world @param {Player} player */
 export function prepareSwing(world, player) {
-  if (!readyWeapon(world, player)) return { ok: false };
+  if (!readyWeapon(world, player) || meleeActionLocked(world, player)) {
+    return { ok: false };
+  }
   stateOf(player).preparedUntil = world.tick + 10;
   return { ok: true };
 }
@@ -138,16 +161,13 @@ export function cancelPreparation(player) {
 /** @param {World} world @param {Player} player @param {string} kind @param {number} octant */
 function startSwing(world, player, kind, octant) {
   const state = stateOf(player);
-  if (state.availableAt > world.tick) {
+  if (meleeActionLocked(world, player)) {
     return { ok: false, reason: "recovering" };
   }
-  const weapon = MELEE_WEAPONS[kind];
   state.swing = { id: player.id, kind, startTick: world.tick, octant };
   const facing = OCTANT_DIRECTIONS[octant];
   player.facing = facing;
   if (facing.x) player.facingLeft = facing.x < 0;
-  state.availableAt = world.tick + weapon.windup + weapon.active +
-    weapon.recovery;
   return { ok: true };
 }
 
@@ -197,18 +217,10 @@ export function stepMelee(world, actors) {
   const monsters = Object.values(world.players).filter((p) => p.monster);
   let damaged = false;
   for (const player of actors) {
-    const kind = readyWeapon(world, player);
-    if (!kind) {
-      const state = actions.get(player);
-      if (state) {
-        state.swing = null;
-        state.preparedUntil = 0;
-      }
-      continue;
-    }
-    const state = stateOf(player);
-    const swing = state.swing;
-    if (swing && swing.kind === kind) {
+    const state = actions.get(player);
+    const swing = state?.swing;
+    if (state && swing) {
+      const kind = swing.kind;
       const weapon = MELEE_WEAPONS[kind];
       if (world.tick === swing.startTick + weapon.windup) {
         for (const target of monsters) {
@@ -222,12 +234,17 @@ export function stepMelee(world, actors) {
           if (target.health <= 0) removePlayer(world, target.id);
         }
       }
-      if (world.tick < state.availableAt) continue;
+      if (swingLocked(swing, world.tick)) continue;
+      state.swing = null;
     }
-    state.swing = null;
+    const kind = readyWeapon(world, player);
+    if (!kind) {
+      if (state) state.preparedUntil = 0;
+      continue;
+    }
     if (
-      state.availableAt > world.tick || state.preparedUntil > world.tick ||
-      world.tick % 2 || !MELEE_WEAPONS[kind].auto
+      (state?.preparedUntil ?? 0) > world.tick || world.tick % 2 ||
+      !MELEE_WEAPONS[kind].auto
     ) continue;
     const octant = nearestOctant(world, player, monsters, kind);
     if (octant >= 0) startSwing(world, player, kind, octant);
