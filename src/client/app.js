@@ -84,7 +84,12 @@ export async function startApp(startup = {}) {
   const input = createInput(ctx);
   input.bind();
   reportStartup("graphics", "Setting up WebGL...");
+  const swingHandedness =
+    new URL(location.href).searchParams.get("swing") === "left"
+      ? "left-handed"
+      : "right-handed";
   const renderer = ctx.isSynthetic ? null : await createRenderer(canvas, {
+    swingHandedness,
     onAsset: (loaded, total) =>
       reportStartup("graphics", `Textures ready: ${loaded}/${total}`),
   });

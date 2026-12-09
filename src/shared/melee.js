@@ -67,7 +67,7 @@ function makeShape(weapon, octant) {
       max: Math.max(...projections),
     };
   });
-  return { points, bounds };
+  return bounds;
 }
 const shapes = new Map(
   Object.entries(MELEE_WEAPONS).map(([kind, weapon]) => [
@@ -76,19 +76,14 @@ const shapes = new Map(
   ]),
 );
 
-/** @param {string} kind @param {number} octant */
-export function swingOutline(kind, octant) {
-  return shapes.get(kind)?.[octant]?.points ?? [];
-}
-
 /** @param {World} world @param {Player} player @param {Player} target @param {string} kind @param {number} octant */
 function hits(world, player, target, kind, octant) {
   if (player.z !== target.z) return false;
   const x = target.x - player.x, y = target.y - player.y;
   const half = (target.size ?? PLAYER_SIZE) / 2;
-  const shape = shapes.get(kind)?.[octant];
+  const bounds = shapes.get(kind)?.[octant];
   if (
-    !shape || shape.bounds.some((axis) => {
+    !bounds || bounds.some((axis) => {
       const center = x * axis.x + y * axis.y;
       const radius = half * (Math.abs(axis.x) + Math.abs(axis.y));
       return center + radius < axis.min || center - radius > axis.max;

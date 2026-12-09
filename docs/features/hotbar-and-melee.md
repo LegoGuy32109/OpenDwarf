@@ -178,3 +178,20 @@ aseprite -b public/assets/zombie.ase --color-mode rgb \
   public/assets/skeleton.ase --color-mode rgb \
   --sheet-type vertical --sheet public/assets/monsters.png
 ```
+
+## Sword streaks
+
+`public/assets/sword-swing-cardinal.ase` and
+`public/assets/sword-swing-diagonal.ase` each store eight white frames in a
+16×16 tile. The cardinal source faces east and the diagonal source faces
+northeast. The renderer rotates and offsets them around the dwarf for all
+eight octants. The default tint is `#6d1c1c` from the playground.
+
+The right-handed wipe travels counterclockwise. Add `?swing=left` to play the
+left-handed wipe in reverse. Handedness changes the visual on that client.
+The host still resolves hits from the weapon's attack arc.
+
+```sh
+aseprite -b public/assets/sword-swing-cardinal.ase public/assets/sword-swing-diagonal.ase \
+  --sheet-width 128 --sheet-height 32 --sheet public/assets/sword-swings.png
+```

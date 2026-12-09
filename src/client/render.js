@@ -21,7 +21,7 @@ import {
   previewStone,
   recolorTerrainAtlas,
 } from "./terrain-palette.js";
-import { MELEE_WEAPONS, swingOutline } from "../shared/melee.js";
+import { MELEE_WEAPONS } from "../shared/melee.js";
 import { directionMarkers } from "./cursor.js";
 import { DECAL_FRAMES, decalFrame } from "../shared/mining.js";
 import {
@@ -54,6 +54,28 @@ import {
 import { arrowAtlas, createArrowPaletteLoader } from "./arrow-palettes.js";
 
 const TILE = 64;
+const SWORD_STREAK_FRAMES = 8;
+// Positions in 16×16 sprite pixels relative to the dwarf's center, east first.
+// The diagonal sprite faces northeast in its source tile.
+const STREAK_OFFSETS = [
+  [4, -8],
+  [-1, -1],
+  [-8, 4],
+  [-15, -1],
+  [-20, -8],
+  [-15, -15],
+  [-8, -20],
+  [-1, -15],
+];
+const UV_QUARTER_TURNS = [
+  [0, 1, 2, 3],
+  [2, 0, 3, 1],
+  [3, 2, 1, 0],
+  [1, 3, 0, 2],
+];
+/** @typedef {"right-handed"|"left-handed"} SwingHandedness */
+/** @type {[number,number,number]} The streak color from the playground, #6d1c1c. */
+const SWING_TINT = [109 / 255, 28 / 255, 28 / 255];
 const FLOATS_PER_QUAD = 48;
 /** @type {[number,number,number,number]} */
 const WHITE = [1, 1, 1, 1];
@@ -137,7 +159,7 @@ function vertexAttributes(gl) {
 }
 
 /** @param {HTMLCanvasElement} canvas
- * @param {{onAsset?:(loaded:number,total:number)=>void}} [options]
+ * @param {{onAsset?:(loaded:number,total:number)=>void,swingHandedness?:SwingHandedness}} [options]
  */
 export async function createRenderer(canvas, options = {}) {
   let assetCount = 0;
@@ -245,6 +267,7 @@ export async function createRenderer(canvas, options = {}) {
       options.onAsset?.(++assetCount, totalAssets);
     }),
     asset("assets/monsters.png"),
+    asset("assets/sword-swings.png"),
   ]).then((images) => {
     const [
       floor,
@@ -262,6 +285,10 @@ export async function createRenderer(canvas, options = {}) {
     textures.monsters = texture(
       gl,
       /** @type {HTMLImageElement} */ (images[10]),
+    );
+    textures.swordSwings = texture(
+      gl,
+      /** @type {HTMLImageElement} */ (images[11]),
     );
     textures.edge = texture(gl, edge);
     textures.ceiling = texture(gl, ceiling);
@@ -306,8 +333,8 @@ export async function createRenderer(canvas, options = {}) {
     vertices[at + 7] = a;
   }
 
-  /** @param {WebGLTexture} tex @param {boolean} screen @param {number} x @param {number} y @param {number} w @param {number} h @param {[number,number,number,number]} uv @param {[number,number,number,number]} [color] */
-  function quad(tex, screen, x, y, w, h, uv, color = WHITE) {
+  /** @param {WebGLTexture} tex @param {boolean} screen @param {number} x @param {number} y @param {number} w @param {number} h @param {[number,number,number,number]} uv @param {[number,number,number,number]} [color] @param {number} [quarterTurns] */
+  function quad(tex, screen, x, y, w, h, uv, color = WHITE, quarterTurns = 0) {
     if (activeTexture !== tex || activeScreen !== screen) flush();
     activeTexture = tex;
     activeScreen = screen;
@@ -319,12 +346,23 @@ export async function createRenderer(canvas, options = {}) {
     const u = uv[0], v = uv[1], u1 = u + uv[2], v1 = v + uv[3];
     const r = color[0], g = color[1], b = color[2], a = color[3];
     const x1 = x + w, y1 = y + h;
-    vertex(used, x, y, u, v, r, g, b, a);
-    vertex(used + 8, x1, y, u1, v, r, g, b, a);
-    vertex(used + 16, x, y1, u, v1, r, g, b, a);
-    vertex(used + 24, x, y1, u, v1, r, g, b, a);
-    vertex(used + 32, x1, y, u1, v, r, g, b, a);
-    vertex(used + 40, x1, y1, u1, v1, r, g, b, a);
+    if (quarterTurns === 0) {
+      vertex(used, x, y, u, v, r, g, b, a);
+      vertex(used + 8, x1, y, u1, v, r, g, b, a);
+      vertex(used + 16, x, y1, u, v1, r, g, b, a);
+      vertex(used + 24, x, y1, u, v1, r, g, b, a);
+      vertex(used + 32, x1, y, u1, v, r, g, b, a);
+      vertex(used + 40, x1, y1, u1, v1, r, g, b, a);
+    } else {
+      const [nw, ne, sw, se] = UV_QUARTER_TURNS[quarterTurns];
+      const us = [u, u1], vs = [v, v1];
+      vertex(used, x, y, us[nw & 1], vs[nw >> 1], r, g, b, a);
+      vertex(used + 8, x1, y, us[ne & 1], vs[ne >> 1], r, g, b, a);
+      vertex(used + 16, x, y1, us[sw & 1], vs[sw >> 1], r, g, b, a);
+      vertex(used + 24, x, y1, us[sw & 1], vs[sw >> 1], r, g, b, a);
+      vertex(used + 32, x1, y, us[ne & 1], vs[ne >> 1], r, g, b, a);
+      vertex(used + 40, x1, y1, us[se & 1], vs[se >> 1], r, g, b, a);
+    }
     used += FLOATS_PER_QUAD;
     drawnQuads++;
   }
@@ -912,8 +950,8 @@ export async function createRenderer(canvas, options = {}) {
         drawSwing(
           swing,
           scene.world.tick + alpha,
-          (pos.x + offset.x + 0.5) * TILE,
-          (pos.y + offset.y + 0.5) * TILE,
+          snap((pos.x + offset.x + 0.5) * TILE, cameraX, width),
+          snap((pos.y + offset.y + 0.5) * TILE, cameraY, height),
           visible,
         );
       }
@@ -942,30 +980,33 @@ export async function createRenderer(canvas, options = {}) {
 
   /** @param {import('../shared/melee.js').Swing} swing @param {number} tick @param {number} x @param {number} y @param {number} opacity */
   function drawSwing(swing, tick, x, y, opacity) {
-    const elapsed = tick - swing.startTick;
-    const windup = MELEE_WEAPONS[swing.kind].windup;
-    if (elapsed < 0 || elapsed >= windup + 3) return;
-    const alpha =
-      (elapsed < windup ? 0.24 : 0.9 * (1 - (elapsed - windup) / 3)) * opacity;
-    const points = swingOutline(swing.kind, swing.octant);
-    const pixel = 2.5;
-    for (let index = 2; index < points.length; index++) {
-      const a = points[index - 1], b = points[index];
-      const steps = Math.ceil(TILE * Math.hypot(b.x - a.x, b.y - a.y) / pixel);
-      for (let step = 0; step < steps; step++) {
-        const t = step / steps;
-        quad(
-          textures.white,
-          false,
-          x + (a.x + (b.x - a.x) * t) * TILE - pixel / 2,
-          y + (a.y + (b.y - a.y) * t) * TILE - pixel / 2,
-          pixel,
-          pixel,
-          [0, 0, 1, 1],
-          [1, 0.88, 0.61, alpha],
-        );
-      }
-    }
+    const hitTick = swing.startTick + MELEE_WEAPONS[swing.kind].windup;
+    // Play eight 25 ms frames around the hit on the 50 ms world clock.
+    const elapsed = tick - hitTick + 2;
+    if (elapsed < 0 || elapsed >= 4) return;
+    const frame = Math.floor(elapsed * 2);
+    const column = options.swingHandedness === "left-handed"
+      ? SWORD_STREAK_FRAMES - 1 - frame
+      : frame;
+    const diagonal = swing.octant % 2;
+    const quarterTurns = (Math.floor((swing.octant + diagonal) / 2)) % 4;
+    const [dx, dy] = STREAK_OFFSETS[swing.octant];
+    quad(
+      textures.swordSwings,
+      false,
+      x + dx * TILE / 16,
+      y + dy * TILE / 16,
+      TILE,
+      TILE,
+      [
+        column / SWORD_STREAK_FRAMES,
+        diagonal / 2,
+        1 / SWORD_STREAK_FRAMES,
+        0.5,
+      ],
+      [...SWING_TINT, opacity],
+      quarterTurns,
+    );
   }
 
   /** @param {Frame} frame */
