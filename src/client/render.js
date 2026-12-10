@@ -82,6 +82,8 @@ const UV_QUARTER_TURNS = [
 /** @typedef {"right-handed"|"left-handed"} SwingHandedness */
 /** @type {[number,number,number]} The streak color from the playground, #6d1c1c. */
 const SWING_TINT = [109 / 255, 28 / 255, 28 / 255];
+/** @type {[number,number,number]} A dark shade from the stone atlas, #595147. */
+const RECOVERY_TINT = [89 / 255, 81 / 255, 71 / 255];
 const FLOATS_PER_QUAD = 48;
 /** @type {[number,number,number,number]} */
 const WHITE = [1, 1, 1, 1];
@@ -983,7 +985,7 @@ export async function createRenderer(canvas, options = {}) {
             TILE,
             TILE * (1 - drained),
             [uv[0], drained, uv[2], 1 - drained],
-            [0.72, 0.72, 0.72, visible * 0.24],
+            [...RECOVERY_TINT, visible * 0.24],
           );
         }
         drawSwing(
