@@ -22,6 +22,7 @@ import {
   recolorTerrainAtlas,
 } from "./terrain-palette.js";
 import {
+  DEATH_FADE_TICKS,
   MELEE_WEAPONS,
   SWING_ANIMATION_TICKS,
   SWING_FRAME_TICKS,
@@ -952,10 +953,28 @@ export async function createRenderer(canvas, options = {}) {
         facingLeft ? -1 : 1,
         player.monster ? 0.5 : 1,
       ]);
+      const tick = scene.world.tick + alpha;
+      if (player.health === 0) {
+        const elapsed = Math.max(0, tick - (player.hitTick ?? tick));
+        const fade = visible * Math.max(0, 1 - elapsed / DEATH_FADE_TICKS);
+        if (fade > 0) {
+          quad(
+            player.monster ? textures.monsterRecovery : textures.recovery,
+            false,
+            snap(player.x * TILE, cameraX, width),
+            snap(player.y * TILE, cameraY, height),
+            TILE,
+            TILE,
+            uv,
+            [0.87, 0.16, 0.14, fade],
+          );
+        }
+        opacity.set(player.id, 0);
+        continue;
+      }
       const depthTint = scene.world.planeZ === undefined && pos.z < scene.viewZ
         ? DEPTH_TINTS[Math.min(scene.viewZ - Math.floor(pos.z), 5)]
         : [1, 1, 1];
-      const tick = scene.world.tick + alpha;
       const sinceHit = tick - (player.hitTick ?? -Infinity);
       const tint = sinceHit >= 0 && sinceHit < 3
         ? [1, 0.47, 0.38]

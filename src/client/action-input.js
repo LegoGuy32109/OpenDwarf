@@ -73,6 +73,7 @@ function targetOf(ctx) {
 /** @param {Context} ctx */
 function attackLocked(ctx) {
   const { swings, localId, world } = ctx.scene;
+  if (world.players[localId]?.health === 0) return true;
   const swing = swings?.find((entry) => entry.id === localId);
   return Boolean(swing && swingLocked(swing, world.tick));
 }

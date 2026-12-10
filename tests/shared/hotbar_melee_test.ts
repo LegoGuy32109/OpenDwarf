@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { inventoryOf } from "../../src/shared/items.js";
 import { heldItem } from "../../src/shared/mining.js";
 import {
+  DEATH_FADE_TICKS,
   ENCOUNTER_HEALTH,
   MELEE_WEAPONS,
   MONSTER_HEALTH,
@@ -162,7 +163,7 @@ test("the skeleton pursues, plants for its tell, misses a retreat, then hits and
   expect(player.health).toBe(ENCOUNTER_HEALTH);
   // A stationary target in reach gets hit on the next committed strike.
   Object.assign(player, { x: planted - 0.75, y: 8, health: 1 });
-  sim.advanceTicks(30);
+  sim.advanceTicks(30 + DEATH_FADE_TICKS);
   expect(player.x).toBeLessThan(20);
   expect(player.health).toBe(ENCOUNTER_HEALTH);
 });
@@ -186,11 +187,18 @@ test("PvP needs manual swings and simultaneous lethal strikes count for both pla
     sim.enqueue(player.id, { type: "sword-release", octant });
   }
   sim.advanceTicks(1 + MELEE_WEAPONS["stone sword"].windup);
-  expect(east.health).toBe(ENCOUNTER_HEALTH);
-  expect(west.health).toBe(ENCOUNTER_HEALTH);
+  expect(east.health).toBe(0);
+  expect(west.health).toBe(0);
   expect(east.hitTick).toBe(sim.world.tick);
   expect(west.hitTick).toBe(sim.world.tick);
   expect(swingEntries(sim.world)).toEqual([]);
+  sim.input(east.id, { x: 1, y: 0 });
+  sim.advanceTicks(DEATH_FADE_TICKS - 1);
+  expect(east).toMatchObject({ health: 0, x: 16.8, y: 16 });
+  sim.advanceTicks();
+  expect(east.health).toBe(ENCOUNTER_HEALTH);
+  expect(west.health).toBe(ENCOUNTER_HEALTH);
+  expect(east.x).not.toBe(16.8);
 });
 
 for (const species of ["skeleton", "zombie"] as const) {
@@ -210,9 +218,21 @@ for (const species of ["skeleton", "zombie"] as const) {
     sim.enqueue(player.id, { type: "sword-prepare" });
     sim.enqueue(player.id, { type: "sword-release", octant: 0 });
     sim.advanceTicks(1 + MELEE_WEAPONS["stone sword"].windup);
-    expect(sim.world.players[id]).toBeUndefined();
+    expect(sim.world.players[id]).toMatchObject({
+      health: 0,
+      x: home.x,
+      y: home.y,
+    });
     Object.assign(player, { x: home.x, y: home.y });
-    sim.advanceTicks(35);
+    sim.advanceTicks(DEATH_FADE_TICKS - 1);
+    expect(sim.world.players[id]).toMatchObject({
+      health: 0,
+      x: home.x,
+      y: home.y,
+    });
+    sim.advanceTicks();
+    expect(sim.world.players[id]).toBeUndefined();
+    sim.advanceTicks(35 - DEATH_FADE_TICKS);
     expect(sim.world.players[id]).toBeUndefined();
     Object.assign(player, { x: 17, y: 17 });
     sim.advanceTicks();

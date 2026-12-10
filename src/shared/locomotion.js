@@ -76,7 +76,7 @@ function reservedAt(other, mover, at, x, y, z) {
 /** @param {World} world @param {Player} player @param {number} x @param {number} y @param {number} z */
 function entityBlocked(world, player, x, y, z) {
   return Object.values(world.players).some((other) => {
-    if (other.id === player.id) return false;
+    if (other.id === player.id || other.health === 0) return false;
     if (overlaps(other, player, x, y, z) && !separating(other, player, x, y)) {
       return true;
     }
@@ -251,7 +251,10 @@ function movePart(world, player, dx, dy, speed, parts, report) {
 /** @param {World} world @param {string} id @param {number} dx @param {number} dy @param {number} [speed] tiles per second */
 export function moveEntity(world, id, dx, dy, speed = WALK_SPEED) {
   const player = world.players[id];
-  if (!player?.free || !Number.isFinite(dx) || !Number.isFinite(dy)) {
+  if (
+    !player?.free || player.health === 0 || !Number.isFinite(dx) ||
+    !Number.isFinite(dy)
+  ) {
     return false;
   }
   return stepMovement(world, player, dx, dy, speed);

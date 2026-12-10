@@ -116,6 +116,11 @@ test.describe("portrait guest", () => {
           (w) => w.scene.world.players["monster-zombie"]?.health === 2,
         ),
     );
+    await waitFor(guest, () =>
+      readWorld(guest, (w) => {
+        const corpse = w.scene.world.players["monster-zombie"];
+        return corpse?.health === 0 && corpse.x === 9 && corpse.y === 7;
+      }));
     await waitFor(
       host,
       () => readWorld(host, (w) => !w.scene.world.players["monster-zombie"]),

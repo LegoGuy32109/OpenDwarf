@@ -99,3 +99,22 @@ test("a stopped predicted player settles to the host's exact position", () => {
   assertEquals(mergeSnapshot(local, snapshot, 2, 2, "admin").corrected, true);
   assertEquals(local.players.admin.x, 8.1);
 });
+
+test("a defeated guest fades at the host position and snaps to the respawn position", () => {
+  const { local, snapshot } = reconciliationPair(8);
+  Object.assign(enableLocomotion(local.players.admin), {
+    x: 8.2,
+    vx: 1,
+    health: 1,
+  });
+  Object.assign(enableLocomotion(snapshot.players.admin), {
+    health: 0,
+    hitTick: 2,
+  });
+  assertEquals(mergeSnapshot(local, snapshot, 2, 2, "admin").corrected, true);
+  assertEquals(local.players.admin.x, 8);
+  assertEquals(local.players.admin.vx, 0);
+  snapshot.players.admin = { ...snapshot.players.admin, x: 7.8, health: 6 };
+  assertEquals(mergeSnapshot(local, snapshot, 2, 2, "admin").corrected, true);
+  assertEquals(local.players.admin.x, 7.8);
+});

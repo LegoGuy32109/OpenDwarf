@@ -3,7 +3,7 @@ import { STONE_SWORD } from "./items.js";
 import { PLAYER_SIZE } from "./locomotion.js";
 import { heldItem } from "./mining.js";
 import { wallHit } from "./throws.js";
-import { removePlayer, TICK_MS } from "./world.js";
+import { TICK_MS } from "./world.js";
 
 /** @typedef {import('./world.js').World} World */
 /** @typedef {import('./world.js').Player} Player */
@@ -12,6 +12,7 @@ import { removePlayer, TICK_MS } from "./world.js";
 
 export const MELEE_RANGE = 1;
 export const ENCOUNTER_HEALTH = 6;
+export const DEATH_FADE_TICKS = 600 / TICK_MS;
 export const SWING_FRAMES = 8;
 export const SWING_FRAME_TICKS = 50 / TICK_MS;
 export const SWING_START_DELAY = 1;
@@ -198,7 +199,7 @@ function nearestOctant(world, player, monsters, kind) {
   let id = null;
   let octant = -1;
   for (const target of monsters) {
-    if (!world.players[target.id]) continue;
+    if (!target.health) continue;
     const x = target.x - player.x, y = target.y - player.y;
     if (target.z !== player.z) continue;
     const squared = x * x + y * y;
@@ -230,7 +231,7 @@ function canHit(attacker, target, manual) {
 }
 
 /** @param {Player} player */
-export function resetMelee(player) {
+function resetMelee(player) {
   actions.delete(player);
 }
 
@@ -241,6 +242,7 @@ export function stepMelee(world) {
   /** @type {Map<Player,number>} */
   const damage = new Map();
   for (const player of entities) {
+    if (player.health === 0) continue;
     const state = actions.get(player);
     const swing = state?.swing;
     if (state && swing) {
@@ -272,11 +274,15 @@ export function stepMelee(world) {
     if (octant >= 0) startSwing(world, player, kind, octant);
   }
 
-  // Resolve both sides of simultaneous strikes before removing defeated bodies.
+  // Resolve both sides of simultaneous strikes before marking bodies defeated.
   for (const [target, amount] of damage) {
     target.health = Math.max(0, (target.health ?? 0) - amount);
     target.hitTick = world.tick;
-    if (target.health === 0 && target.monster) removePlayer(world, target.id);
+    if (target.health === 0) {
+      target.vx = target.vy = 0;
+      target.move = null;
+      resetMelee(target);
+    }
   }
   return damage.size > 0;
 }

@@ -45,12 +45,12 @@ import {
 } from "./hotbar.js";
 import {
   cancelPreparation,
+  DEATH_FADE_TICKS,
   ENCOUNTER_HEALTH,
   meleeActionLocked,
   MONSTER_HEALTH,
   prepareSwing,
   releaseSwing,
-  resetMelee,
   stepMelee,
 } from "./melee.js";
 
@@ -164,16 +164,22 @@ export function createSimulation(definition, options = {}) {
         return enemy;
       };
       const enemy = spawn();
-      if (!room) continue;
-      let step = createEncounterAI(world, enemy, room);
-      let respawnAt = 0;
+      let step = room ? createEncounterAI(world, enemy, room) : undefined;
+      let respawnAt = Infinity;
       encounters.push(() => {
-        if (world.players[id]) {
-          step();
+        const current = world.players[id];
+        if (current && current.health !== 0) {
+          step?.();
           return false;
         }
-        if (!respawnAt) respawnAt = world.tick + 1500 / TICK_MS;
-        if (world.tick < respawnAt) return false;
+        if (current) {
+          const deathTick = current.hitTick ?? world.tick;
+          if (world.tick < deathTick + DEATH_FADE_TICKS) return false;
+          removePlayer(world, id);
+          if (room) respawnAt = deathTick + 1500 / TICK_MS;
+          return true;
+        }
+        if (!room || world.tick < respawnAt) return false;
         const occupied = Object.values(world.players).some((player) => {
           const clearance = (PLAYER_SIZE + (player.size ?? PLAYER_SIZE)) / 2;
           return player.z === home.z &&
@@ -182,7 +188,7 @@ export function createSimulation(definition, options = {}) {
         });
         if (occupied) return false;
         step = createEncounterAI(world, spawn(), room);
-        respawnAt = 0;
+        respawnAt = Infinity;
         return true;
       });
     }
@@ -326,6 +332,14 @@ export function createSimulation(definition, options = {}) {
       : undefined;
     if (!player) return { ok: false, reason: "unknown player" };
     if (
+      player.health === 0 &&
+      !["input", "cancel", "mode", "message", "nick", "typing"].includes(
+        String(message.type),
+      )
+    ) {
+      return { ok: false, reason: "defeated" };
+    }
+    if (
       [
         "mine",
         "mine-hold",
@@ -463,13 +477,15 @@ export function createSimulation(definition, options = {}) {
           for (const step of encounters) if (step()) changed = true;
           for (const player of players) {
             if (player.health !== 0) continue;
+            const deathTick = player.hitTick ?? world.tick;
+            if (deathTick === world.tick) cancelMining(world, player.id);
+            if (world.tick < deathTick + DEATH_FADE_TICKS) continue;
             Object.assign(player, built.spawn(), {
               health: ENCOUNTER_HEALTH,
               move: null,
             });
             enableLocomotion(player);
-            resetMelee(player);
-            cancelMining(world, player.id);
+            delete player.hitTick;
             const state = actor(player.id);
             state.visibility.sample = "";
             state.direction = { x: 0, y: 0 };
@@ -480,7 +496,9 @@ export function createSimulation(definition, options = {}) {
         if (world.planeZ !== undefined) {
           for (const id of actors.keys()) {
             const player = world.players[id];
-            if (player?.z === world.planeZ && !player.npc) {
+            if (
+              player?.z === world.planeZ && !player.npc && player.health !== 0
+            ) {
               collectOverlappingDrops(world, player, options.onPickup);
             }
           }

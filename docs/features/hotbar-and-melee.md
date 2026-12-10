@@ -106,8 +106,9 @@ direction stays fixed after wind-up begins. Movement remains available, with
 the arc anchored to the player's position on the hit tick.
 
 Use test encounters with a 3-health zombie and a 2-health skeleton as
-starting values. A defeated monster leaves the world and returns to its home
-after 1.5 seconds once the spawn position is clear. Stationary monsters and scripted movement remain
+starting values. Defeated entities stay at the hit position and fade red
+over 600 ms. Monsters return home 1.5 seconds after defeat once the spawn
+position is clear. Stationary monsters and scripted movement remain
 available in the test harness.
 
 ## Host and multiplayer
@@ -190,7 +191,7 @@ Both enemies stop while swinging and recovering. Dwarves and enemies use the
 same 400 ms red streak, octant, 5 ft cap, and 500 ms recovery. The hit is
 resolved halfway through the streak. Manual swings can hit another dwarf
 inside the arc. Simultaneous strikes resolve together. Dwarves start with
-6 HP and return to spawn at full health with their inventory after defeat.
+6 HP and return to spawn at full health with their inventory after the fade.
 
 ## Sword streaks
 
