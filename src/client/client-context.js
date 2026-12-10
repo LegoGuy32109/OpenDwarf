@@ -117,6 +117,7 @@ export function createContext() {
     aim: { x: 0, y: 1 },
     movementInput: { x: 0, y: 0 },
     actionGesture: createActionGesture(),
+    tileAim: /** @type {import('../shared/world.js').Tile|null} */ (null),
     swordAim:
       /** @type {import('./scene-types.js').Scene["swordAim"]} */ (null),
     showHitboxes: false,

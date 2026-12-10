@@ -83,7 +83,7 @@ test.describe("portrait guest", () => {
     ) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
     await touch("touchStart", [action]);
     const guide = () =>
-      readWorld(guest, (w) => w.scene.ui?.state.touchAttackGuide);
+      readWorld(guest, (w) => w.scene.ui?.state.touchActionGuide);
     await waitFor(
       guest,
       async () => (await guide())?.octant === null,

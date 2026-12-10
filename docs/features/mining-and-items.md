@@ -88,10 +88,11 @@ and D-pad drive it, not the aim or movement.
 See [inventory and shop](inventory-and-shop.md) for what happens to the items
 after pickup.
 
-## Throwing coins and stone
+## Throwing coins
 
-`itemInfo(kind).tags` and `hasItemTag(kind, tag)` describe capabilities. Stone and coin are `throwable`, stone placement is paused, and pickaxe is
-`mineable-tool`. Other items have no action tags. A pickaxe cannot be thrown.
+`itemInfo(kind).tags` and `hasItemTag(kind, tag)` describe capabilities. Coin
+is `throwable`, stone is `placeable`, and pickaxe is `mineable-tool`.
+See [placing stone](placing.md) for the placement controls.
 
 The guest sends `{type:"throw",dx,dy}` with a nonzero integer octant. It cannot
 supply an origin, item kind, or quantity. `startThrow` validates the player,

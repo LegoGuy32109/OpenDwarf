@@ -12,6 +12,8 @@ The idle joystick and action guides are faint filled circles. The joystick's
 active base and the attack guide appear at their respective touch origins.
 Holding a melee attack shows eight outline dots around the press. Dragging
 past the dead zone fills the dot for the current attack octant.
+Pickaxe and stone holds show the square version of the guide and mark the
+selected world tile with the first frame of the square progress sprite.
 
 `ui-pointer.js` owns each pointer independently. Its optional `onInteract`
 callback receives press, move, release, and cancel for the action button, with

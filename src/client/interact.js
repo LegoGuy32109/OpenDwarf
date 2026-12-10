@@ -92,7 +92,11 @@ export function interact(ctx) {
     scene.world,
   );
   if (!target) {
-    if (hasItemTag(heldDisplay(ctx), "melee")) return false;
+    const item = heldDisplay(ctx);
+    if (
+      hasItemTag(item, "melee") || (scene.viewZ === player.z &&
+        (hasItemTag(item, "placeable") || hasItemTag(item, "mineable-tool")))
+    ) return false;
     flash(ctx, "Nothing to mine there");
     return true;
   }

@@ -33,7 +33,7 @@ export function cursorParams(held, preview) {
 /**
  * The local cursor for this frame, or null when none shows: the aimed tile
  * (or the tile being mined at rest) with its draw parameters.
- * @param {Pick<Scene,"world"|"localId"|"viewMode"|"pickupCells"|"aim"|"mining"|"viewZ"|"visibility"|"actionGesture"|"heldFeed"|"inventoryFeed">} scene
+ * @param {Pick<Scene,"world"|"localId"|"viewMode"|"pickupCells"|"aim"|"tileAim"|"mining"|"viewZ"|"visibility"|"actionGesture"|"heldFeed"|"inventoryFeed">} scene
  */
 export function localCursor(scene) {
   const player = scene.world.players[scene.localId];
@@ -49,10 +49,10 @@ export function localCursor(scene) {
   const mining = (scene.mining ?? []).find((entry) =>
     entry.id === scene.localId && entry.z === scene.viewZ
   );
-  const tile = mining ??
+  const tile = scene.tileAim ?? mining ??
     highlightedTile(player, aim ?? facingOf(player), scene.viewZ, scene.world);
   if (!tile) return null;
-  const at = { x: tile.x, y: tile.y, z: scene.viewZ };
+  const at = { x: tile.x, y: tile.y, z: tile.z };
   const held = scene.heldFeed ?? heldItem(player);
   // Guest snapshots omit private equipment. Preview against the same reliable
   // feeds that supply the action button, without mutating the shared player.

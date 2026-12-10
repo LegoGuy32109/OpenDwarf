@@ -49,7 +49,7 @@ function fly(world: ReturnType<typeof createOpenField>, count = 10) {
 test("capabilities distinguish mining, placement and throwing", () => {
   assert(hasItemTag("coin", "throwable"));
   assert(hasItemTag("stone", "placeable"));
-  assert(hasItemTag("stone", "throwable"));
+  assert(!hasItemTag("stone", "throwable"));
   assert(hasItemTag("pickaxe", "mineable-tool"));
   assert(!hasItemTag("pickaxe", "throwable"));
   assert(!hasItemTag("coal", "throwable"));
@@ -139,13 +139,13 @@ test("sweeps stop at walls and closed corners, with last-open-tile landing", () 
 });
 test("player and NPC half-tile hitboxes stop flight without damage or catch", () => {
   for (const npc of [false, true]) {
-    const { world, player } = setup("stone");
+    const { world, player } = setup("coin");
     const other = addPlayer(world, "other", { x: 6, y: 5.2, z: 1 });
     other.npc = npc;
     startThrow(world, player.id, 1, 0);
     fly(world);
     assertEquals(droppedAt(world, { x: 6, y: 5, z: 1 }), [{
-      kind: "stone",
+      kind: "coin",
       count: 1,
     }]);
     assertEquals(inventoryOf(other), [{ kind: "pickaxe", count: 1 }]);
@@ -285,16 +285,24 @@ test("motion carries valid facing and rejects malformed octants", () => {
   packet.players.self.facing = { x: 0, y: 0 };
   assertEquals(decodeMotion(packet), null);
 });
-test("the final equipped item is spent once and cannot be thrown again", () => {
-  const { world, player } = setup("stone", 1);
+test("the final coin is spent once and cannot be thrown again", () => {
+  const { world, player } = setup("coin", 1);
   assert(startThrow(world, player.id, 1, 0).ok);
-  assert(!inventoryOf(player).some((stack) => stack.kind === "stone"));
+  assert(!inventoryOf(player).some((stack) => stack.kind === "coin"));
   assert(!startThrow(world, player.id, 1, 0).ok);
   fly(world);
   assertEquals(droppedAt(world, { x: 9, y: 5, z: 1 }), [{
-    kind: "stone",
+    kind: "coin",
     count: 1,
   }]);
+});
+test("attempting to throw equipped stone leaves it in the inventory", () => {
+  const { world, player } = setup("stone", 1);
+  assert(!startThrow(world, player.id, 1, 0).ok);
+  assertEquals(
+    inventoryOf(player).find((stack) => stack.kind === "stone")?.count,
+    1,
+  );
 });
 test("flight crosses a chunk boundary and stops at the nearest swept entity", () => {
   const { world, player } = setup();

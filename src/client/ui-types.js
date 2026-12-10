@@ -104,6 +104,6 @@
  * @typedef {object} DrawState
  * @property {ReadonlySet<string>} pressed ids held down now
  * @property {{move:Knob,look:Knob}} sticks
- * @property {{x:number,y:number,octant:number|null}} [touchAttackGuide]
+ * @property {{x:number,y:number,octant:number|null,square:boolean}} [touchActionGuide]
  * @property {number} now milliseconds, for the blinking caret
  */

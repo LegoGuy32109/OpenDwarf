@@ -6,6 +6,7 @@
 import { pickUp, pickupLine } from "../shared/items.js";
 import { setHeldItem } from "../shared/held-item.js";
 import { cancelMining, holdMining, startMining } from "../shared/mining.js";
+import { placeStone } from "../shared/placing.js";
 import { startThrow } from "../shared/throws.js";
 import { setNickname, setTyping, submitMessage } from "../shared/world.js";
 
@@ -104,10 +105,17 @@ export const hostMessages = new Map([
     return true;
   }],
   ["place", (peer, message) => {
-    const result = { ok: false, reason: "stone placement disabled" };
+    const result = placeStone(
+      peer.scene.world,
+      peer.playerId,
+      tileOf(message),
+      peer.sees(),
+    );
     peer.confirmAction(message, result);
-    peer.reply({ type: "place-result", reason: result.reason });
-    return true;
+    if (!result.ok) {
+      peer.reply({ type: "place-result", reason: result.reason });
+      return true;
+    }
   }],
   ["mine-cancel", (peer) => {
     cancelMining(peer.scene.world, peer.playerId);

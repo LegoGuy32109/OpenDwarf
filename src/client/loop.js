@@ -44,7 +44,7 @@ import {
 } from "./display.js";
 import {
   actionCapabilities,
-  touchAttackGuide,
+  touchActionGuide,
   updateAction,
 } from "./action-input.js";
 import {
@@ -352,7 +352,7 @@ function updateLayout(ctx, input, now) {
     state: {
       pressed: input.router.pressed(),
       sticks: ctx.ui.sticks,
-      touchAttackGuide: touchAttackGuide(ctx),
+      touchActionGuide: touchActionGuide(ctx),
       now,
     },
   };

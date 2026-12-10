@@ -38,12 +38,8 @@ async function startHost(page: Page) {
   await openWorld(page, "/?harness=1");
   await ready(page);
 }
-/** Aim with a look key, press interact, and let go. Interact reads the held look keys itself. */
-async function interactAim(page: Page, _key: string) {
-  await page.keyboard.press("Space");
-}
 test(
-  "the host refuses stone placement from a guest",
+  "the host places a guest's selected stone once and rejects an occupied tile",
   { tag: "@smoke" },
   async ({ browser }) => {
     const host = await browser.newPage();
@@ -110,16 +106,17 @@ test(
     await expect.poll(() =>
       readWorld(guest, (w) => w.scene.world.players[w.scene.localId].facing)
     ).toEqual({ x: 1, y: 0 });
-    await interactAim(guest, "l");
     expect(await tile(host, 6, 3)).toBe(OPEN);
+    await guest.keyboard.press("Space");
+    await expect.poll(() => tile(host, 6, 3)).toBe(2);
+    await expect.poll(() => tile(guest, 6, 3)).toBe(2);
+    await expect.poll(() => stones(guest)).toBe(1);
     await readWorld(
       guest,
       (__world) => __world.send({ type: "place", x: 6, y: 3, z: 1 }),
     );
-    await expect.poll(() => notice(guest)).toBe("stone placement disabled");
-    expect(await tile(host, 6, 3)).toBe(OPEN);
-    expect(await tile(guest, 6, 3)).toBe(OPEN);
-    expect(await stones(guest)).toBe(2);
+    await expect.poll(() => notice(guest)).toBe("tile is not open");
+    expect(await stones(guest)).toBe(1);
     await Promise.all([host.close(), guest.close()]);
   },
 );

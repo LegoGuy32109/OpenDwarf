@@ -50,7 +50,7 @@ export const ITEM_KINDS = Object.freeze([
     kind: STONE_ITEM,
     name: "stone",
     frame: 0,
-    tags: ["placeable", "throwable"],
+    tags: ["placeable"],
   },
   { kind: "coal", name: "coal", frame: 1, tags: [] },
   { kind: "iron ore", name: "iron ore", frame: 2, tags: [] },

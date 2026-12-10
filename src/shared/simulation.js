@@ -22,6 +22,7 @@ import {
 } from "./locomotion.js";
 import { cancelMining, holdMining, startMining, stepMining } from "./mining.js";
 import { startThrow, stepThrows } from "./throws.js";
+import { placeStone } from "./placing.js";
 import { decodeControl } from "./control-wire.js";
 import { collectOverlappingDrops, pickUp, pickupLine } from "./items.js";
 import { setHeldItem } from "./held-item.js";
@@ -284,7 +285,7 @@ export function createSimulation(definition, options = {}) {
       cancelMining(world, id);
       return { ok: true };
     },
-    "place": () => ({ ok: false, reason: "stone placement disabled" }),
+    "place": (id, _message, tile) => placeStone(world, id, tile, sees(id)),
     "hold": (id, message) => {
       return combat
         ? equipFromBag(world, world.players[id], String(message.kind))
@@ -361,9 +362,10 @@ export function createSimulation(definition, options = {}) {
     ) return { ok: false, reason: "invalid action" };
     if (
       player.hotbar?.pending &&
-      ["mine", "mine-hold", "throw", "sword-prepare", "sword-release"].includes(
-        String(message.type),
-      )
+      ["mine", "mine-hold", "place", "throw", "sword-prepare", "sword-release"]
+        .includes(
+          String(message.type),
+        )
     ) {
       return { ok: false, reason: "switching items" };
     }
@@ -371,6 +373,7 @@ export function createSimulation(definition, options = {}) {
       [
         "mine",
         "mine-hold",
+        "place",
         "throw",
         "sword-prepare",
         "sword-release",

@@ -21,6 +21,7 @@ import {
   stickDirection,
 } from "./input-values.js";
 import { interact, stopMining } from "./interact.js";
+import { flash } from "./client-actions.js";
 import {
   aimGesture,
   armGesture,
@@ -40,28 +41,36 @@ const movementMining = new WeakMap();
 
 /** Shared item capabilities govern every input device. @param {string} kind */
 export function actionCapabilities(kind) {
+  const mine = hasItemTag(kind, "mineable-tool");
+  const place = hasItemTag(kind, "placeable");
+  const melee = hasItemTag(kind, "melee");
+  const throwable = hasItemTag(kind, "throwable");
   return {
-    melee: hasItemTag(kind, "melee"),
-    aim: hasItemTag(kind, "melee") || hasItemTag(kind, "throwable") ||
-      hasItemTag(kind, "aimable"),
-    mine: hasItemTag(kind, "mineable-tool"),
+    melee,
+    aim: melee || throwable || mine || place,
+    mine,
+    place,
+    throwable,
   };
 }
 
 /** The action guide uses the press origin and the same octant as the swing.
  * @param {Context} ctx
  */
-export function touchAttackGuide(ctx) {
+export function touchActionGuide(ctx) {
   const state = states.get(ctx);
   const gesture = ctx.scene.actionGesture;
   if (
     ctx.scene.inputMode !== "touch" || state?.source !== "pointer" ||
-    !gesture.down || !actionCapabilities(state.item).melee
+    !gesture.down
   ) return;
+  const { melee, mine, place } = actionCapabilities(state.item);
+  if (!melee && !mine && !place) return;
   return {
     x: gesture.originX,
     y: gesture.originY,
     octant: gesture.aiming ? swingOctant(gesture.x, gesture.y) : null,
+    square: mine || place,
   };
 }
 
@@ -70,10 +79,10 @@ function gestureOf(ctx) {
   return ctx.scene.actionGesture ??= createActionGesture();
 }
 
-/** @param {Context} ctx @param {Record<string,unknown>} message */
-function sendAction(ctx, message) {
+/** @param {Context} ctx @param {Record<string,unknown>} message @param {(result:Record<string,unknown>)=>void} [done] */
+function sendAction(ctx, message, done) {
   if (ctx.isAdmin) return ctx.guest?.send(message) ?? false;
-  ctx.simulation?.enqueue(ctx.scene.localId, message);
+  ctx.simulation?.enqueue(ctx.scene.localId, message, done);
   return Boolean(ctx.simulation);
 }
 
@@ -125,6 +134,7 @@ export function cancelAction(ctx) {
   cancelMovementMining(ctx);
   states.delete(ctx);
   ctx.scene.swordAim = null;
+  ctx.scene.tileAim = null;
   cancelGesture(gestureOf(ctx));
   if (state && actionCapabilities(state.item).mine) stopMining(ctx);
   if (state && actionCapabilities(state.item).melee) {
@@ -194,7 +204,16 @@ export function updateAction(ctx) {
     aimGesture(gestureOf(ctx), stickDirection(aim.x, aim.y, 0.18));
   }
   ctx.scene.aim = actionDirection(ctx);
-  if (capabilities.mine) updateMining(ctx, state, ctx.scene.aim, targetOf(ctx));
+  if (capabilities.mine) {
+    const target = targetOf(ctx);
+    updateMining(ctx, state, ctx.scene.aim, target);
+    ctx.scene.tileAim = states.has(ctx) ? state.target ?? target : null;
+  } else if (capabilities.place) {
+    const gesture = gestureOf(ctx);
+    ctx.scene.tileAim = gesture.everAimed && !gesture.aiming
+      ? null
+      : targetOf(ctx);
+  }
   if (capabilities.melee) {
     const { scene } = ctx;
     if (
@@ -318,8 +337,10 @@ export function releaseAction(ctx, source) {
   updateAction(ctx);
   if (!states.has(ctx)) return;
   const capabilities = actionCapabilities(state.item);
+  const tile = ctx.scene.tileAim;
   const release = releaseGesture(gestureOf(ctx));
   states.delete(ctx);
+  ctx.scene.tileAim = null;
   if (capabilities.mine) stopMining(ctx);
   else if (capabilities.melee) {
     sendAction(ctx, {
@@ -327,7 +348,12 @@ export function releaseAction(ctx, source) {
       octant: ctx.scene.swordAim?.octant ?? null,
     });
     ctx.scene.swordAim = null;
-  } else if (release.result === "throw" && capabilities.aim) {
+  } else if (capabilities.place && tile) {
+    sendAction(ctx, { type: "place", ...tile }, (result) => {
+      if (result.ok) ctx.sounds.own(["place", "stone"], tile);
+      else flash(ctx, String(result.reason));
+    });
+  } else if (release.result === "throw" && capabilities.throwable) {
     sendAction(ctx, {
       type: "throw",
       dx: release.direction.x,

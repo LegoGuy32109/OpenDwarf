@@ -21,7 +21,7 @@ import { CHAT_LIMIT } from "./ui-kit.js";
  * @property {(text:string,x:number,y:number,scale:number,color:Color)=>void} text
  * @property {(kind:string,x:number,y:number,size:number,alpha:number)=>void} item
  * @property {(x:number,y:number,size:number)=>void} qr
- * @property {(x:number,y:number,size:number,octant:number|null)=>void} touchGuide
+ * @property {(x:number,y:number,size:number,octant:number|null,square:boolean)=>void} touchGuide
  */
 
 /** @typedef {import('./ui-types.js').DrawState} DrawState */
@@ -387,9 +387,9 @@ function paintStick(ctx) {
 /** @param {ElementPaint} ctx */
 function paintAction({ paint, element, state, down, ts }) {
   const r = element.r ?? 0;
-  const guide = state.touchAttackGuide;
+  const guide = state.touchActionGuide;
   if (guide) {
-    paint.touchGuide(guide.x, guide.y, 2 * r, guide.octant);
+    paint.touchGuide(guide.x, guide.y, 2 * r, guide.octant, guide.square);
   } else if (!down) {
     drawIdleControl(faded(paint, CONTROL_OPACITY), element, ts);
   }

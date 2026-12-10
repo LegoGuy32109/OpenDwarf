@@ -39,12 +39,13 @@ import {
   swingRecoveryStart,
   timedMeleeRelease,
 } from "../shared/melee.js";
-import { directionMarkers } from "./cursor.js";
+import { directionMarkers, localCursor } from "./cursor.js";
 import { PLAYER_SIZE } from "../shared/locomotion.js";
 import { DECAL_FRAMES, decalFrame, heldItem } from "../shared/mining.js";
 import {
   cycleIndex,
   DROP_SIZE,
+  hasItemTag,
   ITEM_FRAMES,
   itemInfo,
 } from "../shared/items.js";
@@ -57,7 +58,7 @@ import {
   MESH_PASSES,
   meshIsFresh,
 } from "./terrain-mesh.js";
-import { chunkKey } from "../shared/terrain.js";
+import { chunkKey, STONE } from "../shared/terrain.js";
 import {
   ceilingMask,
   DEPTH_TINTS,
@@ -83,6 +84,16 @@ const TOUCH_GUIDE_DOTS = [
   [4, 4],
   [20, 1],
   [36, 4],
+];
+const TOUCH_GUIDE_SQUARES = [
+  [37, 21],
+  [37, 37],
+  [21, 37],
+  [5, 37],
+  [5, 21],
+  [5, 5],
+  [21, 5],
+  [37, 5],
 ];
 const SWORD_AIM_OFFSET = TILE * 13 / 16;
 const SWING_APEX_MARKER_HALF = TILE * 2 / 16;
@@ -240,7 +251,7 @@ function vertexAttributes(gl) {
  */
 export async function createRenderer(canvas, options = {}) {
   let assetCount = 0;
-  const totalAssets = 14;
+  const totalAssets = 16;
   /** @param {string} source */
   const asset = async (source) => {
     const result = await image(source);
@@ -350,6 +361,8 @@ export async function createRenderer(canvas, options = {}) {
     asset("assets/sword-swings.png"),
     asset("assets/ui/progress-circle.png"),
     asset("assets/ui/touch-guide.png"),
+    asset("assets/ui/touch-guide-square.png"),
+    asset("assets/ui/progress-square.png"),
   ]).then((images) => {
     const [
       floor,
@@ -379,6 +392,14 @@ export async function createRenderer(canvas, options = {}) {
     textures.touchGuide = texture(
       gl,
       /** @type {HTMLImageElement} */ (images[13]),
+    );
+    textures.touchGuideSquare = texture(
+      gl,
+      /** @type {HTMLImageElement} */ (images[14]),
+    );
+    textures.progressSquare = texture(
+      gl,
+      /** @type {HTMLImageElement} */ (images[15]),
     );
     textures.edge = texture(gl, edge);
     textures.ceiling = texture(gl, ceiling);
@@ -636,32 +657,35 @@ export async function createRenderer(canvas, options = {}) {
           [1, 1, 1, alpha],
         );
       },
-      touchGuide(x, y, size, octant) {
-        if (!textures.touchGuide) return;
+      touchGuide(x, y, size, octant, square) {
+        const guide = square ? textures.touchGuideSquare : textures.touchGuide;
+        if (!guide) return;
         const x0 = toDevice(x - size / 2);
         const y0 = toDevice(y - size / 2);
         const side = toDevice(size);
-        quad(textures.touchGuide, true, x0, y0, side, side, [0, 0, 0.5, 1], [
+        quad(guide, true, x0, y0, side, side, [0, 0, 0.5, 1], [
           1,
           1,
           1,
           0.7,
         ]);
         if (octant === null) return;
-        const [dx, dy] = TOUCH_GUIDE_DOTS[octant];
+        const [dx, dy] =
+          (square ? TOUCH_GUIDE_SQUARES : TOUCH_GUIDE_DOTS)[octant];
+        const mark = square ? 6 : 8;
         const step = side / TOUCH_GUIDE_FRAME;
         quad(
-          textures.touchGuide,
+          guide,
           true,
           x0 + dx * step,
           y0 + dy * step,
-          8 * step,
-          8 * step,
+          mark * step,
+          mark * step,
           [
             0.5 + dx / (2 * TOUCH_GUIDE_FRAME),
             dy / TOUCH_GUIDE_FRAME,
-            8 / (2 * TOUCH_GUIDE_FRAME),
-            8 / TOUCH_GUIDE_FRAME,
+            mark / (2 * TOUCH_GUIDE_FRAME),
+            mark / TOUCH_GUIDE_FRAME,
           ],
         );
       },
@@ -1054,6 +1078,44 @@ export async function createRenderer(canvas, options = {}) {
   }
 
   /** @param {Frame} frame */
+  function drawTileAim({ scene }) {
+    if (
+      !scene.tileAim &&
+      !(scene.mining ?? []).some((entry) => entry.id === scene.localId)
+    ) return;
+    const cursor = localCursor(scene);
+    if (
+      !cursor || (!hasItemTag(cursor.held, "mineable-tool") &&
+        !hasItemTag(cursor.held, "placeable"))
+    ) return;
+    const { x, y, z } = cursor.tile;
+    if (
+      z !== scene.viewZ ||
+      tileVisibility(scene.visibility, x, y, z) !== "visible"
+    ) return;
+    if (cursor.preview === "place") {
+      const planar = scene.world.planeZ !== undefined;
+      const surface = { z, depth: 0, seen: "visible", material: STONE };
+      quad(
+        planar ? textures.terrain : textures.floor,
+        false,
+        x * TILE,
+        y * TILE,
+        TILE,
+        TILE,
+        planar ? terrainUv(surface, x, y) : FLOOR_UV,
+        [1, 1, 1, 0.5],
+      );
+    }
+    quad(textures.progressSquare, false, x * TILE, y * TILE, TILE, TILE, [
+      0,
+      0,
+      1,
+      1,
+    ], [1, 1, 1, cursor.preview ? 0.8 : 0.35]);
+  }
+
+  /** @param {Frame} frame */
   function drawDrops(frame) {
     const { scene } = frame;
     // Dropped items: one icon per tile, and the kinds on a tile take turns.
@@ -1222,7 +1284,8 @@ export async function createRenderer(canvas, options = {}) {
         const kind = scene.heldFeed ?? heldItem(player);
         if (MELEE_WEAPONS[kind]) {
           drawSwordAim(frame, x, y, visible);
-        } else {for (const marker of directionMarkers(scene, player)) {
+        } else if (hasItemTag(kind, "throwable")) {
+          for (const marker of directionMarkers(scene, player)) {
             const octant = swingOctant(marker.x, marker.y);
             const length = Math.hypot(marker.x, marker.y);
             const cx = (pos.x + offset.x + 0.5) * TILE + marker.x / length * 25;
@@ -1237,7 +1300,8 @@ export async function createRenderer(canvas, options = {}) {
               [0, octant / 8, 1, 1 / 8],
               [1, 1, 1, visible],
             );
-          }}
+          }
+        }
       }
     }
     flush();
@@ -1813,6 +1877,7 @@ export async function createRenderer(canvas, options = {}) {
     gl.uniform1f(locationZoom, zoom);
     drawTerrain(frame);
     drawMining(frame);
+    drawTileAim(frame);
     const drops = drawDrops(frame);
     const entities = drawSprites(frame);
     const worldFrame = { ...frame, ...drops, ...entities };

@@ -8,7 +8,7 @@ import {
 import { expect, test } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { evidenceShot } from "./evidence.ts";
-import { waitFor, waitFrames, waitTicks } from "./time.ts";
+import { waitFor, waitTicks } from "./time.ts";
 import { ready, uiCenter, uiRect } from "./ui.ts";
 // Functions sent to readWorld must receive coordinates explicitly.
 const material = (page: Page, x: number, y = 1) =>
@@ -128,11 +128,12 @@ test.describe("phone held action", () => {
     hasTouch: true,
     isMobile: true,
   });
-  test("a held action mines, pickaxe drag never aims, and pointer cancellation stops it", async ({ page, context }) => {
+  test("pickaxe drag retargets held mining and pointer cancellation stops it", async ({ page, context }) => {
     await setup(page);
     await placePlayer(page, 4, 2);
     await facePlayer(page, 0, -1);
     await setTile(page, 4, 1, 1, 8);
+    await setTile(page, 5, 2, 1, 8);
     const action = await uiCenter(page, "btn:interact");
     const rect = await uiRect(page, "btn:interact");
     expect(rect.w).toBeGreaterThan(150);
@@ -145,18 +146,26 @@ test.describe("phone held action", () => {
     await waitFor(page, async () => (await mining(page)).length === 1);
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchMove",
-      touchPoints: [{ id: 1, x: action.x, y: action.y - 50 }],
+      touchPoints: [{ id: 1, x: action.x + 50, y: action.y }],
     });
-    await waitFrames(page);
-    expect(await readWorld(page, (w) => w.scene.actionGesture?.aiming)).toBe(
-      false,
+    await waitFor(
+      page,
+      async () =>
+        (await mining(page)).some((entry) => entry.x === 5 && entry.y === 2),
     );
+    expect(await readWorld(page, (w) => w.scene.tileAim)).toEqual({
+      x: 5,
+      y: 2,
+      z: 1,
+    });
+    await evidenceShot(page, "simple-touch-pickaxe-target");
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchCancel",
       touchPoints: [],
     });
     await waitTicks(page, 12);
     expect(await material(page, 4)).toBe(8);
+    expect(await material(page, 5, 2)).toBe(8);
     expect(await mining(page)).toEqual([]);
     await evidenceShot(page, "134-portrait-cancelled-mining");
   });

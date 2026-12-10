@@ -94,7 +94,7 @@ test("host and guest retain mined ore and a terrain edit across host chunk unloa
   await evidenceShot(guest, "134-guest-replayed-edits");
 });
 
-test("keyboard stone aiming releases a four-tile throw and leaves the facing tile open", async ({ page }) => {
+test("keyboard stone aiming previews and places a block in the aimed tile", async ({ page }) => {
   await openWorld(page, "/?harness=1");
   await ready(page);
   await placePlayer(page, 6, 6);
@@ -111,28 +111,20 @@ test("keyboard stone aiming releases a four-tile throw and leaves the facing til
   );
   await page.keyboard.down("Space");
   await page.keyboard.down("i");
-  await expect.poll(() => readWorld(page, (w) => w.scene.actionGesture?.aiming))
-    .toBe(true);
+  await expect.poll(() => readWorld(page, (w) => w.scene.tileAim)).toEqual({
+    x: 6,
+    y: 5,
+    z: 1,
+  });
+  expect(await material(page, 6, 5)).toBe(1);
   await page.keyboard.up("Space");
   await page.keyboard.up("i");
-  await waitFor(
-    page,
-    () =>
-      readWorld(
-        page,
-        (w) =>
-          w.scene.items.some((e) =>
-            e.x === 6 && e.y === 2 && e.z === 1 &&
-            e.stacks.some((s) => s.kind === "stone" && s.count === 1)
-          ),
-      ),
-  );
+  await waitFor(page, async () => await material(page, 6, 5) === 2);
   expect(
     await readWorld(
       page,
       (w) => w.scene.inventory.find((s) => s.kind === "stone")?.count,
     ),
   ).toBe(2);
-  expect(await material(page, 6, 5)).toBe(1);
-  await evidenceShot(page, "134-keyboard-stone-landing");
+  await evidenceShot(page, "134-keyboard-stone-placement");
 });
