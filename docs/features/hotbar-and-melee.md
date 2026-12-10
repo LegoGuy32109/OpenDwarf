@@ -161,7 +161,10 @@ and repeatedly sending identical combat state. Keep the first version cheap:
    dominate, query entities in nearby grid buckets before testing their boxes.
 4. Send the accepted swap or swing start tick and direction. Send hit results
    when they resolve. Reuse inventory and held-item state for the finished
-   switch. Guests animate the arc and fill locally from the same weapon data.
+   switch. The swing feed includes the host's current tick so each guest can
+   translate start ticks to its local clock. An ongoing swing keeps that
+   translated start when other swings enter or leave the feed. Guests animate
+   the arc and fill locally from the same weapon data.
 
 Multiple monsters hit by one swing can share one result event. Keep world
 collision separate from the attack geometry. The body box can stay half a tile

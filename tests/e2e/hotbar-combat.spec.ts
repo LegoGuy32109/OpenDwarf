@@ -1,7 +1,11 @@
 import { expect, test } from "./fixtures.ts";
-import { swingRecoveryStart } from "../../src/shared/melee.js";
+import {
+  SWING_ANIMATION_TICKS,
+  SWING_START_DELAY,
+  swingRecoveryStart,
+} from "../../src/shared/melee.js";
 import { evidenceShot } from "./evidence.ts";
-import { waitFor, waitTicks } from "./time.ts";
+import { holdTicks, waitFor, waitTicks } from "./time.ts";
 import { ready, tapUi, uiCenter, uiRect } from "./ui.ts";
 import { facePlayer, openWorld, placePlayer, readWorld } from "./world.ts";
 
@@ -164,6 +168,57 @@ test.describe("portrait guest", () => {
     );
     await waitTicks(guest, 2);
   });
+});
+
+test("a guest sees another guest swing even when their clocks drift", async ({ page: host, context }) => {
+  await openWorld(host, "/?harness=1&combat=1");
+  await ready(host);
+  const session = await readWorld(host, (w) => w.scene.sessionId);
+  const attacker = await context.newPage();
+  const observer = await context.newPage();
+  for (const guest of [attacker, observer]) {
+    await openWorld(guest, `/join/${session}?harness=1`);
+    await ready(guest);
+    await waitFor(
+      guest,
+      () => readWorld(guest, (w) => w.scene.metrics?.joinMs != null),
+    );
+  }
+  const id = await readWorld(attacker, (w) => w.scene.localId);
+  const observerId = await readWorld(observer, (w) => w.scene.localId);
+  await placePlayer(host, 7, 7, 1, id);
+  await placePlayer(host, 9, 7, 1, observerId);
+  await waitFor(
+    observer,
+    () =>
+      readWorld(observer, (w, id) => w.scene.world.players[id]?.x === 7, id),
+  );
+  await attacker.keyboard.press("1");
+  await waitFor(
+    attacker,
+    () => readWorld(attacker, (w) => w.scene.heldFeed === "stone sword"),
+  );
+
+  // A clock jump models a guest getting ahead of the host between snapshots.
+  await readWorld(observer, (w) => {
+    w.scene.world.tick += 40;
+  });
+  await holdTicks(attacker, "Space", 2);
+  await waitFor(
+    observer,
+    () =>
+      readWorld(observer, (w, { id, delay, duration }) => {
+        const swing = w.scene.swings?.find((entry) => entry.id === id);
+        if (!swing) return false;
+        const elapsed = w.scene.world.tick - swing.startTick - delay;
+        return elapsed >= 1 && elapsed < duration;
+      }, { id, delay: SWING_START_DELAY, duration: SWING_ANIMATION_TICKS }),
+    {
+      maxTicks: 30,
+      message: "remote swing entering its animation window",
+    },
+  );
+  await evidenceShot(observer, "peer-sword-swing", false);
 });
 
 test("the action key stays disarmed in recovery and works on a fresh press afterward", async ({ page }) => {

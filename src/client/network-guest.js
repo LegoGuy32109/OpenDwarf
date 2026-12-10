@@ -32,6 +32,7 @@ import {
   PROTOCOL_VERSION,
 } from "../shared/wire.js";
 import { centerTile } from "../shared/locomotion.js";
+import { counter } from "../shared/wire-parse.js";
 import {
   deliver,
   gathered,
@@ -95,6 +96,9 @@ export function joinWorld(scene, session) {
   /** @type {import('../shared/wire.js').MotionPacket|null} */
   let debugMotion = null;
   let lastChatTick = -1;
+  let lastSwingTick = -1;
+  /** @type {Map<string,{hostStartTick:number,swing:import('../shared/melee.js').Swing}>} */
+  let receivedSwings = new Map();
   /** The latest music cue, held until the first state sets the tick clock. @type {import('../shared/wire.js').MusicCue|null} */
   let pendingCue = null;
   /**
@@ -151,6 +155,8 @@ export function joinWorld(scene, session) {
     debugState = debugMotion = null;
     resyncFailures = 0;
     lastChatTick = -1;
+    lastSwingTick = -1;
+    receivedSwings.clear();
     scene.chatFeed = [];
     scene.mineFeed = undefined;
     scene.itemFeed = scene.inventoryFeed = scene.heldFeed = undefined;
@@ -294,6 +300,10 @@ export function joinWorld(scene, session) {
         : null;
       if (corrected && before && after) recordCorrection(before, after);
     } else {
+      const offset = snapshot.tick - scene.world.tick;
+      for (const { swing } of receivedSwings.values()) {
+        swing.startTick += offset;
+      }
       scene.world = snapshot;
       scene.presentation.reset();
       scene.renderOffset = { x: 0, y: 0, z: 0 };
@@ -460,7 +470,33 @@ export function joinWorld(scene, session) {
     },
     swings(value) {
       const entries = decodeSwings(value.entries);
-      if (entries) scene.swings = entries;
+      if (!entries) return;
+      const tick = value.tick;
+      if (!counter(tick)) {
+        // Older hosts sent absolute start ticks without a packet clock.
+        if (tick === undefined) scene.swings = entries;
+        return;
+      }
+      if (
+        tick <= lastSwingTick || entries.some((entry) => entry.startTick > tick)
+      ) return;
+      lastSwingTick = tick;
+      const offset = scene.world.tick - tick;
+      const next = new Map();
+      for (const entry of entries) {
+        const previous = receivedSwings.get(entry.id);
+        // Other swings can change the list during this one. Keep its original
+        // local start so a packet cannot rewind the streak or recovery.
+        next.set(
+          entry.id,
+          previous?.hostStartTick === entry.startTick ? previous : {
+            hostStartTick: entry.startTick,
+            swing: { ...entry, startTick: entry.startTick + offset },
+          },
+        );
+      }
+      receivedSwings = next;
+      scene.swings = [...next.values()].map(({ swing }) => swing);
     },
     chat(value) {
       const chat = decodeChat(value);

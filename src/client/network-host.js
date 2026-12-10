@@ -750,7 +750,9 @@ export function startHost(scene, session, sounds = {}) {
       const signature = JSON.stringify(entries);
       if (signature !== lastSwings) {
         lastSwings = signature;
-        channel.send(`{"type":"swings","entries":${signature}}`);
+        channel.send(
+          `{"type":"swings","tick":${world.tick},"entries":${signature}}`,
+        );
       }
     }
 
