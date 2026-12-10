@@ -174,16 +174,19 @@ test("a guest sees another guest swing even when their clocks drift", async ({ p
   await openWorld(host, "/?harness=1&combat=1");
   await ready(host);
   const session = await readWorld(host, (w) => w.scene.sessionId);
-  const attacker = await context.newPage();
-  const observer = await context.newPage();
-  for (const guest of [attacker, observer]) {
+  const joinGuest = async () => {
+    const guest = await context.newPage();
+    await guest.bringToFront();
     await openWorld(guest, `/join/${session}?harness=1`);
     await ready(guest);
     await waitFor(
       guest,
       () => readWorld(guest, (w) => w.scene.metrics?.joinMs != null),
     );
-  }
+    return guest;
+  };
+  const attacker = await joinGuest();
+  const observer = await joinGuest();
   const id = await readWorld(attacker, (w) => w.scene.localId);
   const observerId = await readWorld(observer, (w) => w.scene.localId);
   await placePlayer(host, 7, 7, 1, id);

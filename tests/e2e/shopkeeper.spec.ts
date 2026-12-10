@@ -88,21 +88,14 @@ async function openItems(page: Page) {
   await page.keyboard.press("Space");
   await expect.poll(() => shopRow(page, "all")).not.toBeNull();
 }
-/** With the aim held, interact. Interact reads the held aim keys at once. */
+/** Aim at the shopkeeper without moving the player off the test tile. */
 async function interactAiming(page: Page, ...keys: string[]) {
-  const x = Number(keys.includes("l")) - Number(keys.includes("j"));
-  const y = Number(keys.includes("k")) - Number(keys.includes("i"));
-  if (x || y) {
-    const movement = [
-      ...(x < 0 ? ["a"] : x > 0 ? ["d"] : []),
-      ...(y < 0 ? ["w"] : y > 0 ? ["s"] : []),
-    ];
-    for (const key of movement) await page.keyboard.down(key);
-    await waitTicks(page, 1);
-    for (const key of movement) await page.keyboard.up(key);
-    await waitTicks(page, 1);
+  for (const key of keys) await page.keyboard.down(key);
+  try {
+    await page.keyboard.press("Space");
+  } finally {
+    for (const key of keys) await page.keyboard.up(key);
   }
-  await page.keyboard.press("Space");
 }
 /** The IJKL keys that aim from the player's tile at the shopkeeper's tile. */
 async function aimAtShopkeeper(page: Page) {
