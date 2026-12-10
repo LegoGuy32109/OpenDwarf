@@ -3,12 +3,13 @@ import { inventoryOf } from "../../src/shared/items.js";
 import { heldItem } from "../../src/shared/mining.js";
 import {
   ENCOUNTER_HEALTH,
-  ENEMY_WEAPONS,
   MELEE_WEAPONS,
+  MONSTER_HEALTH,
   SWING_ANIMATION_TICKS,
   swingEntries,
   swingRecoveryStart,
 } from "../../src/shared/melee.js";
+import { ENCOUNTER_ROOMS } from "../../src/shared/encounter-rooms.js";
 import { createSimulation } from "../../src/shared/simulation.js";
 import { STONE, writeTile } from "../../src/shared/terrain.js";
 import { authoredRecipe, roomRecipe } from "../../src/shared/world-recipes.js";
@@ -151,7 +152,7 @@ test("the skeleton pursues, plants for its tell, misses a retreat, then hits and
     swing = swingEntries(sim.world).find((entry) => entry.id === skeleton.id);
   }
   if (!swing) throw new Error("Skeleton did not attack");
-  expect(swing.kind).toBe(ENEMY_WEAPONS.skeleton);
+  expect(swing.kind).toBe("stone sword");
   const planted = skeleton.x;
   Object.assign(player, { x: 21, y: 9 });
   sim.advanceTicks(
@@ -165,3 +166,63 @@ test("the skeleton pursues, plants for its tell, misses a retreat, then hits and
   expect(player.x).toBeLessThan(20);
   expect(player.health).toBe(ENCOUNTER_HEALTH);
 });
+
+test("PvP needs manual swings and simultaneous lethal strikes count for both players", () => {
+  const sim = createSimulation(roomRecipe(1, { encounters: true }), {
+    combat: true,
+    encounters: true,
+  });
+  const east = sim.join("east");
+  const west = sim.join("west");
+  Object.assign(east, { x: 16.8, y: 16, health: 1 });
+  Object.assign(west, { x: 16, y: 16, health: 1 });
+  for (const player of [east, west]) {
+    sim.enqueue(player.id, { type: "hotbar-select", slot: 0 });
+  }
+  sim.advanceTicks(25);
+  expect(swingEntries(sim.world)).toEqual([]);
+  for (const [player, octant] of [[east, 4], [west, 0]] as const) {
+    sim.enqueue(player.id, { type: "sword-prepare" });
+    sim.enqueue(player.id, { type: "sword-release", octant });
+  }
+  sim.advanceTicks(1 + MELEE_WEAPONS["stone sword"].windup);
+  expect(east.health).toBe(ENCOUNTER_HEALTH);
+  expect(west.health).toBe(ENCOUNTER_HEALTH);
+  expect(east.hitTick).toBe(sim.world.tick);
+  expect(west.hitTick).toBe(sim.world.tick);
+  expect(swingEntries(sim.world)).toEqual([]);
+});
+
+for (const species of ["skeleton", "zombie"] as const) {
+  test(`${species} respawns at full health when its home is clear`, () => {
+    const sim = createSimulation(roomRecipe(1, { encounters: true }), {
+      combat: true,
+      encounters: true,
+    });
+    const player = sim.join("dwarf");
+    const id = `monster-${species}`;
+    const enemy = sim.world.players[id];
+    const home = ENCOUNTER_ROOMS[species];
+    sim.enqueue(player.id, { type: "hotbar-select", slot: 0 });
+    sim.advanceTicks(11);
+    Object.assign(player, { x: home.x - 0.75, y: home.y });
+    enemy.health = 1;
+    sim.enqueue(player.id, { type: "sword-prepare" });
+    sim.enqueue(player.id, { type: "sword-release", octant: 0 });
+    sim.advanceTicks(1 + MELEE_WEAPONS["stone sword"].windup);
+    expect(sim.world.players[id]).toBeUndefined();
+    Object.assign(player, { x: home.x, y: home.y });
+    sim.advanceTicks(35);
+    expect(sim.world.players[id]).toBeUndefined();
+    Object.assign(player, { x: 17, y: 17 });
+    sim.advanceTicks();
+    expect(sim.world.players[id]).toMatchObject({
+      x: home.x,
+      y: home.y,
+      health: MONSTER_HEALTH[species],
+    });
+    expect(swingEntries(sim.world).some((swing) => swing.id === id)).toBe(
+      false,
+    );
+  });
+}

@@ -3,8 +3,8 @@
 export const ENCOUNTER_ROOMS = /** @type {const} */ ({
   skeleton: {
     minX: 21,
-    maxX: 26,
-    minY: 6,
+    maxX: 31,
+    minY: 2,
     maxY: 10,
     doorX: 21,
     doorY: 11,
@@ -13,9 +13,9 @@ export const ENCOUNTER_ROOMS = /** @type {const} */ ({
   },
   zombie: {
     minX: 22,
-    maxX: 26,
+    maxX: 31,
     minY: 14,
-    maxY: 18,
+    maxY: 23,
     doorX: 23,
     doorY: 13,
     x: 25,

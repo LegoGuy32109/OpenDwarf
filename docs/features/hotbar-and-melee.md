@@ -80,21 +80,21 @@ of an arc can be hit.
 Start with these tuning values. They are provisional and can change after
 playing the prototype.
 
-| Stone sword parameter        | First value                                                                  |
-| ---------------------------- | ---------------------------------------------------------------------------- |
-| Reach from the player center | 1 tile to the target center, with a 0.95-tile arc                            |
-| Total arc width              | 100°                                                                         |
-| Wind-up                      | 5 ticks (250 ms)                                                             |
-| Active hit                   | 1 tick (50 ms)                                                               |
-| Recovery                     | 10 ticks (500 ms) after the streak ends                                      |
-| Damage                       | 1 point to each monster hit                                                  |
-| Auto-attack                  | Nearest eligible monster in reach, even while stationary                     |
-| Hit count                    | One hit per monster per swing. Every eligible monster in the arc can be hit. |
+| Stone sword parameter        | First value                                              |
+| ---------------------------- | -------------------------------------------------------- |
+| Reach from the player center | 1 tile to the target center, with a 0.95-tile arc        |
+| Total arc width              | 100°                                                     |
+| Wind-up                      | 5 ticks (250 ms)                                         |
+| Active hit                   | 1 tick (50 ms)                                           |
+| Recovery                     | 10 ticks (500 ms) after the streak ends                  |
+| Damage                       | 1 point to each eligible target hit                      |
+| Auto-attack                  | Nearest eligible monster in reach, even while stationary |
+| Hit count                    | One hit per eligible target per swing.                   |
 
 An auto-attack selects the nearest hostile whose body is reachable on the same
 level and faces the closest octant toward it. Resolve tied targets in stable
-entity-ID order. A wall or closed corner blocks a swing. Other players and
-friendly NPCs, including Ulgar, are outside the first prototype's target set.
+entity-ID order. A wall or closed corner blocks a swing. Automatic attacks target monsters. Manual swings can also hit other dwarves.
+Friendly NPCs, including Ulgar, take no damage.
 If a monster moves out before the hit tick, the swing misses it. If another
 monster moves into the arc in time, that monster can be hit.
 
@@ -106,8 +106,8 @@ direction stays fixed after wind-up begins. Movement remains available, with
 the arc anchored to the player's position on the hit tick.
 
 Use test encounters with a 3-health zombie and a 2-health skeleton as
-starting values. Show hit feedback on each damaged monster and remove it when
-health reaches zero. Stationary monsters and scripted movement remain
+starting values. A defeated monster leaves the world and returns to its home
+after 1.5 seconds once the spawn position is clear. Stationary monsters and scripted movement remain
 available in the test harness.
 
 ## Host and multiplayer
@@ -186,27 +186,26 @@ and the next opening south for the zombie. Each pursues within its own chamber
 and returns home when it loses sight of a target. Vision is 12 tiles (60 ft).
 The skeleton walks at 1 tile/s and the zombie at two-thirds of a tile/s.
 
-Both enemies stop to wind up and show an amber tell. The skeleton strikes
-after 450 ms and the zombie after 650 ms. A strike checks the chosen player
-when it lands and reaches at most 1 tile from center to center. Sword attacks
-use the same cap, with the existing arc and body intersection. Testing starts
-at 6 HP. Each landed enemy strike costs 1 HP, and a defeat returns the dwarf
-to spawn with full health and the same inventory.
+Both enemies stop while swinging and recovering. Dwarves and enemies use the
+same 400 ms red streak, octant, 5 ft cap, and 500 ms recovery. The hit is
+resolved halfway through the streak. Manual swings can hit another dwarf
+inside the arc. Simultaneous strikes resolve together. Dwarves start with
+6 HP and return to spawn at full health with their inventory after defeat.
 
 ## Sword streaks
 
 `public/assets/sword-swing-cardinal.ase` and
 `public/assets/sword-swing-diagonal.ase` each store eight white frames in a
 16×16 tile. The cardinal source faces east and the diagonal source faces
-northeast. The renderer rotates and offsets them around the dwarf for all
+northeast. The renderer rotates and offsets them around each entity for all
 eight octants. The renderer scales each streak and its offset to 90% around
-the dwarf’s center. The default tint is `#6d1c1c` from the playground.
+the sprite center. The default tint is `#6d1c1c` from the playground.
 
 The right-handed wipe travels counterclockwise. Add `?swing=left` to play the
 left-handed wipe in reverse. Handedness changes the visual on that client.
 The host still resolves hits from the weapon's attack arc. Each frame lasts
 50 ms and the hit lands halfway through the 400 ms streak. Once the streak
-ends, a faint gray overlay drains from the top of the dwarf sprite over
+ends, a faint gray overlay drains from the top of the sprite over
 half a second. Action inputs are blocked through the swing and recovery.
 Movement, sprint, and automatic pickup remain available.
 

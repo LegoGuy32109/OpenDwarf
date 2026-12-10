@@ -307,10 +307,9 @@ export async function createRenderer(canvas, options = {}) {
     loadTerrain(terrain, images[8]);
     textures.sprite = texture(gl, sprite);
     textures.recovery = texture(gl, whiteSilhouette(sprite));
-    textures.monsters = texture(
-      gl,
-      /** @type {HTMLImageElement} */ (images[10]),
-    );
+    const monsters = /** @type {HTMLImageElement} */ (images[10]);
+    textures.monsters = texture(gl, monsters);
+    textures.monsterRecovery = texture(gl, whiteSilhouette(monsters));
     textures.swordSwings = texture(
       gl,
       /** @type {HTMLImageElement} */ (images[11]),
@@ -947,23 +946,19 @@ export async function createRenderer(canvas, options = {}) {
       const facingLeft = swing && swing.octant !== 2 && swing.octant !== 6
         ? swing.octant > 2 && swing.octant < 6
         : player.facingLeft;
-      const uv = player.monster
-        ? [0, player.monster === "zombie" ? 0 : 0.5, 1, 0.5]
-        : facingLeft
-        ? [1, 0, -1, 1]
-        : [0, 0, 1, 1];
+      const uv = /** @type {[number,number,number,number]} */ ([
+        facingLeft ? 1 : 0,
+        player.monster === "skeleton" ? 0.5 : 0,
+        facingLeft ? -1 : 1,
+        player.monster ? 0.5 : 1,
+      ]);
       const depthTint = scene.world.planeZ === undefined && pos.z < scene.viewZ
         ? DEPTH_TINTS[Math.min(scene.viewZ - Math.floor(pos.z), 5)]
         : [1, 1, 1];
       const tick = scene.world.tick + alpha;
       const sinceHit = tick - (player.hitTick ?? -Infinity);
-      const enemyWindup = player.monster && swing &&
-        tick >= swing.startTick &&
-        tick < swing.startTick + MELEE_WEAPONS[swing.kind].windup;
       const tint = sinceHit >= 0 && sinceHit < 3
         ? [1, 0.47, 0.38]
-        : enemyWindup
-        ? [1, 0.8, 0.45]
         : player.role === "trader"
         ? depthTint.map((channel, i) => channel * TRADER_TINT[i])
         : depthTint;
@@ -979,32 +974,19 @@ export async function createRenderer(canvas, options = {}) {
         /** @type {[number,number,number,number]} */ (uv),
         /** @type {[number,number,number,number]} */ ([...tint, visible]),
       );
-      if (enemyWindup) {
-        // A stationary, bright tell stays distinct from the red damage flash.
-        quad(
-          textures.white,
-          false,
-          x + TILE * 0.46,
-          y - TILE * 0.12,
-          TILE * 0.08,
-          TILE * 0.15,
-          [0, 0, 1, 1],
-          [1, 0.8, 0.45, visible],
-        );
-      }
-      if (swing && !player.monster) {
+      if (swing) {
         const elapsed = tick - swingRecoveryStart(swing);
         const recovery = MELEE_WEAPONS[swing.kind].recovery;
         if (elapsed >= 0 && elapsed < recovery) {
           const drained = Math.floor(elapsed / recovery * 16) / 16;
           quad(
-            textures.recovery,
+            player.monster ? textures.monsterRecovery : textures.recovery,
             false,
             x,
             y + TILE * drained,
             TILE,
             TILE * (1 - drained),
-            [uv[0], drained, uv[2], 1 - drained],
+            [uv[0], uv[1] + uv[3] * drained, uv[2], uv[3] * (1 - drained)],
             [...RECOVERY_TINT, visible * 0.24],
           );
         }

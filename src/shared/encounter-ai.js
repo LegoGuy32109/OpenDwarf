@@ -1,6 +1,6 @@
 // @ts-check
 import { centerTile, moveEntity, speedTilesPerSecond } from "./locomotion.js";
-import { meleeActionLocked, startEnemySwing, stepEnemySwing } from "./melee.js";
+import { meleeActionLocked, startEnemySwing } from "./melee.js";
 import { FOV_RADIUS, hasLineOfSight } from "./visibility.js";
 
 /** @typedef {import('./world.js').World} World */
@@ -33,10 +33,8 @@ export function createEncounterAI(world, enemy, room) {
     );
   }
   return () => {
-    if (!world.players[enemy.id]) return false;
+    if (meleeActionLocked(world, enemy)) return;
     const target = targetId ? world.players[targetId] : undefined;
-    const hit = stepEnemySwing(world, enemy, target);
-    if (meleeActionLocked(world, enemy)) return hit;
     let seen = target && sees(target) ? target : undefined;
     if (!seen && world.tick % 4 === (enemy.monster === "zombie" ? 2 : 0)) {
       let best = Infinity;
@@ -62,6 +60,5 @@ export function createEncounterAI(world, enemy, room) {
     } else {
       enemy.vx = enemy.vy = 0;
     }
-    return hit;
   };
 }

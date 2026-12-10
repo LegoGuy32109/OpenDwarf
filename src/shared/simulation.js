@@ -17,6 +17,7 @@ import {
 import {
   enableLocomotion,
   moveEntity,
+  PLAYER_SIZE,
   speedTilesPerSecond,
 } from "./locomotion.js";
 import { cancelMining, holdMining, startMining, stepMining } from "./mining.js";
@@ -138,27 +139,52 @@ export function createSimulation(definition, options = {}) {
   const combat = options.combat === true && world.planeZ !== undefined;
   const encounterCombat = combat && options.encounters === true;
   /** @type {Array<()=>boolean>} */
-  const enemies = [];
+  const encounters = [];
   if (combat) {
-    const x = world.floorStyle === "spawn-room" ? 23 : 9;
-    const y = world.floorStyle === "spawn-room" ? 12 : 7;
+    const roomWorld = world.floorStyle === "spawn-room";
     for (
       const [offset, monster]
         of /** @type {const} */ ([[0, "zombie"], [1, "skeleton"]])
     ) {
-      const room = encounterCombat && world.floorStyle === "spawn-room"
+      const room = encounterCombat && roomWorld
         ? ENCOUNTER_ROOMS[monster]
         : null;
-      const player = enableLocomotion(addPlayer(world, `monster-${monster}`, {
-        x: room?.x ?? x + offset,
-        y: room?.y ?? y,
+      const home = {
+        x: room?.x ?? (roomWorld ? 23 : 9) + offset,
+        y: room?.y ?? (roomWorld ? 12 : 7),
         z: world.planeZ ?? 1,
-      }));
-      player.npc = true;
-      player.name = monster === "zombie" ? "Zombie" : "Skeleton";
-      player.monster = monster;
-      player.health = MONSTER_HEALTH[monster];
-      if (room) enemies.push(createEncounterAI(world, player, room));
+      };
+      const id = `monster-${monster}`;
+      const spawn = () => {
+        const enemy = enableLocomotion(addPlayer(world, id, home));
+        enemy.npc = true;
+        enemy.name = monster === "zombie" ? "Zombie" : "Skeleton";
+        enemy.monster = monster;
+        enemy.health = MONSTER_HEALTH[monster];
+        return enemy;
+      };
+      const enemy = spawn();
+      if (!room) continue;
+      let step = createEncounterAI(world, enemy, room);
+      let respawnAt = 0;
+      encounters.push(() => {
+        if (world.players[id]) {
+          step();
+          return false;
+        }
+        if (!respawnAt) respawnAt = world.tick + 1500 / TICK_MS;
+        if (world.tick < respawnAt) return false;
+        const occupied = Object.values(world.players).some((player) => {
+          const clearance = (PLAYER_SIZE + (player.size ?? PLAYER_SIZE)) / 2;
+          return player.z === home.z &&
+            Math.abs(player.x - home.x) < clearance &&
+            Math.abs(player.y - home.y) < clearance;
+        });
+        if (occupied) return false;
+        step = createEncounterAI(world, spawn(), room);
+        respawnAt = 0;
+        return true;
+      });
     }
   }
   const conversations = createConversations(world, options.random);
@@ -357,7 +383,7 @@ export function createSimulation(definition, options = {}) {
       const p = enableLocomotion(addPlayer(world, id, built.spawn()));
       p.npc = false;
       if (combat) startHotbar(p);
-      if (enemies.length) p.health = ENCOUNTER_HEALTH;
+      if (encounterCombat) p.health = ENCOUNTER_HEALTH;
       actor(id);
       return p;
     },
@@ -433,8 +459,8 @@ export function createSimulation(definition, options = {}) {
           const players = [...actors.keys()].flatMap((id) =>
             world.players[id] ?? []
           );
-          let changed = stepMelee(world, players);
-          for (const step of enemies) if (step()) changed = true;
+          let changed = stepMelee(world);
+          for (const step of encounters) if (step()) changed = true;
           for (const player of players) {
             if (player.health !== 0) continue;
             Object.assign(player, built.spawn(), {

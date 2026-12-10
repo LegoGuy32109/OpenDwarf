@@ -3,7 +3,7 @@ import { swingRecoveryStart } from "../../src/shared/melee.js";
 import { evidenceShot } from "./evidence.ts";
 import { waitFor, waitTicks } from "./time.ts";
 import { ready, tapUi, uiCenter, uiRect } from "./ui.ts";
-import { openWorld, placePlayer, readWorld } from "./world.ts";
+import { facePlayer, openWorld, placePlayer, readWorld } from "./world.ts";
 
 test("number keys swap through a gray fill and the ready sword attacks while standing still", async ({ page }) => {
   await openWorld(page, "/?harness=1&combat=1");
@@ -183,7 +183,9 @@ test("a guest sees the skeleton wind up and receives host-owned damage", async (
       readWorld(
         guest,
         (w) =>
-          w.scene.swings?.some((entry) => entry.id === "monster-skeleton") ===
+          w.scene.swings?.some((entry) =>
+            entry.id === "monster-skeleton" && entry.kind === "stone sword"
+          ) ===
             true,
       ),
   );
@@ -198,4 +200,46 @@ test("a guest sees the skeleton wind up and receives host-owned damage", async (
   expect(
     await readWorld(host, (w, who) => w.scene.world.players[who]?.health, id),
   ).toBe(5);
+});
+
+test("a manual octant swing hits a guest while auto-attacks leave the guest alone", async ({ page: host, context }) => {
+  await openWorld(host, "/?harness=1&combat=1&encounters=1&layout=room");
+  await ready(host);
+  const session = await readWorld(host, (w) => w.scene.sessionId);
+  const guest = await context.newPage();
+  await openWorld(guest, `/join/${session}?harness=1`);
+  await ready(guest);
+  await waitFor(
+    guest,
+    () =>
+      readWorld(guest, (w) =>
+        w.scene.localId.startsWith("peer-") &&
+        w.scene.world.players[w.scene.localId]?.health === 6),
+  );
+  const id = await readWorld(guest, (w) => w.scene.localId);
+  await placePlayer(host, 15, 16, 1);
+  await placePlayer(host, 15.75, 16, 1, id);
+  await facePlayer(host, 1, 0);
+  await host.keyboard.press("1");
+  await waitFor(
+    host,
+    () =>
+      readWorld(
+        host,
+        (w) => w.ui.layout().byId.get("icon:held")?.item === "stone sword",
+      ),
+  );
+  await waitTicks(host, 12);
+  expect(
+    await readWorld(host, (w, id) => w.scene.world.players[id]?.health, id),
+  ).toBe(6);
+  await host.keyboard.press("Space");
+  await waitFor(
+    guest,
+    () =>
+      readWorld(
+        guest,
+        (w) => w.scene.world.players[w.scene.localId]?.health === 5,
+      ),
+  );
 });

@@ -189,7 +189,7 @@ export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
       [26, 11, GOLD_ORE],
     ]
   ) b.tile({ x, y, z: PLAY_Z }, m);
-  const exit = caveExit(seed);
+  const exit = caveExit(seed, options.encounters ? 34 : 28);
   b.fill({
     minX: 27,
     maxX: exit.x,
@@ -221,11 +221,11 @@ export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
 
 /** Find a natural cave with at least 96 connected cells, beyond the room shell.
  * The bounded search and fallback gallery keep arbitrary seeds playable.
- * @param {number} seed
+ * @param {number} seed @param {number} startX
  */
-function caveExit(seed) {
+function caveExit(seed, startX) {
   const visited = new Set();
-  for (let x = 28; x <= 96; x++) {
+  for (let x = startX; x <= 96; x++) {
     for (let y = -32; y <= 64; y++) {
       const key = `${x},${y}`;
       if (visited.has(key) || !isCaveTile(seed, x, y, PLAY_Z)) continue;
@@ -237,7 +237,8 @@ function caveExit(seed) {
           const nx = at.x + dx, ny = at.y + dy;
           const next = `${nx},${ny}`;
           if (
-            nx < 28 || nx > 112 || ny < -48 || ny > 80 || visited.has(next) ||
+            nx < startX || nx > 112 || ny < -48 || ny > 80 ||
+            visited.has(next) ||
             !isCaveTile(seed, nx, ny, PLAY_Z)
           ) continue;
           visited.add(next);
