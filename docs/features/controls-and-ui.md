@@ -36,9 +36,10 @@ inventory. Movement keys are in [movement](movement.md); chat keys are in
 With the pickaxe equipped, steering into a mineable tile starts mining when
 the player's footprint reaches it. Release movement or steer away to stop.
 Holding the action control starts mining the facing tile. Drag on touch or
-use IJKL or the right stick to retarget while holding. A square marks the
-selected tile during directional aim. The client renews mining every four world ticks. The host
-checks reach, sight, and the target.
+use IJKL or the right stick to retarget while holding. The square marks
+non-mineable targets while aiming on touch or before pressing Space. The
+client renews mining every four world ticks. The host checks reach, sight,
+and the target.
 
 Coins support directional throws. Hold Space or ZR and select a
 direction with IJKL or the right stick. On touch, drag in the action zone. The

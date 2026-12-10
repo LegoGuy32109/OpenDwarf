@@ -41,7 +41,12 @@ import {
 } from "../shared/melee.js";
 import { directionMarkers, localCursor } from "./cursor.js";
 import { PLAYER_SIZE } from "../shared/locomotion.js";
-import { DECAL_FRAMES, decalFrame, heldItem } from "../shared/mining.js";
+import {
+  DECAL_FRAMES,
+  decalFrame,
+  heldItem,
+  miningTicks,
+} from "../shared/mining.js";
 import {
   cycleIndex,
   DROP_SIZE,
@@ -58,7 +63,7 @@ import {
   MESH_PASSES,
   meshIsFresh,
 } from "./terrain-mesh.js";
-import { chunkKey, STONE } from "../shared/terrain.js";
+import { chunkKey, readTile, STONE } from "../shared/terrain.js";
 import {
   ceilingMask,
   DEPTH_TINTS,
@@ -1080,14 +1085,16 @@ export async function createRenderer(canvas, options = {}) {
   /** @param {Frame} frame */
   function drawTileAim({ scene }) {
     if (!scene.tileAim) return;
-    const aiming = scene.actionGesture?.aiming;
     const cursor = localCursor(scene);
-    if (!cursor || (!aiming && cursor.preview !== "place")) return;
+    if (!cursor) return;
     const { x, y, z } = cursor.tile;
     if (
       z !== scene.viewZ ||
       tileVisibility(scene.visibility, x, y, z) !== "visible"
     ) return;
+    const pickaxe = hasItemTag(cursor.held, "mineable-tool");
+    const square = scene.tileAimMarker &&
+      (!pickaxe || miningTicks(readTile(scene.world, x, y, z)) === null);
     if (cursor.preview === "place") {
       const planar = scene.world.planeZ !== undefined;
       const surface = { z, depth: 0, seen: "visible", material: STONE };
@@ -1102,13 +1109,13 @@ export async function createRenderer(canvas, options = {}) {
         [1, 1, 1, 0.5],
       );
     }
-    if (aiming) {
+    if (square) {
       quad(textures.progressSquare, false, x * TILE, y * TILE, TILE, TILE, [
         0,
         0,
         1,
         1,
-      ], [1, 1, 1, cursor.preview ? 0.8 : 0.35]);
+      ], [1, 1, 1, pickaxe || cursor.preview === "place" ? 0.8 : 0.35]);
     }
   }
 

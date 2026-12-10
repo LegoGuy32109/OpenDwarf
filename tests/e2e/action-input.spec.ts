@@ -42,31 +42,29 @@ test("keyboard stone taps place once and focus changes cancel aim", async ({ pag
   await setup(page);
   await facePlayer(page, 0, 1);
   await setTile(page, 6, 7, 1, 1);
+  await setTile(page, 7, 6, 1, 1);
   await equip(page, "stone");
   const start = await inventory(page, "stone");
-  await page.keyboard.down("Space");
-  await waitTicks(page, 8);
+  await page.keyboard.down("l");
+  await waitFor(page, () =>
+    readWorld(page, (w) =>
+      w.scene.tileAim?.x === 7 &&
+      w.scene.tileAim.y === 6 && w.scene.tileAimMarker === true));
   expect(await inventory(page, "stone")).toBe(start);
-  expect(await readWorld(page, (w) => w.scene.tileAim)).toEqual({
-    x: 6,
-    y: 7,
-    z: 1,
-  });
-  expect((await gesture(page)).down).toBe(true);
-  await page.keyboard.up("Space");
-  await waitTicks(page, 2);
-  expect(await inventory(page, "stone")).toBe(start - 1);
   await page.keyboard.down("Space");
-  await page.keyboard.press("e");
+  await waitFor(page, async () => await inventory(page, "stone") === start - 1);
+  expect(
+    await readWorld(page, (w) => w.materials.readTile(w.scene.world, 7, 6, 1)),
+  ).toBe(2);
+  expect(await readWorld(page, (w) => w.scene.tileAimMarker)).toBe(false);
   await page.keyboard.up("Space");
-  await waitFrames(page);
-  expect((await gesture(page)).down).toBe(false);
-  expect(await inventory(page, "stone")).toBe(start - 1);
-  await page.keyboard.press("e");
-  await page.keyboard.down("Space");
+  await waitFor(
+    page,
+    () => readWorld(page, (w) => w.scene.tileAimMarker === true),
+  );
   await page.evaluate(() => globalThis.dispatchEvent(new Event("blur")));
-  await page.keyboard.up("Space");
-  await waitFrames(page);
+  await page.keyboard.up("l");
+  await waitFor(page, () => readWorld(page, (w) => w.scene.tileAim === null));
   expect(await inventory(page, "stone")).toBe(start - 1);
   await evidenceShot(page, "simple-keyboard-tap-with-stone");
 });

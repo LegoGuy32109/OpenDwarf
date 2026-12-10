@@ -1,9 +1,10 @@
 # Placing stone
 
-Hold the action control with stone equipped to preview the block at 50%
-opacity on an eligible tile. A touch drag, IJKL, or the right stick shows
-the grid-snapped square as you aim. Release to place one stone, or return an
-already-aimed gesture to neutral to cancel. A tap uses the facing tile.
+With stone equipped, IJKL shows the grid-snapped square and previews the
+block at 50% opacity on an eligible tile. Press Space to place one stone
+at that target. A neutral press uses the facing tile.
+On touch, hold and drag the action control to see the square and preview.
+Lift to place one stone. Returning an aimed drag to center cancels placement.
 An NPC or pickup interaction can consume the initial press.
 Stone uses placement. Coins remain throwable.
 

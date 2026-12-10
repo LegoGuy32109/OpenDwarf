@@ -62,8 +62,10 @@ function confirmPickupGrid(ctx) {
   pickUpAt(ctx, tile, stack.kind);
 }
 
-/** Resolve explicit panel, NPC, and pickup interactions on press. Return false for terrain actions. @param {Context} ctx */
-export function interact(ctx) {
+/** Resolve explicit panel, NPC, and pickup interactions on press. Return false for terrain actions.
+ * @param {Context} ctx @param {{x:number,y:number}} [aim]
+ */
+export function interact(ctx, aim) {
   const { scene, bag, shop } = ctx;
   if (bag.isOpen) {
     bag.confirm();
@@ -84,7 +86,7 @@ export function interact(ctx) {
     return true;
   }
   // Read the aim now: a frame may not have run since the key went down.
-  scene.aim = actionDirection(ctx);
+  scene.aim = aim ?? actionDirection(ctx);
   const target = highlightedTile(
     player,
     scene.aim,

@@ -109,7 +109,6 @@ test("keyboard stone aiming previews and places a block in the aimed tile", asyn
         }],
       }),
   );
-  await page.keyboard.down("Space");
   await page.keyboard.down("i");
   await expect.poll(() => readWorld(page, (w) => w.scene.tileAim)).toEqual({
     x: 6,
@@ -117,9 +116,10 @@ test("keyboard stone aiming previews and places a block in the aimed tile", asyn
     z: 1,
   });
   expect(await material(page, 6, 5)).toBe(1);
+  await page.keyboard.down("Space");
+  await waitFor(page, async () => await material(page, 6, 5) === 2);
   await page.keyboard.up("Space");
   await page.keyboard.up("i");
-  await waitFor(page, async () => await material(page, 6, 5) === 2);
   expect(
     await readWorld(
       page,

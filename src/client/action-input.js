@@ -86,14 +86,26 @@ function sendAction(ctx, message, done) {
   return Boolean(ctx.simulation);
 }
 
-/** Current adjacent movement-facing tile. @param {Context} ctx */
-function targetOf(ctx) {
+/** @param {Context} ctx @param {{x:number,y:number}} [aim] */
+function targetOf(ctx, aim = actionDirection(ctx)) {
   const { scene } = ctx;
   const player = scene.world.players[scene.localId];
-  scene.aim = actionDirection(ctx);
-  return player
-    ? highlightedTile(player, scene.aim, player.z, scene.world)
-    : null;
+  return player ? highlightedTile(player, aim, player.z, scene.world) : null;
+}
+
+/** @param {Context} ctx */
+function idleAimDirection(ctx) {
+  if (ctx.scene.cameraControl?.free) return { x: 0, y: 0 };
+  const look = cameraInput(ctx);
+  return stickDirection(look.x, look.y, 0.18);
+}
+
+/** @param {Context} ctx @param {Tile} tile */
+function placeAt(ctx, tile) {
+  sendAction(ctx, { type: "place", ...tile }, (result) => {
+    if (result.ok) ctx.sounds.own(["place", "stone"], tile);
+    else flash(ctx, String(result.reason));
+  });
 }
 
 /** @param {Context} ctx */
@@ -110,16 +122,30 @@ export function pressAction(ctx, source, x = 0, y = 0) {
     states.has(ctx) || ctx.scene.chatOpen || ctx.scene.menu || attackLocked(ctx)
   ) return;
   cancelMovementMining(ctx);
-  if (interact(ctx)) return;
+  const item = heldDisplay(ctx);
+  const capabilities = actionCapabilities(item);
+  const look =
+    source === "keyboard" && (capabilities.place || capabilities.mine)
+      ? idleAimDirection(ctx)
+      : null;
+  const aim = look && (look.x || look.y) ? look : undefined;
+  if (interact(ctx, aim)) return;
   if (
     displayedSwitch(ctx) || ctx.scene.viewMode !== "entity" ||
     !ctx.scene.world.players[ctx.scene.localId]
   ) return;
+  if (source === "keyboard" && capabilities.place) {
+    const tile = targetOf(ctx, aim);
+    ctx.scene.tileAim = null;
+    ctx.scene.tileAimMarker = false;
+    if (tile) placeAt(ctx, tile);
+    return;
+  }
   registerActionCancellation(ctx, () => cancelAction(ctx));
   armGesture(gestureOf(ctx), x, y);
   states.set(ctx, {
     source,
-    item: heldDisplay(ctx),
+    item,
     target: null,
     facing: actionDirection(ctx),
     tick: -Infinity,
@@ -135,6 +161,7 @@ export function cancelAction(ctx) {
   states.delete(ctx);
   ctx.scene.swordAim = null;
   ctx.scene.tileAim = null;
+  ctx.scene.tileAimMarker = false;
   cancelGesture(gestureOf(ctx));
   if (state && actionCapabilities(state.item).mine) stopMining(ctx);
   if (state && actionCapabilities(state.item).melee) {
@@ -167,19 +194,32 @@ function cancelMovementMining(ctx) {
 }
 
 /** @param {Context} ctx */
-function updateIdleSwordAim(ctx) {
+function updateIdleAim(ctx) {
   const { scene } = ctx;
+  scene.tileAim = null;
+  scene.tileAimMarker = false;
   if (
     scene.chatOpen || openLevel(ctx) !== null || scene.viewMode !== "entity" ||
     !scene.world.players[scene.localId] || attackLocked(ctx) ||
-    displayedSwitch(ctx) || !actionCapabilities(heldDisplay(ctx)).melee
+    displayedSwitch(ctx)
   ) {
     scene.swordAim = null;
     return;
   }
-  const look = scene.cameraControl.free ? { x: 0, y: 0 } : cameraInput(ctx);
-  const aim = stickDirection(look.x, look.y, 0.18);
+  const capabilities = actionCapabilities(heldDisplay(ctx));
+  const aim = idleAimDirection(ctx);
   const preview = Boolean(aim.x || aim.y);
+  if (!capabilities.melee) {
+    scene.swordAim = null;
+    if (
+      (capabilities.mine || capabilities.place) && preview &&
+      !ctx.confirmKeyHeld
+    ) {
+      scene.tileAim = targetOf(ctx, aim);
+      scene.tileAimMarker = true;
+    }
+    return;
+  }
   const move = inputDirection(ctx);
   const facing = actionDirection(ctx);
   const octant = preview
@@ -194,7 +234,7 @@ function updateIdleSwordAim(ctx) {
 export function updateAction(ctx) {
   const state = validAction(ctx);
   if (!state) {
-    updateIdleSwordAim(ctx);
+    updateIdleAim(ctx);
     updateMovementMining(ctx);
     return;
   }
@@ -208,11 +248,14 @@ export function updateAction(ctx) {
     const target = targetOf(ctx);
     updateMining(ctx, state, ctx.scene.aim, target);
     ctx.scene.tileAim = states.has(ctx) ? state.target ?? target : null;
+    ctx.scene.tileAimMarker = state.source !== "keyboard" &&
+      gestureOf(ctx).aiming;
   } else if (capabilities.place) {
     const gesture = gestureOf(ctx);
     ctx.scene.tileAim = gesture.everAimed && !gesture.aiming
       ? null
       : targetOf(ctx);
+    ctx.scene.tileAimMarker = state.source === "pointer" || gesture.aiming;
   }
   if (capabilities.melee) {
     const { scene } = ctx;
@@ -341,6 +384,7 @@ export function releaseAction(ctx, source) {
   const release = releaseGesture(gestureOf(ctx));
   states.delete(ctx);
   ctx.scene.tileAim = null;
+  ctx.scene.tileAimMarker = false;
   if (capabilities.mine) stopMining(ctx);
   else if (capabilities.melee) {
     sendAction(ctx, {
@@ -348,12 +392,8 @@ export function releaseAction(ctx, source) {
       octant: ctx.scene.swordAim?.octant ?? null,
     });
     ctx.scene.swordAim = null;
-  } else if (capabilities.place && tile) {
-    sendAction(ctx, { type: "place", ...tile }, (result) => {
-      if (result.ok) ctx.sounds.own(["place", "stone"], tile);
-      else flash(ctx, String(result.reason));
-    });
-  } else if (release.result === "throw" && capabilities.throwable) {
+  } else if (capabilities.place && tile) placeAt(ctx, tile);
+  else if (release.result === "throw" && capabilities.throwable) {
     sendAction(ctx, {
       type: "throw",
       dx: release.direction.x,
