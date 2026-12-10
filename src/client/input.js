@@ -436,6 +436,11 @@ function commandKey(ctx, event) {
 /** @param {Context} ctx @param {KeyboardEvent} event */
 function globalKey(ctx, event) {
   const { scene, ui } = ctx;
+  if (event.code === "F2") {
+    event.preventDefault();
+    if (!event.repeat) scene.showHitboxes = !scene.showHitboxes;
+    return true;
+  }
   if (
     (event.code === "KeyE" || event.code === "KeyR") &&
     (event.ctrlKey || event.metaKey)

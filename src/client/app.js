@@ -66,6 +66,7 @@ export async function startApp(startup = {}) {
       {
         combat: !params.has("harness") || params.has("combat"),
         encounters,
+        combatAudio: !params.has("harness") || params.has("combatAudio"),
         onCombatChange: () => ctx.host?.publish(),
         onPickup(id, tile, kind, count) {
           const line = pickupLine(kind, count);

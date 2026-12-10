@@ -318,9 +318,8 @@ export function createSfx(options = {}) {
     return globalThis.document?.hidden || context.state === "suspended";
   }
 
-  /** @param {PlayOptions} playOptions */
-  function playGain(playOptions) {
-    let gain = between(SOUND_GAIN);
+  /** @param {PlayOptions} playOptions @param {number} gain */
+  function playGain(playOptions, gain) {
     const { x, y } = playOptions;
     if (listener && x !== undefined && y !== undefined) {
       gain *= effectsDistanceGain(Math.hypot(x - listener.x, y - listener.y));
@@ -375,10 +374,16 @@ export function createSfx(options = {}) {
       const choice = chooseSample(tags);
       if (!choice) return;
       const { sample, buffer, listKey } = choice;
-      const { gain, muffled } = playGain(playOptions);
+      const impact = tags[0] === "sword-hit";
+      const volume = impact
+        ? (tags[1] === "timed" ? 4 : 2)
+        : between(SOUND_GAIN);
+      const { gain, muffled } = playGain(playOptions, volume);
       if (gain <= 0) return;
       if (!makeRoom(gain)) return;
-      const rate = between(tags[0] === "step" ? STEP_RATE : SOUND_RATE);
+      const rate = between(
+        tags[0] === "step" ? STEP_RATE : SOUND_RATE,
+      );
       lastPlayed.set(listKey, sample.key);
       startVoice(context, master, { buffer, rate, gain, muffled, wait });
       log.push({ tags: tags.slice(), key: sample.key, rate, gain, muffled });

@@ -1,6 +1,8 @@
 // @ts-check
 import { centerTile, moveEntity, speedTilesPerSecond } from "./locomotion.js";
 import { meleeActionLocked, startEnemySwing } from "./melee.js";
+import { recordEntitySound } from "./sound.js";
+import { TICK_MS } from "./world.js";
 import { FOV_RADIUS, hasLineOfSight } from "./visibility.js";
 
 /** @typedef {import('./world.js').World} World */
@@ -13,12 +15,14 @@ function inside(room, player) {
   return x >= room.minX && x <= room.maxX && y >= room.minY && y <= room.maxY;
 }
 
-/** @param {World} world @param {Player} enemy @param {Room} room */
-export function createEncounterAI(world, enemy, room) {
+/** @param {World} world @param {Player} enemy @param {Room} room @param {boolean} [combatAudio] */
+export function createEncounterAI(world, enemy, room, combatAudio = false) {
   const speed = speedTilesPerSecond() *
-    (enemy.monster === "zombie" ? 2 / 3 : 1);
+    (enemy.monster === "zombie" ? 2 / 3 : 4 / 5);
   /** @type {string|undefined} */
   let targetId;
+  let nextGrowl = world.tick + 3000 / TICK_MS;
+  let lastGrowl = -Infinity;
   /** @param {Player} target */
   function sees(target) {
     return Boolean(
@@ -48,6 +52,20 @@ export function createEncounterAI(world, enemy, room) {
           seen = candidate;
         }
       }
+    }
+    const spotted = seen && seen.id !== targetId;
+    const idleGrowl = enemy.monster === "zombie" && !seen &&
+      world.tick >= nextGrowl;
+    if (
+      combatAudio && (spotted || idleGrowl) &&
+      world.tick - lastGrowl >= 6000 / TICK_MS
+    ) {
+      const cue = enemy.monster === "skeleton"
+        ? "skeleton-ambient"
+        : "zombie-ambient";
+      recordEntitySound(world, enemy, [cue]);
+      lastGrowl = world.tick;
+      nextGrowl = world.tick + 8500 / TICK_MS;
     }
     targetId = seen?.id;
     const aim = seen ?? room;

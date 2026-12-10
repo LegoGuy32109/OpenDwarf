@@ -107,6 +107,7 @@ export function miningDisplay(ctx, alpha) {
       x: entry.x,
       y: entry.y,
       z: entry.z,
+      startTick: entry.startTick,
       progress: clamp((entry.elapsedMs + now - feed.at) / entry.totalMs, 0, 1),
     }));
   }
@@ -118,6 +119,7 @@ export function miningDisplay(ctx, alpha) {
     x: entry.x,
     y: entry.y,
     z: entry.z,
+    startTick: entry.startTick,
     progress: clamp(
       (entry.elapsedMs + alpha * TICK_MS) / entry.totalMs,
       0,

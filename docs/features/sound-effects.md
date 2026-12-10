@@ -27,6 +27,8 @@ and never repeats the sample last played for the same tag list.
 
 Each play sets a random `playbackRate` (`STEP_RATE` when the first tag is
 `step`, else `SOUND_RATE`) and a random gain in `SOUND_GAIN`.
+Sword impacts have a fixed base gain of 2. The host emits one impact per swing
+that deals damage, and a timed amber hit plays the same sample at gain 4.
 
 - **Distance.** With `x` and `y`, the gain is full to `FULL_GAIN_TILES` and
   falls linearly to silence at `SOUND_RANGE` from the position set with

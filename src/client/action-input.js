@@ -32,7 +32,7 @@ import {
 /** @typedef {import('./client-context.js').Context} Context */
 /** @typedef {import('../shared/world.js').Tile} Tile */
 /** @typedef {{target:Tile|null,facing:{x:number,y:number}|null,tick:number}} MiningState */
-/** @typedef {MiningState & {source:string,item:string}} ActionState */
+/** @typedef {MiningState & {source:string,item:string,startedTick:number|null}} ActionState */
 /** @type {WeakMap<Context,ActionState>} */
 const states = new WeakMap();
 /** @type {WeakMap<Context,MiningState>} */
@@ -97,6 +97,7 @@ export function pressAction(ctx, source, x = 0, y = 0) {
     target: null,
     facing: actionDirection(ctx),
     tick: -Infinity,
+    startedTick: null,
   });
   updateAction(ctx);
 }
@@ -106,6 +107,7 @@ export function cancelAction(ctx) {
   const state = states.get(ctx);
   cancelMovementMining(ctx);
   states.delete(ctx);
+  ctx.scene.swordAim = null;
   cancelGesture(gestureOf(ctx));
   if (state && actionCapabilities(state.item).mine) stopMining(ctx);
   if (state && actionCapabilities(state.item).melee) {
@@ -137,10 +139,35 @@ function cancelMovementMining(ctx) {
   movementMining.delete(ctx);
 }
 
+/** @param {Context} ctx */
+function updateIdleSwordAim(ctx) {
+  const { scene } = ctx;
+  if (
+    scene.chatOpen || openLevel(ctx) !== null || scene.viewMode !== "entity" ||
+    !scene.world.players[scene.localId] || attackLocked(ctx) ||
+    displayedSwitch(ctx) || !actionCapabilities(heldDisplay(ctx)).melee
+  ) {
+    scene.swordAim = null;
+    return;
+  }
+  const look = scene.cameraControl.free ? { x: 0, y: 0 } : cameraInput(ctx);
+  const aim = stickDirection(look.x, look.y, 0.18);
+  const preview = Boolean(aim.x || aim.y);
+  const move = inputDirection(ctx);
+  const facing = actionDirection(ctx);
+  const octant = preview
+    ? swingOctant(aim.x, aim.y)
+    : move.x || move.y
+    ? swingOctant(facing.x, facing.y)
+    : scene.swordAim?.octant ?? swingOctant(facing.x, facing.y);
+  scene.swordAim = { octant, startTick: null, preview };
+}
+
 /** Poll aim each frame and renew active mining in world ticks. @param {Context} ctx */
 export function updateAction(ctx) {
   const state = validAction(ctx);
   if (!state) {
+    updateIdleSwordAim(ctx);
     updateMovementMining(ctx);
     return;
   }
@@ -151,13 +178,20 @@ export function updateAction(ctx) {
   }
   ctx.scene.aim = actionDirection(ctx);
   if (capabilities.mine) updateMining(ctx, state, ctx.scene.aim, targetOf(ctx));
-  if (
-    capabilities.melee &&
-    ctx.scene.world.tick - state.tick >= MINING_REFRESH_TICKS
-  ) {
-    if (sendAction(ctx, { type: "sword-prepare" })) {
-      state.tick = ctx.scene.world.tick;
+  if (capabilities.melee) {
+    const { scene } = ctx;
+    if (
+      scene.world.tick - state.tick >= MINING_REFRESH_TICKS &&
+      sendAction(ctx, { type: "sword-prepare" })
+    ) {
+      state.tick = scene.world.tick;
+      state.startedTick ??= state.tick;
     }
+    const gesture = gestureOf(ctx);
+    const octant = gesture.aiming
+      ? swingOctant(gesture.x, gesture.y)
+      : scene.swordAim?.octant ?? swingOctant(scene.aim.x, scene.aim.y);
+    scene.swordAim = { octant, startTick: state.startedTick, preview: true };
   }
 }
 
@@ -271,14 +305,11 @@ export function releaseAction(ctx, source) {
   states.delete(ctx);
   if (capabilities.mine) stopMining(ctx);
   else if (capabilities.melee) {
-    if (release.result === "tap" || release.result === "throw") {
-      sendAction(ctx, {
-        type: "sword-release",
-        octant: release.result === "tap"
-          ? null
-          : swingOctant(release.direction.x, release.direction.y),
-      });
-    } else sendAction(ctx, { type: "sword-cancel" });
+    sendAction(ctx, {
+      type: "sword-release",
+      octant: ctx.scene.swordAim?.octant ?? null,
+    });
+    ctx.scene.swordAim = null;
   } else if (release.result === "throw" && capabilities.aim) {
     sendAction(ctx, {
       type: "throw",

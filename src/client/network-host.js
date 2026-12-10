@@ -691,7 +691,7 @@ export function startHost(scene, session, sounds = {}) {
         sight.visible.has(tileKey(entry.x, entry.y, entry.z))
       );
       const signature = entries.map((entry) =>
-        `${entry.id}:${entry.x},${entry.y},${entry.z}`
+        `${entry.id}:${entry.x},${entry.y},${entry.z}:${entry.startTick}`
       ).join(";");
       if (signature === lastMining) return;
       lastMining = signature;

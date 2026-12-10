@@ -131,12 +131,13 @@ export function registerWorldBehavior(id, factory) {
   }
   behaviors.set(id, factory);
 }
-/** @param {WorldDefinition} definition @param {{random?:()=>number,onPickup?:import('./items.js').AutoPickup,combat?:boolean,encounters?:boolean,onCombatChange?:()=>void}} [options] */
+/** @param {WorldDefinition} definition @param {{random?:()=>number,onPickup?:import('./items.js').AutoPickup,combat?:boolean,encounters?:boolean,combatAudio?:boolean,onCombatChange?:()=>void}} [options] */
 export function createSimulation(definition, options = {}) {
   const built = buildWorld(definition);
   const { world } = built;
   definition = built.definition;
   const combat = options.combat === true && world.planeZ !== undefined;
+  const combatAudio = options.combatAudio === true;
   const encounterCombat = combat && options.encounters === true;
   /** @type {Array<()=>boolean>} */
   const encounters = [];
@@ -164,7 +165,9 @@ export function createSimulation(definition, options = {}) {
         return enemy;
       };
       const enemy = spawn();
-      let step = room ? createEncounterAI(world, enemy, room) : undefined;
+      let step = room
+        ? createEncounterAI(world, enemy, room, combatAudio)
+        : undefined;
       let respawnAt = Infinity;
       encounters.push(() => {
         const current = world.players[id];
@@ -187,7 +190,7 @@ export function createSimulation(definition, options = {}) {
             Math.abs(player.y - home.y) < clearance;
         });
         if (occupied) return false;
-        step = createEncounterAI(world, spawn(), room);
+        step = createEncounterAI(world, spawn(), room, combatAudio);
         respawnAt = Infinity;
         return true;
       });
@@ -473,7 +476,7 @@ export function createSimulation(definition, options = {}) {
           const players = [...actors.keys()].flatMap((id) =>
             world.players[id] ?? []
           );
-          let changed = stepMelee(world);
+          let changed = stepMelee(world, combatAudio);
           for (const step of encounters) if (step()) changed = true;
           for (const player of players) {
             if (player.health !== 0) continue;
@@ -486,6 +489,9 @@ export function createSimulation(definition, options = {}) {
             });
             enableLocomotion(player);
             delete player.hitTick;
+            delete player.attackHitTick;
+            delete player.critTick;
+            delete player.stunUntil;
             const state = actor(player.id);
             state.visibility.sample = "";
             state.direction = { x: 0, y: 0 };

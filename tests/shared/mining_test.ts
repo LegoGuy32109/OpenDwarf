@@ -270,7 +270,15 @@ test("entries report elapsed and total time and drive the decal frames", () => {
   startMining(world, "self", { x: 6, y: 5, z: 1 });
   advanceTicks(world, 4);
   assertEquals(miningEntries(world), [
-    { id: "self", x: 6, y: 5, z: 1, elapsedMs: 200, totalMs: 1000 },
+    {
+      id: "self",
+      x: 6,
+      y: 5,
+      z: 1,
+      startTick: world.tick - 4,
+      elapsedMs: 200,
+      totalMs: 1000,
+    },
   ]);
   assertEquals(
     [0, 0.09, 0.1, 0.5, 0.89, 0.9, 1].map(decalFrame),
@@ -325,6 +333,7 @@ test("mining messages from the host are validated", () => {
     y: 5,
     z: 1,
     elapsedMs: 200,
+    startTick: 12,
     totalMs: 1000,
   };
   assertEquals(decodeMining({ type: "mining", entries: [entry] }), [entry]);
@@ -333,6 +342,7 @@ test("mining messages from the host are validated", () => {
     const bad of [
       { type: "mining" },
       { type: "mining", entries: [{ ...entry, totalMs: 0 }] },
+      { type: "mining", entries: [{ ...entry, startTick: -1 }] },
       { type: "mining", entries: [{ ...entry, id: "" }] },
       { type: "mining", entries: [{ ...entry, z: 9 }] },
     ]

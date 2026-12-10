@@ -23,7 +23,10 @@ legacy worlds without `planeZ`; playable worlds use `mine-hold`.
 writes air through `writeTile` and drops one material item on the tile. The host
 reveals terrain edits only to peers that see them. A reliable `mining` feed
 carries visible actions and the recipient's own action, including elapsed and
-total time for the existing breaking decal.
+total time for the breaking stages. Each stage darkens the terrain pixels
+under the crack pattern, preserving the tile's base texture and palette.
+The action's starting tick and tile choose independent horizontal and vertical
+flips. The same orientation holds through all ten frames for host and guest.
 
 ## Items
 

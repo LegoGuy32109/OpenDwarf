@@ -220,7 +220,7 @@ export function stepMining(world, sightOf) {
   return finished;
 }
 
-/** @typedef {{id:string,x:number,y:number,z:number,elapsedMs:number,totalMs:number}} MiningEntry */
+/** @typedef {{id:string,x:number,y:number,z:number,startTick?:number,elapsedMs:number,totalMs:number}} MiningEntry */
 
 /** Active actions as wire entries: how long each has run and how long it takes. @param {World} world @returns {MiningEntry[]} */
 export function miningEntries(world) {
@@ -229,6 +229,7 @@ export function miningEntries(world) {
     x: action.x,
     y: action.y,
     z: action.z,
+    startTick: action.startTick,
     elapsedMs: Math.max(0, world.tick - action.startTick) * TICK_MS,
     totalMs: action.durationTicks * TICK_MS,
   }));

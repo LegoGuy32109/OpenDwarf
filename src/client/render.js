@@ -14,24 +14,34 @@ import {
   speechSchedule,
   voiceFromId,
 } from "../shared/speech.js";
-import { Z_LEVELS_BELOW } from "../shared/world.js";
+import { TICK_MS, Z_LEVELS_BELOW } from "../shared/world.js";
 import { materialInfo, ORE_FRAMES } from "../shared/materials.js";
+import { seedFromText } from "../shared/generation.js";
 import {
   openTerrainAtlas,
   previewStone,
   recolorTerrainAtlas,
 } from "./terrain-palette.js";
 import {
+  CRIT_STUN_TICKS,
   DEATH_FADE_TICKS,
+  hurtboxHalfSize,
+  MELEE_CHARGE_FRAME_TICKS,
+  MELEE_CHARGE_FRAMES,
   MELEE_WEAPONS,
   SWING_ANIMATION_TICKS,
   SWING_FRAME_TICKS,
   SWING_FRAMES,
   SWING_START_DELAY,
+  swingApex,
+  swingOctant,
+  swingOutline,
   swingRecoveryStart,
+  timedMeleeRelease,
 } from "../shared/melee.js";
 import { directionMarkers } from "./cursor.js";
-import { DECAL_FRAMES, decalFrame } from "../shared/mining.js";
+import { PLAYER_SIZE } from "../shared/locomotion.js";
+import { DECAL_FRAMES, decalFrame, heldItem } from "../shared/mining.js";
 import {
   cycleIndex,
   DROP_SIZE,
@@ -62,6 +72,8 @@ import {
 import { arrowAtlas, createArrowPaletteLoader } from "./arrow-palettes.js";
 
 const TILE = 64;
+const SWORD_AIM_OFFSET = TILE * 13 / 16;
+const SWING_APEX_MARKER_HALF = TILE * 2 / 16;
 // Positions in 16×16 sprite pixels relative to the dwarf's center, east first.
 // The diagonal sprite faces northeast in its source tile.
 const STREAK_OFFSETS = [
@@ -83,10 +95,18 @@ const UV_QUARTER_TURNS = [
 /** @typedef {"right-handed"|"left-handed"} SwingHandedness */
 /** @type {[number,number,number]} The streak color from the playground, #6d1c1c. */
 const SWING_TINT = [109 / 255, 28 / 255, 28 / 255];
-/** @type {[number,number,number]} A dark shade from the stone atlas, #595147. */
-const RECOVERY_TINT = [89 / 255, 81 / 255, 71 / 255];
+/** @type {[number,number,number]} */
+const TIMED_SWING_TINT = [228 / 255, 163 / 255, 74 / 255];
+/** @type {[number,number,number]} */
+const RECOVERY_TINT = [0.06, 0.06, 0.07];
 const STREAK_SCALE = 0.9;
 
+/** @type {[number,number,number]} */
+const HIT_TINT = [1, 0.47, 0.38];
+const HIT_SHAKE_MS = 210;
+const ATTACK_SHAKE_MS = 140;
+const ATTACK_SHAKE_BASE = 2.5;
+const HIT_FLASH_MS = 300;
 const FLOATS_PER_QUAD = 48;
 /** @type {[number,number,number,number]} */
 const WHITE = [1, 1, 1, 1];
@@ -159,6 +179,26 @@ function whiteSilhouette(sprite) {
   return canvas;
 }
 
+/** Convert the crack shades into amounts of darkness for the terrain below.
+ * @param {HTMLImageElement} image
+ */
+function miningCrackMask(image) {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Cannot create mining crack mask");
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+  const data = pixels.data;
+  for (let offset = 0; offset < data.length; offset += 4) {
+    data[offset + 3] *= 1 - data[offset] / 255;
+    data[offset] = data[offset + 1] = data[offset + 2] = 0;
+  }
+  context.putImageData(pixels, 0, 0);
+  return canvas;
+}
+
 /** @param {WebGL2RenderingContext} gl @param {TexImageSource} source */
 function texture(gl, source) {
   const result = gl.createTexture();
@@ -188,7 +228,7 @@ function vertexAttributes(gl) {
  */
 export async function createRenderer(canvas, options = {}) {
   let assetCount = 0;
-  const totalAssets = 12;
+  const totalAssets = 13;
   /** @param {string} source */
   const asset = async (source) => {
     const result = await image(source);
@@ -231,6 +271,9 @@ export async function createRenderer(canvas, options = {}) {
     whiteContext.fillStyle = "#ffffff";
     whiteContext.fillRect(0, 0, 1, 1);
   }
+  const reducedMotion = globalThis.matchMedia?.(
+    "(prefers-reduced-motion: reduce)",
+  );
   /** @type {Record<string,WebGLTexture>} */
   const textures = {
     font: texture(gl, fontImage),
@@ -293,6 +336,7 @@ export async function createRenderer(canvas, options = {}) {
     }),
     asset("assets/monsters.png"),
     asset("assets/sword-swings.png"),
+    asset("assets/ui/progress-circle.png"),
   ]).then((images) => {
     const [
       floor,
@@ -315,11 +359,15 @@ export async function createRenderer(canvas, options = {}) {
       gl,
       /** @type {HTMLImageElement} */ (images[11]),
     );
+    textures.progressCircle = texture(
+      gl,
+      /** @type {HTMLImageElement} */ (images[12]),
+    );
     textures.edge = texture(gl, edge);
     textures.ceiling = texture(gl, ceiling);
     textures.ores = texture(gl, ores);
     textures.items = texture(gl, items);
-    textures.cracks = texture(gl, cracks);
+    textures.cracks = texture(gl, miningCrackMask(cracks));
     loaded = true;
   });
   /** The join QR code, drawn by the UI layer. @type {WebGLTexture|null} */
@@ -358,8 +406,8 @@ export async function createRenderer(canvas, options = {}) {
     vertices[at + 7] = a;
   }
 
-  /** @param {WebGLTexture} tex @param {boolean} screen @param {number} x @param {number} y @param {number} w @param {number} h @param {[number,number,number,number]} uv @param {[number,number,number,number]} [color] @param {number} [quarterTurns] */
-  function quad(tex, screen, x, y, w, h, uv, color = WHITE, quarterTurns = 0) {
+  /** @param {WebGLTexture} tex @param {boolean} screen */
+  function beginQuad(tex, screen) {
     if (activeTexture !== tex || activeScreen !== screen) flush();
     activeTexture = tex;
     activeScreen = screen;
@@ -368,6 +416,11 @@ export async function createRenderer(canvas, options = {}) {
       grown.set(vertices.subarray(0, used));
       vertices = grown;
     }
+  }
+
+  /** @param {WebGLTexture} tex @param {boolean} screen @param {number} x @param {number} y @param {number} w @param {number} h @param {[number,number,number,number]} uv @param {[number,number,number,number]} [color] @param {number} [quarterTurns] */
+  function quad(tex, screen, x, y, w, h, uv, color = WHITE, quarterTurns = 0) {
+    beginQuad(tex, screen);
     const u = uv[0], v = uv[1], u1 = u + uv[2], v1 = v + uv[3];
     const r = color[0], g = color[1], b = color[2], a = color[3];
     const x1 = x + w, y1 = y + h;
@@ -390,6 +443,67 @@ export async function createRenderer(canvas, options = {}) {
     }
     used += FLOATS_PER_QUAD;
     drawnQuads++;
+  }
+
+  /** @param {number} x @param {number} y @param {number} endX @param {number} endY @param {number} width @param {[number,number,number,number]} color */
+  function worldLine(x, y, endX, endY, width, color) {
+    const dx = endX - x, dy = endY - y;
+    const scale = width / (2 * Math.hypot(dx, dy));
+    const nx = -dy * scale, ny = dx * scale;
+    beginQuad(textures.white, false);
+    vertex(used, x - nx, y - ny, 0, 0, ...color);
+    vertex(used + 8, endX - nx, endY - ny, 0, 0, ...color);
+    vertex(used + 16, x + nx, y + ny, 0, 0, ...color);
+    vertex(used + 24, x + nx, y + ny, 0, 0, ...color);
+    vertex(used + 32, endX - nx, endY - ny, 0, 0, ...color);
+    vertex(used + 40, endX + nx, endY + ny, 0, 0, ...color);
+    used += FLOATS_PER_QUAD;
+    drawnQuads++;
+  }
+
+  /** @param {ReadonlyArray<{x:number,y:number}>} points @param {number} centerX @param {number} centerY @param {number} width @param {[number,number,number,number]} color */
+  function worldOutline(points, centerX, centerY, width, color) {
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i], b = points[(i + 1) % points.length];
+      worldLine(
+        centerX + a.x * TILE,
+        centerY + a.y * TILE,
+        centerX + b.x * TILE,
+        centerY + b.y * TILE,
+        width,
+        color,
+      );
+    }
+  }
+
+  /** @param {number} x @param {number} y @param {number} half @param {number} width @param {[number,number,number,number]} color */
+  function worldBox(x, y, half, width, color) {
+    width = Math.min(width, half);
+    const left = x - half, top = y - half, side = 2 * half;
+    /** @type {[number,number,number,number]} */
+    const uv = [0, 0, 1, 1];
+    quad(textures.white, false, left, top, side, width, uv, color);
+    quad(textures.white, false, left, y + half - width, side, width, uv, color);
+    quad(
+      textures.white,
+      false,
+      left,
+      top + width,
+      width,
+      side - 2 * width,
+      uv,
+      color,
+    );
+    quad(
+      textures.white,
+      false,
+      x + half - width,
+      top + width,
+      width,
+      side - 2 * width,
+      uv,
+      color,
+    );
   }
 
   /** @param {string} value @param {number} x @param {number} y @param {number} scale @param {[number,number,number,number]} [color] */
@@ -794,13 +908,40 @@ export async function createRenderer(canvas, options = {}) {
     const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
     const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
     const zoom = dpr * scene.zoom;
-    const cameraX = scene.camera.x;
+    const player = scene.world.players[scene.localId];
+    const hit = player?.hitTick;
+    const sinceHit = hit === undefined
+      ? Infinity
+      : (scene.world.tick + alpha - hit) * TICK_MS;
+    const hitShake =
+      !reducedMotion?.matches && sinceHit >= 0 && sinceHit < HIT_SHAKE_MS
+        ? 5 * (1 - sinceHit / HIT_SHAKE_MS) ** 2
+        : 0;
+    const attackHit = player?.attackHitTick ?? player?.critTick;
+    const sinceAttack = (scene.world.tick + alpha - (attackHit ?? -Infinity)) *
+      TICK_MS;
+    const attackShake = !reducedMotion?.matches && sinceAttack >= 0 &&
+        sinceAttack < ATTACK_SHAKE_MS
+      ? ATTACK_SHAKE_BASE * (attackHit === player?.critTick ? 4 : 2) *
+        (1 - sinceAttack / ATTACK_SHAKE_MS) ** 2
+      : 0;
+    const cameraX = scene.camera.x +
+      ((hitShake ? Math.cos(sinceHit * 0.12) * hitShake : 0) +
+          (attackShake ? Math.cos(sinceAttack * 0.12) * attackShake : 0)) *
+        dpr / zoom;
     // The in-game keyboard covers the bottom of the screen: center on what is above it.
     const chatTop = scene.ui?.layout.chatTop;
     const lift = chatTop === null || chatTop === undefined
       ? 0
       : (canvas.clientHeight - chatTop) * dpr / 2;
-    const cameraY = scene.camera.y + lift / zoom;
+    const cameraY = scene.camera.y + lift / zoom +
+      ((hitShake ? Math.sin(sinceHit * 0.16) * hitShake : 0) +
+          (attackShake ? Math.sin(sinceAttack * 0.16) * attackShake : 0)) *
+        dpr / zoom;
+    const hitFlash = sinceHit >= 0 && sinceHit < HIT_FLASH_MS
+      ? (reducedMotion?.matches ? 0.14 : 0.27) *
+        (1 - sinceHit / HIT_FLASH_MS) ** 2
+      : 0;
     // Sprites start on a whole device pixel relative to the camera. At a
     // fractional scale, NEAREST sampling otherwise changes which texel columns
     // are one pixel wider on each frame, so a slow sprite shimmers.
@@ -823,6 +964,7 @@ export async function createRenderer(canvas, options = {}) {
       zoom,
       cameraX,
       cameraY,
+      hitFlash,
       snap,
       left,
       right,
@@ -850,11 +992,16 @@ export async function createRenderer(canvas, options = {}) {
       const py = entry.y * TILE;
       // Excalibur's destroy stages, one per tenth of the mining time.
       const frame = decalFrame(entry.progress);
+      const flip = seedFromText(
+        `${entry.id}:${entry.x},${entry.y},${entry.z}:${entry.startTick ?? 0}`,
+      ) >>> 16;
+      const flipX = flip & 1;
+      const flipY = (flip >> 1) & 1;
       quad(textures.cracks, false, px, py, TILE, TILE, [
-        0,
-        frame / DECAL_FRAMES,
-        1,
-        1 / DECAL_FRAMES,
+        flipX,
+        (frame + flipY) / DECAL_FRAMES,
+        flipX ? -1 : 1,
+        (flipY ? -1 : 1) / DECAL_FRAMES,
       ]);
     }
     flush();
@@ -954,19 +1101,20 @@ export async function createRenderer(canvas, options = {}) {
         player.monster ? 0.5 : 1,
       ]);
       const tick = scene.world.tick + alpha;
+      const sprite = player.monster ? textures.monsters : textures.sprite;
       if (player.health === 0) {
         const elapsed = Math.max(0, tick - (player.hitTick ?? tick));
         const fade = visible * Math.max(0, 1 - elapsed / DEATH_FADE_TICKS);
         if (fade > 0) {
           quad(
-            player.monster ? textures.monsterRecovery : textures.recovery,
+            sprite,
             false,
             snap(player.x * TILE, cameraX, width),
             snap(player.y * TILE, cameraY, height),
             TILE,
             TILE,
             uv,
-            [0.87, 0.16, 0.14, fade],
+            [...HIT_TINT, fade],
           );
         }
         opacity.set(player.id, 0);
@@ -977,14 +1125,14 @@ export async function createRenderer(canvas, options = {}) {
         : [1, 1, 1];
       const sinceHit = tick - (player.hitTick ?? -Infinity);
       const tint = sinceHit >= 0 && sinceHit < 3
-        ? [1, 0.47, 0.38]
+        ? HIT_TINT
         : player.role === "trader"
         ? depthTint.map((channel, i) => channel * TRADER_TINT[i])
         : depthTint;
       const x = snap((pos.x + offset.x) * TILE, cameraX, width);
       const y = snap((pos.y + offset.y) * TILE, cameraY, height);
       quad(
-        player.monster ? textures.monsters : textures.sprite,
+        sprite,
         false,
         x,
         y,
@@ -993,22 +1141,29 @@ export async function createRenderer(canvas, options = {}) {
         /** @type {[number,number,number,number]} */ (uv),
         /** @type {[number,number,number,number]} */ ([...tint, visible]),
       );
+      const swingRecovery = swing && tick >= swing.startTick
+        ? Math.max(0, tick - swingRecoveryStart(swing)) /
+          MELEE_WEAPONS[swing.kind].recovery
+        : 1;
+      const stunRemaining = (player.stunUntil ?? 0) - tick;
+      const stunRecovery = stunRemaining > 0 && stunRemaining <= CRIT_STUN_TICKS
+        ? 1 - stunRemaining / CRIT_STUN_TICKS
+        : 1;
+      const recovery = Math.min(stunRecovery, swingRecovery);
+      if (recovery < 1) {
+        const drained = Math.floor(recovery * 16) / 16;
+        quad(
+          player.monster ? textures.monsterRecovery : textures.recovery,
+          false,
+          x,
+          y + TILE * drained,
+          TILE,
+          TILE * (1 - drained),
+          [uv[0], uv[1] + uv[3] * drained, uv[2], uv[3] * (1 - drained)],
+          [...RECOVERY_TINT, visible * 0.55],
+        );
+      }
       if (swing) {
-        const elapsed = tick - swingRecoveryStart(swing);
-        const recovery = MELEE_WEAPONS[swing.kind].recovery;
-        if (elapsed >= 0 && elapsed < recovery) {
-          const drained = Math.floor(elapsed / recovery * 16) / 16;
-          quad(
-            player.monster ? textures.monsterRecovery : textures.recovery,
-            false,
-            x,
-            y + TILE * drained,
-            TILE,
-            TILE * (1 - drained),
-            [uv[0], uv[1] + uv[3] * drained, uv[2], uv[3] * (1 - drained)],
-            [...RECOVERY_TINT, visible * 0.24],
-          );
-        }
         drawSwing(
           swing,
           tick,
@@ -1017,27 +1172,125 @@ export async function createRenderer(canvas, options = {}) {
           visible,
         );
       }
-      for (const marker of directionMarkers(scene, player)) {
-        const length = Math.hypot(marker.x, marker.y);
-        const dx = marker.x / length, dy = marker.y / length;
-        const cx = (pos.x + offset.x + 0.5) * TILE + dx * 25;
-        const cy = (pos.y + offset.y + 0.5) * TILE + dy * 25;
-        const octant =
-          (Math.round(Math.atan2(marker.y, marker.x) / (Math.PI / 4)) + 8) % 8;
-        quad(
-          textures.throwArrow,
-          false,
-          snap(cx - 16, cameraX, width),
-          snap(cy - 16, cameraY, height),
-          32,
-          32,
-          [0, octant / 8, 1, 1 / 8],
-          [1, 1, 1, visible],
-        );
+      if (player.id === scene.localId) {
+        const kind = scene.heldFeed ?? heldItem(player);
+        if (MELEE_WEAPONS[kind]) {
+          drawSwordAim(frame, x, y, visible);
+        } else {for (const marker of directionMarkers(scene, player)) {
+            const octant = swingOctant(marker.x, marker.y);
+            const length = Math.hypot(marker.x, marker.y);
+            const cx = (pos.x + offset.x + 0.5) * TILE + marker.x / length * 25;
+            const cy = (pos.y + offset.y + 0.5) * TILE + marker.y / length * 25;
+            quad(
+              textures.throwArrow,
+              false,
+              snap(cx - 16, cameraX, width),
+              snap(cy - 16, cameraY, height),
+              32,
+              32,
+              [0, octant / 8, 1, 1 / 8],
+              [1, 1, 1, visible],
+            );
+          }}
       }
     }
     flush();
     return { players, opacity };
+  }
+
+  /** @param {Frame} frame @param {number} x @param {number} y @param {number} opacity */
+  function drawSwordAim(frame, x, y, opacity) {
+    const { scene, snap, cameraX, cameraY, width, height } = frame;
+    const aim = scene.swordAim;
+    if (scene.showHitboxes || !aim?.preview) return;
+    const elapsed = aim.startTick === null
+      ? 0
+      : scene.world.tick - aim.startTick;
+    const index = Math.min(
+      MELEE_CHARGE_FRAMES - 1,
+      Math.floor(elapsed / MELEE_CHARGE_FRAME_TICKS),
+    );
+    const angle = aim.octant * Math.PI / 4;
+    quad(
+      textures.progressCircle,
+      false,
+      snap(x + Math.cos(angle) * SWORD_AIM_OFFSET, cameraX, width),
+      snap(y + Math.sin(angle) * SWORD_AIM_OFFSET, cameraY, height),
+      TILE,
+      TILE,
+      [index / MELEE_CHARGE_FRAMES, 0, 1 / MELEE_CHARGE_FRAMES, 1],
+      timedMeleeRelease(elapsed)
+        ? [...TIMED_SWING_TINT, opacity * 0.5]
+        : [1, 1, 1, opacity * 0.5],
+    );
+  }
+
+  /** @param {WorldFrame} frame */
+  function drawHitboxes(frame) {
+    const { scene, opacity } = frame;
+    if (!scene.showHitboxes) return;
+    const tick = scene.world.tick;
+    const width = 1.5 * frame.dpr / frame.zoom;
+    for (const player of Object.values(scene.world.players)) {
+      const visible = opacity.get(player.id) ?? 0;
+      if (visible <= 0) continue;
+      const x = (player.x + 0.5) * TILE, y = (player.y + 0.5) * TILE;
+      const half = (player.size ?? PLAYER_SIZE) * TILE / 2;
+      worldBox(x, y, half, width, [0.36, 0.95, 1, visible]);
+      if (player.health && !player.npc) {
+        const hit = tick - (player.hitTick ?? -Infinity);
+        worldBox(
+          x,
+          y,
+          hurtboxHalfSize(player) * TILE,
+          width,
+          hit >= 0 && hit < 3
+            ? [0.94, 0.72, 1, visible]
+            : [0.77, 0.44, 1, visible],
+        );
+      }
+
+      const swing = scene.swings?.find((entry) => entry.id === player.id);
+      if (
+        swing && tick >= swing.startTick && tick < swingRecoveryStart(swing)
+      ) {
+        const hitTick = swing.startTick + MELEE_WEAPONS[swing.kind].windup;
+        if (tick === hitTick) {
+          const apex = swingApex(swing);
+          if (apex) {
+            worldBox(
+              x + apex.x * TILE,
+              y + apex.y * TILE,
+              SWING_APEX_MARKER_HALF,
+              width,
+              [1, 0.3, 0.25, visible],
+            );
+          }
+        } else if (tick < hitTick) {
+          worldOutline(
+            swingOutline(swing.kind, swing.octant),
+            x,
+            y,
+            width,
+            [1, 0.72, 0.36, visible],
+          );
+        }
+        continue;
+      }
+      const aim = scene.swordAim;
+      if (player.id !== scene.localId || !aim || aim.startTick === null) {
+        continue;
+      }
+      const kind = scene.heldFeed ?? heldItem(player);
+      if (!MELEE_WEAPONS[kind]) continue;
+      worldOutline(
+        swingOutline(kind, aim.octant),
+        x,
+        y,
+        width,
+        [1, 0.86, 0.52, visible],
+      );
+    }
   }
 
   /** @param {import('../shared/melee.js').Swing} swing @param {number} tick @param {number} x @param {number} y @param {number} opacity */
@@ -1064,7 +1317,7 @@ export async function createRenderer(canvas, options = {}) {
         1 / SWING_FRAMES,
         0.5,
       ],
-      [...SWING_TINT, opacity],
+      [...(swing.timed ? TIMED_SWING_TINT : SWING_TINT), opacity],
       quarterTurns,
     );
   }
@@ -1521,10 +1774,14 @@ export async function createRenderer(canvas, options = {}) {
     drawItemCounts(worldFrame);
     drawPickupCounts(worldFrame);
     drawPlayerNames(worldFrame);
+    drawHitboxes(worldFrame);
     const chatFrame = { ...worldFrame, ...prepareChat(worldFrame) };
     drawBubbles(chatFrame);
     drawThoughts(chatFrame);
     drawInterface(scene, dpr);
+    if (frame.hitFlash > 0) {
+      rect(0, 0, width, height, [0.96, 0.035, 0.02, frame.hitFlash]);
+    }
     flush();
   }
 

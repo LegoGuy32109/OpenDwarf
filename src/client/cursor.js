@@ -70,7 +70,7 @@ export function localCursor(scene) {
   return { tile: at, held, preview, ...cursorParams(held, preview) };
 }
 
-/** The local aim arrow exists only during an eligible throw gesture.
+/** The local aim marker exists only during an eligible directional action gesture.
  * @param {Pick<Scene,"localId"|"actionGesture">} scene
  * @param {import('../shared/world.js').Player} player
  */

@@ -111,16 +111,21 @@ test.describe("portrait guest", () => {
     await waitFor(
       guest,
       () =>
-        readWorld(
-          guest,
-          (w) => w.scene.world.players["monster-zombie"]?.health === 2,
-        ),
+        readWorld(guest, (w) => {
+          const swing = w.scene.swings?.find((s) => s.id === w.scene.localId);
+          const health = w.scene.world.players["monster-zombie"]?.health;
+          return swing?.octant === 6 && health === (swing.timed ? 1 : 2);
+        }),
     );
+    const resting = await readWorld(guest, (w) => {
+      const { x, y } = w.scene.world.players["monster-zombie"];
+      return { x, y };
+    });
     await waitFor(guest, () =>
-      readWorld(guest, (w) => {
+      readWorld(guest, (w, at) => {
         const corpse = w.scene.world.players["monster-zombie"];
-        return corpse?.health === 0 && corpse.x === 9 && corpse.y === 7;
-      }));
+        return corpse?.health === 0 && corpse.x === at.x && corpse.y === at.y;
+      }, resting));
     await waitFor(
       host,
       () => readWorld(host, (w) => !w.scene.world.players["monster-zombie"]),
@@ -247,4 +252,91 @@ test("a manual octant swing hits a guest while auto-attacks leave the guest alon
         (w) => w.scene.world.players[w.scene.localId]?.health === 5,
       ),
   );
+});
+
+test("an amber crit pushes a guest and locks their movement until the stun expires", async ({ page: host, context }) => {
+  await openWorld(host, "/?harness=1&combat=1&encounters=1&layout=room");
+  await ready(host);
+  const session = await readWorld(host, (w) => w.scene.sessionId);
+  const guest = await context.newPage();
+  await openWorld(guest, `/join/${session}?harness=1`);
+  await ready(guest);
+  await waitFor(
+    guest,
+    () =>
+      readWorld(
+        guest,
+        (w) =>
+          w.scene.world.players[w.scene.localId]?.health === 6 &&
+          w.scene.localId.startsWith("peer-"),
+      ),
+  );
+  const id = await readWorld(guest, (w) => w.scene.localId);
+  await placePlayer(host, 15, 16, 1);
+  await placePlayer(host, 15.8, 16, 1, id);
+  await facePlayer(host, 1, 0);
+  await host.bringToFront();
+  await host.keyboard.press("1");
+  await waitFor(
+    host,
+    () =>
+      readWorld(
+        host,
+        (w) => w.ui.layout().byId.get("icon:held")?.item === "stone sword",
+      ),
+  );
+  await host.keyboard.down("l");
+  await host.keyboard.down("Space");
+  await waitFor(
+    host,
+    () =>
+      readWorld(
+        host,
+        (w) =>
+          w.scene.swordAim?.startTick != null && w.scene.swordAim.octant === 0,
+      ),
+  );
+  await readWorld(host, async (w) => {
+    const start = w.scene.swordAim!.startTick!;
+    while (w.scene.world.tick - start < 12) {
+      await new Promise(requestAnimationFrame);
+    }
+    document.dispatchEvent(
+      new KeyboardEvent("keyup", { code: "Space", key: " " }),
+    );
+  });
+  await host.keyboard.up("l");
+  await waitFor(
+    host,
+    () =>
+      readWorld(
+        host,
+        (w) =>
+          w.scene.swings?.some((swing) =>
+            swing.id === w.scene.localId && swing.octant === 0 && swing.timed
+          ) === true,
+      ),
+    { message: "host started an eastward timed swing", maxTicks: 30 },
+  );
+  await guest.bringToFront();
+
+  const status = () =>
+    readWorld(guest, (w) => {
+      const player = w.scene.world.players[w.scene.localId];
+      return {
+        x: player.x,
+        health: player.health,
+        stunUntil: player.stunUntil,
+        tick: w.scene.world.tick,
+      };
+    });
+  await waitFor(guest, async () => (await status()).health === 4);
+  const knockedBack = await status();
+  expect(knockedBack.x).toBeCloseTo(16.3);
+  expect(knockedBack.stunUntil!).toBeGreaterThan(knockedBack.tick);
+  await guest.keyboard.down("d");
+  await waitTicks(guest, 3);
+  expect((await status()).x).toBe(knockedBack.x);
+  await waitFor(guest, async () => (await status()).x > knockedBack.x + 0.05);
+  await guest.keyboard.up("d");
 });

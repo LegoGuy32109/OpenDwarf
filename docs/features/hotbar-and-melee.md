@@ -66,10 +66,11 @@ swing.
 
 ## Melee prototype
 
-Use a short forward **arc** against the monsters' half-tile axis-aligned body
-boxes. Attack direction comes from an octant. The hit check uses continuous
-world coordinates. Monsters can share a tile, and a body straddling the edge
-of an arc can be hit.
+Use a short forward **arc** against axis-aligned damage boxes. Each edge
+extends two 16×16 sprite pixels past the movement box, giving the standard
+entity a 12×12 damage box and an 8×8 movement box. Attack direction comes from
+an octant. The hit check uses continuous world coordinates. Any contact
+between the arc and an eligible damage box counts if the path is clear.
 
 | Shape            | Where it fits                                                                                                                       |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -82,7 +83,7 @@ playing the prototype.
 
 | Stone sword parameter        | First value                                              |
 | ---------------------------- | -------------------------------------------------------- |
-| Reach from the player center | 1 tile to the target center, with a 0.95-tile arc        |
+| Reach from the player center | 0.95-tile arc                                            |
 | Total arc width              | 100°                                                     |
 | Wind-up                      | 5 ticks (250 ms)                                         |
 | Active hit                   | 1 tick (50 ms)                                           |
@@ -98,16 +99,33 @@ Friendly NPCs, including Ulgar, take no damage.
 If a monster moves out before the hit tick, the swing misses it. If another
 monster moves into the arc in time, that monster can be hit.
 
-While the action control is held, automatic attack selection pauses. Releasing
-starts one manual swing in the selected octant or the current facing when
-there was no directional input. Returning to center after aiming cancels the
-attack. A manual release during recovery starts no new swing. The attack
-direction stays fixed after wind-up begins. Movement remains available, with
-the arc anchored to the player's position on the hit tick.
+With a sword equipped, IJKL shows an empty progress circle in the aim
+direction. Holding the action control also shows the circle, pauses
+auto-attacks, and fills its nine frames in about 550 ms. The circle stays
+at half opacity throughout. It flashes amber for 200 ms on reaching full,
+then stays white. Releasing while amber adds one damage and colors the swing
+streak amber. Earlier and later releases deal the standard damage.
+Each landed hit shakes the attacker's camera for 140 ms, with a peak of
+5 CSS pixels for a normal hit and 10 for an amber crit. An amber hit also
+pushes each target up
+to half a tile away, stopping at walls, bodies, or unsupported tiles. A lethal
+hit starts the death fade at the landing spot. A surviving target's movement
+pauses for 750 ms. The same dark overlay used for swing recovery drains
+top to bottom over the stun, shading only the sprite silhouette.
+The host measures the time between
+the initial preparation and release. Aim stays on the last selected octant
+through neutral input, and a manual release during recovery starts no new
+swing. Movement remains available, with the arc anchored to the player's
+position on the hit tick.
+
+Press F2 to replace the progress circle with the aiming arc and show cyan
+movement boxes, purple damage boxes, and wind-up arcs.
+On the hit tick, a red 4×4 sprite-pixel outline marks the arc's tip. A damage
+box brightens when the entity takes a hit.
 
 Use test encounters with a 3-health zombie and a 2-health skeleton as
-starting values. Defeated entities stay at the hit position and fade red
-over 600 ms. Monsters return home 1.5 seconds after defeat once the spawn
+starting values. Defeated entities stay at the hit position and keep their
+red hit tint as the whole sprite fades out over 600 ms. Monsters return home 1.5 seconds after defeat once the spawn
 position is clear. Stationary monsters and scripted movement remain
 available in the test harness.
 
@@ -185,7 +203,8 @@ aseprite -b public/assets/zombie.ase --color-mode rgb \
 Head east from the spawn room. Take the first opening north for the skeleton
 and the next opening south for the zombie. Each pursues within its own chamber
 and returns home when it loses sight of a target. Vision is 12 tiles (60 ft).
-The skeleton walks at 1 tile/s and the zombie at two-thirds of a tile/s.
+The skeleton walks at 4 ft/s (0.8 tiles/s) and the zombie at 3⅓ ft/s
+(two-thirds of a tile per second).
 
 Both enemies stop while swinging and recovering. Dwarves and enemies use the
 same 400 ms red streak, octant, 5 ft cap, and 500 ms recovery. The hit is
@@ -205,9 +224,10 @@ the sprite center. The default tint is `#6d1c1c` from the playground.
 The right-handed wipe travels counterclockwise. Add `?swing=left` to play the
 left-handed wipe in reverse. Handedness changes the visual on that client.
 The host still resolves hits from the weapon's attack arc. Each frame lasts
-50 ms and the hit lands halfway through the 400 ms streak. Once the streak
-ends, a faint gray overlay drains from the top of the sprite over
-half a second. Action inputs are blocked through the swing and recovery.
+50 ms and the hit lands halfway through the 400 ms streak. A dark gray
+overlay shades the sprite silhouette from the moment the attack starts. Once the streak
+ends, the overlay drains top to bottom over half a second. Action inputs are
+blocked through the swing and recovery.
 Movement, sprint, and automatic pickup remain available.
 
 ```sh

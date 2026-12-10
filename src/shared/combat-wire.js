@@ -35,6 +35,7 @@ export function decodeSwings(value) {
     !value.every((entry) =>
       record(entry) && identifier(entry.id) &&
       counter(entry.startTick) && counter(entry.octant, 7) &&
+      (entry.timed === undefined || typeof entry.timed === "boolean") &&
       typeof entry.kind === "string" && Object.hasOwn(MELEE_WEAPONS, entry.kind)
     )
   ) return;

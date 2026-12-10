@@ -83,6 +83,9 @@ const PLAYER_OPTIONAL = {
   role: (value) => ROLES.includes(/** @type {string} */ (value)),
   monster: (value) => value === "zombie" || value === "skeleton",
   hitTick: counter,
+  attackHitTick: counter,
+  critTick: counter,
+  stunUntil: counter,
   health: (value) => counter(value, 1000),
   free: boolean,
   size: (value) => finite(value, 0.01, 4),
@@ -114,6 +117,11 @@ export function encodeMotionPlayers(players) {
       ...(value.monster ? { monster: value.monster } : {}),
       ...(value.health === undefined ? {} : { health: value.health }),
       ...(value.hitTick === undefined ? {} : { hitTick: value.hitTick }),
+      ...(value.attackHitTick === undefined
+        ? {}
+        : { attackHitTick: value.attackHitTick }),
+      ...(value.critTick === undefined ? {} : { critTick: value.critTick }),
+      ...(value.stunUntil === undefined ? {} : { stunUntil: value.stunUntil }),
       ...(value.free !== undefined ? { free: value.free } : {}),
       ...(value.size !== undefined ? { size: value.size } : {}),
       ...(value.vx !== undefined ? { vx: value.vx } : {}),

@@ -1,22 +1,37 @@
 // @ts-check
+import { recordEntitySound } from "./sound.js";
 import { STONE_SWORD } from "./items.js";
-import { PLAYER_SIZE } from "./locomotion.js";
+import { displaceEntity, PLAYER_SIZE } from "./locomotion.js";
 import { heldItem } from "./mining.js";
 import { wallHit } from "./throws.js";
 import { TICK_MS } from "./world.js";
 
 /** @typedef {import('./world.js').World} World */
 /** @typedef {import('./world.js').Player} Player */
-/** @typedef {{id:string,startTick:number,octant:number,kind:string}} Swing */
+/** @typedef {{id:string,startTick:number,octant:number,kind:string,timed?:boolean}} Swing */
 /** @typedef {{reach:number,arc:number,windup:number,recovery:number,damage:number,auto:boolean}} Weapon */
 
-export const MELEE_RANGE = 1;
+const HURTBOX_PADDING = 2 / 16;
 export const ENCOUNTER_HEALTH = 6;
 export const DEATH_FADE_TICKS = 600 / TICK_MS;
+export const CRIT_STUN_TICKS = 750 / TICK_MS;
+const CRIT_KNOCKBACK_DISTANCE = 0.5;
 export const SWING_FRAMES = 8;
 export const SWING_FRAME_TICKS = 50 / TICK_MS;
 export const SWING_START_DELAY = 1;
 export const SWING_ANIMATION_TICKS = SWING_FRAMES * SWING_FRAME_TICKS;
+export const MELEE_CHARGE_FRAMES = 9;
+export const MELEE_CHARGE_FRAME_TICKS = 100 / 1.5 / TICK_MS;
+export const MELEE_CHARGE_WINDOW_TICKS = 200 / TICK_MS;
+const CHARGE_FULL_TICKS = Math.ceil(
+  (MELEE_CHARGE_FRAMES - 1) * MELEE_CHARGE_FRAME_TICKS,
+);
+
+/** @param {number} elapsedTicks */
+export function timedMeleeRelease(elapsedTicks) {
+  return elapsedTicks >= CHARGE_FULL_TICKS &&
+    elapsedTicks < CHARGE_FULL_TICKS + MELEE_CHARGE_WINDOW_TICKS;
+}
 
 /** @type {Readonly<Record<string,Weapon>>} */
 export const MELEE_WEAPONS = Object.freeze({
@@ -59,6 +74,10 @@ function makeShape(weapon, octant) {
       y: Math.sin(angle) * weapon.reach,
     });
   }
+  // Midpoint of the outer edge along the swing's centerline.
+  const start = points[1 + Math.floor(segments / 2)];
+  const end = points[1 + Math.ceil(segments / 2)];
+  const apex = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
   // The two box axes reject distant bodies first. The rest are fan edge normals.
   const axes = [{ x: 1, y: 0 }, { x: 0, y: 1 }];
   for (let i = 0; i < points.length; i++) {
@@ -74,7 +93,7 @@ function makeShape(weapon, octant) {
       max: Math.max(...projections),
     };
   });
-  return bounds;
+  return { points, bounds, apex };
 }
 const shapes = new Map(
   Object.entries(MELEE_WEAPONS).map(([kind, weapon]) => [
@@ -83,14 +102,27 @@ const shapes = new Map(
   ]),
 );
 
+/** @param {string} kind @param {number} octant @returns {ReadonlyArray<{x:number,y:number}>} */
+export function swingOutline(kind, octant) {
+  return shapes.get(kind)?.[octant]?.points ?? [];
+}
+
+/** @param {Swing} swing */
+export function swingApex(swing) {
+  return shapes.get(swing.kind)?.[swing.octant]?.apex;
+}
+
+/** @param {Player} player */
+export function hurtboxHalfSize(player) {
+  return (player.size ?? PLAYER_SIZE) / 2 + HURTBOX_PADDING;
+}
+
 /** @param {World} world @param {Player} player @param {Player} target @param {string} kind @param {number} octant */
 function hits(world, player, target, kind, octant) {
   if (player.z !== target.z) return false;
   const x = target.x - player.x, y = target.y - player.y;
-  const distance = Math.hypot(x, y);
-  if (distance > MELEE_RANGE + 1e-9) return false;
-  const half = (target.size ?? PLAYER_SIZE) / 2;
-  const bounds = shapes.get(kind)?.[octant];
+  const half = hurtboxHalfSize(target);
+  const bounds = shapes.get(kind)?.[octant]?.bounds;
   if (
     !bounds || bounds.some((axis) => {
       const center = x * axis.x + y * axis.y;
@@ -98,6 +130,7 @@ function hits(world, player, target, kind, octant) {
       return center + radius < axis.min || center - radius > axis.max;
     })
   ) return false;
+  const distance = Math.hypot(x, y);
   return distance === 0 || !wallHit(world, {
     x: player.x,
     y: player.y,
@@ -123,14 +156,15 @@ export function meleeActionLocked(world, player) {
   return Boolean(swing && swingLocked(swing, world.tick));
 }
 
-/** @type {WeakMap<Player,{preparedUntil:number,swing:Swing|null,manual:boolean}>} */
+/** @typedef {"auto"|"manual"|"timed"} SwingMode */
+/** @type {WeakMap<Player,{preparation:{startTick:number,until:number}|null,swing:Swing|null,mode:SwingMode}>} */
 const actions = new WeakMap();
 
 /** @param {Player} player */
 function stateOf(player) {
   let state = actions.get(player);
   if (!state) {
-    state = { preparedUntil: 0, swing: null, manual: false };
+    state = { preparation: null, swing: null, mode: "auto" };
     actions.set(player, state);
   }
   return state;
@@ -150,25 +184,36 @@ export function prepareSwing(world, player) {
   if (!readyWeapon(world, player) || meleeActionLocked(world, player)) {
     return { ok: false };
   }
-  stateOf(player).preparedUntil = world.tick + 10;
+  const state = stateOf(player);
+  if (!state.preparation || state.preparation.until <= world.tick) {
+    state.preparation = { startTick: world.tick, until: world.tick + 10 };
+  } else {
+    state.preparation.until = world.tick + 10;
+  }
   return { ok: true };
 }
 
 /** @param {Player} player */
 export function cancelPreparation(player) {
   const state = actions.get(player);
-  if (state) state.preparedUntil = 0;
+  if (state) state.preparation = null;
   return { ok: true };
 }
 
-/** @param {World} world @param {Player} player @param {string} kind @param {number} octant @param {boolean} [manual] */
-function startSwing(world, player, kind, octant, manual = false) {
+/** @param {World} world @param {Player} player @param {string} kind @param {number} octant @param {SwingMode} [mode] */
+function startSwing(world, player, kind, octant, mode = "auto") {
   const state = stateOf(player);
   if (meleeActionLocked(world, player)) {
     return { ok: false, reason: "recovering" };
   }
-  state.swing = { id: player.id, kind, startTick: world.tick, octant };
-  state.manual = manual;
+  state.swing = {
+    id: player.id,
+    kind,
+    startTick: world.tick,
+    octant,
+    ...(mode === "timed" ? { timed: true } : {}),
+  };
+  state.mode = mode;
   const facing = OCTANT_DIRECTIONS[octant];
   player.facing = facing;
   if (facing.x) player.facingLeft = facing.x < 0;
@@ -177,8 +222,8 @@ function startSwing(world, player, kind, octant, manual = false) {
 
 /** @param {World} world @param {Player} player @param {number|null} octant */
 export function releaseSwing(world, player, octant) {
-  const state = stateOf(player);
-  if (state.preparedUntil <= world.tick) return { ok: false };
+  const preparation = actions.get(player)?.preparation;
+  if (!preparation || preparation.until <= world.tick) return { ok: false };
   cancelPreparation(player);
   const kind = readyWeapon(world, player);
   if (!kind) return { ok: false };
@@ -188,7 +233,7 @@ export function releaseSwing(world, player, octant) {
     player,
     kind,
     octant ?? swingOctant(facing.x, facing.y),
-    true,
+    timedMeleeRelease(world.tick - preparation.startTick) ? "timed" : "manual",
   );
 }
 
@@ -203,7 +248,6 @@ function nearestOctant(world, player, monsters, kind) {
     const x = target.x - player.x, y = target.y - player.y;
     if (target.z !== player.z) continue;
     const squared = x * x + y * y;
-    if (squared > MELEE_RANGE ** 2 + 1e-9) continue;
     if (squared > best || (squared === best && id && target.id >= id)) continue;
     const direction = swingOctant(x, y);
     if (!hits(world, player, target, kind, direction)) continue;
@@ -235,26 +279,54 @@ function resetMelee(player) {
   actions.delete(player);
 }
 
-/** @param {World} world */
-export function stepMelee(world) {
+/** @param {World} world @param {boolean} [combatAudio] */
+export function stepMelee(world, combatAudio = false) {
   const entities = Object.values(world.players);
   const monsters = entities.filter((player) => player.monster);
   /** @type {Map<Player,number>} */
   const damage = new Map();
+  /** @type {Map<Player,{x:number,y:number}>} */
+  const knockbacks = new Map();
   for (const player of entities) {
     if (player.health === 0) continue;
     const state = actions.get(player);
     const swing = state?.swing;
     if (state && swing) {
       const weapon = MELEE_WEAPONS[swing.kind];
+      if (combatAudio && world.tick === swing.startTick + SWING_START_DELAY) {
+        recordEntitySound(world, player, ["sword-swing"], true);
+      }
       if (world.tick === swing.startTick + weapon.windup) {
+        const amount = weapon.damage + (swing.timed ? 1 : 0);
+        let landed = false;
         for (const target of entities) {
           if (
-            canHit(player, target, state.manual) &&
+            canHit(player, target, state.mode !== "auto") &&
             hits(world, player, target, swing.kind, swing.octant)
           ) {
-            damage.set(target, (damage.get(target) ?? 0) + weapon.damage);
+            damage.set(target, (damage.get(target) ?? 0) + amount);
+            landed = true;
+            if (swing.timed && !knockbacks.has(target)) {
+              const x = target.x - player.x;
+              const y = target.y - player.y;
+              knockbacks.set(
+                target,
+                x || y ? { x, y } : OCTANT_DIRECTIONS[swing.octant],
+              );
+            }
           }
+        }
+        if (landed) {
+          player.attackHitTick = world.tick;
+          if (swing.timed) player.critTick = world.tick;
+        }
+        if (combatAudio && landed) {
+          recordEntitySound(
+            world,
+            player,
+            swing.timed ? ["sword-hit", "timed"] : ["sword-hit"],
+            true,
+          );
         }
       }
       if (swingLocked(swing, world.tick)) continue;
@@ -263,11 +335,11 @@ export function stepMelee(world) {
     if (player.npc) continue;
     const kind = readyWeapon(world, player);
     if (!kind) {
-      if (state) state.preparedUntil = 0;
+      if (state) state.preparation = null;
       continue;
     }
     if (
-      (state?.preparedUntil ?? 0) > world.tick || world.tick % 2 ||
+      (state?.preparation?.until ?? 0) > world.tick || world.tick % 2 ||
       !MELEE_WEAPONS[kind].auto
     ) continue;
     const octant = nearestOctant(world, player, monsters, kind);
@@ -278,11 +350,23 @@ export function stepMelee(world) {
   for (const [target, amount] of damage) {
     target.health = Math.max(0, (target.health ?? 0) - amount);
     target.hitTick = world.tick;
+    if (combatAudio) {
+      const cue = target.monster
+        ? `${target.monster}-${target.health ? "hurt" : "death"}`
+        : "dwarf-hurt";
+      recordEntitySound(world, target, [cue], !target.monster);
+    }
     if (target.health === 0) {
       target.vx = target.vy = 0;
       target.move = null;
       resetMelee(target);
     }
+  }
+  for (const [target, direction] of knockbacks) {
+    if (target.health) target.stunUntil = world.tick + CRIT_STUN_TICKS;
+    const scale = CRIT_KNOCKBACK_DISTANCE /
+      Math.hypot(direction.x, direction.y);
+    displaceEntity(world, target, direction.x * scale, direction.y * scale);
   }
   return damage.size > 0;
 }
