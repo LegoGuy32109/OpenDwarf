@@ -10,6 +10,13 @@ import { removePlayer, TICK_MS } from "./world.js";
 /** @typedef {{id:string,startTick:number,octant:number,kind:string}} Swing */
 /** @typedef {{reach:number,arc:number,windup:number,active:number,recovery:number,damage:number,auto:boolean}} Weapon */
 
+export const MELEE_RANGE = 1;
+export const ENCOUNTER_HEALTH = 6;
+export const ENEMY_WEAPONS = /** @type {const} */ ({
+  skeleton: "skeleton swipe",
+  zombie: "zombie slam",
+});
+
 export const SWING_FRAMES = 8;
 export const SWING_FRAME_TICKS = 50 / TICK_MS;
 export const SWING_START_DELAY = 1;
@@ -23,6 +30,24 @@ export const MELEE_WEAPONS = Object.freeze({
     windup: SWING_START_DELAY + SWING_ANIMATION_TICKS / 2,
     active: 1,
     recovery: 500 / TICK_MS,
+    damage: 1,
+    auto: true,
+  },
+  [ENEMY_WEAPONS.skeleton]: {
+    reach: MELEE_RANGE,
+    arc: 76,
+    windup: 9,
+    active: 1,
+    recovery: 13,
+    damage: 1,
+    auto: true,
+  },
+  [ENEMY_WEAPONS.zombie]: {
+    reach: MELEE_RANGE,
+    arc: 76,
+    windup: 13,
+    active: 1,
+    recovery: 18,
     damage: 1,
     auto: true,
   },
@@ -85,6 +110,8 @@ const shapes = new Map(
 function hits(world, player, target, kind, octant) {
   if (player.z !== target.z) return false;
   const x = target.x - player.x, y = target.y - player.y;
+  const distance = Math.hypot(x, y);
+  if (distance > MELEE_RANGE + 1e-9) return false;
   const half = (target.size ?? PLAYER_SIZE) / 2;
   const bounds = shapes.get(kind)?.[octant];
   if (
@@ -94,7 +121,6 @@ function hits(world, player, target, kind, octant) {
       return center + radius < axis.min || center - radius > axis.max;
     })
   ) return false;
-  const distance = Math.hypot(x, y);
   return distance === 0 || !wallHit(world, {
     x: player.x,
     y: player.y,
@@ -106,7 +132,11 @@ function hits(world, player, target, kind, octant) {
 
 /** @param {Swing} swing */
 export function swingRecoveryStart(swing) {
-  return swing.startTick + SWING_START_DELAY + SWING_ANIMATION_TICKS;
+  const weapon = MELEE_WEAPONS[swing.kind];
+  return swing.startTick +
+    (swing.kind === STONE_SWORD
+      ? SWING_START_DELAY + SWING_ANIMATION_TICKS
+      : weapon.windup + weapon.active);
 }
 
 /** @param {Swing} swing @param {number} tick */
@@ -197,11 +227,8 @@ function nearestOctant(world, player, monsters, kind) {
     if (!world.players[target.id]) continue;
     const x = target.x - player.x, y = target.y - player.y;
     if (target.z !== player.z) continue;
-    const half = (target.size ?? PLAYER_SIZE) / 2;
-    const dx = Math.max(0, Math.abs(x) - half),
-      dy = Math.max(0, Math.abs(y) - half);
-    if (dx * dx + dy * dy > MELEE_WEAPONS[kind].reach ** 2) continue;
     const squared = x * x + y * y;
+    if (squared > MELEE_RANGE ** 2 + 1e-9) continue;
     if (squared > best || (squared === best && id && target.id >= id)) continue;
     const direction = swingOctant(x, y);
     if (!hits(world, player, target, kind, direction)) continue;
@@ -210,6 +237,39 @@ function nearestOctant(world, player, monsters, kind) {
     octant = direction;
   }
   return octant;
+}
+
+/** @param {World} world @param {Player} enemy @param {Player} target */
+export function startEnemySwing(world, enemy, target) {
+  if (!enemy.monster) return false;
+  const kind = ENEMY_WEAPONS[enemy.monster];
+  const octant = swingOctant(target.x - enemy.x, target.y - enemy.y);
+  return hits(world, enemy, target, kind, octant) &&
+    startSwing(world, enemy, kind, octant).ok;
+}
+
+/** Resolve one committed enemy strike. @param {World} world @param {Player} enemy @param {Player|undefined} target */
+export function stepEnemySwing(world, enemy, target) {
+  const state = actions.get(enemy);
+  const swing = state?.swing;
+  if (!state || !swing) return false;
+  if (!swingLocked(swing, world.tick)) {
+    state.swing = null;
+    return false;
+  }
+  const weapon = MELEE_WEAPONS[swing.kind];
+  if (
+    !target?.health || world.tick !== swing.startTick + weapon.windup ||
+    !hits(world, enemy, target, swing.kind, swing.octant)
+  ) return false;
+  target.health = Math.max(0, target.health - weapon.damage);
+  target.hitTick = world.tick;
+  return true;
+}
+
+/** @param {Player} player */
+export function resetMelee(player) {
+  actions.delete(player);
 }
 
 /** @param {World} world @param {Iterable<Player>} actors */

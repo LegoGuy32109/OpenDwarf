@@ -3,6 +3,7 @@
 import { PLAY_Z, SPAWN_FLOOR } from "./single-plane.js";
 import { worldBuilder } from "./world-builder.js";
 import { isCaveTile, WORLD_SEED } from "./generation.js";
+import { ENCOUNTER_ROOMS } from "./encounter-rooms.js";
 import { OPEN, STONE, WORLD_TOP } from "./terrain.js";
 import {
   COAL,
@@ -87,7 +88,7 @@ export function authoredRecipe(edge = 16, options = {}) {
   }
   return b.definition();
 }
-/** The spawn room's local terrain and session contributions. @param {number} [seed] @param {{npc?:boolean}} [options] */
+/** The spawn room's local terrain and session contributions. @param {number} [seed] @param {{npc?:boolean,encounters?:boolean}} [options] */
 export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
   const b = worldBuilder().planar().bounds(bounds(32)).seed(seed).generator(
     "caves",
@@ -160,6 +161,24 @@ export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
     { minX: 20, maxX: 27, minY: 12, maxY: 12, minZ: PLAY_Z, maxZ: PLAY_Z },
     OPEN,
   );
+  if (options.encounters) {
+    for (
+      const { minX, maxX, minY, maxY, doorX, doorY } of Object.values(
+        ENCOUNTER_ROOMS,
+      )
+    ) {
+      b.fill({
+        minX: minX - 1,
+        maxX: maxX + 1,
+        minY: Math.min(minY - 1, doorY),
+        maxY: Math.max(maxY + 1, doorY),
+        minZ: PLAY_Z,
+        maxZ: PLAY_Z,
+      }, STONE);
+      b.fill({ minX, maxX, minY, maxY, minZ: PLAY_Z, maxZ: PLAY_Z }, OPEN);
+      b.tile({ x: doorX, y: doorY, z: PLAY_Z }, OPEN);
+    }
+  }
   for (
     const [x, y, m] of [
       [22, 11, COAL],

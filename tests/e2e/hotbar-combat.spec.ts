@@ -160,3 +160,42 @@ test("the action key stays disarmed in recovery and works on a fresh press after
   await page.keyboard.press("Space");
   await waitFor(page, async () => Boolean(await swing()));
 });
+
+test("a guest sees the skeleton wind up and receives host-owned damage", async ({ page: host, context }) => {
+  await openWorld(host, "/?harness=1&combat=1&encounters=1&layout=room");
+  await ready(host);
+  const session = await readWorld(host, (w) => w.scene.sessionId);
+  const guest = await context.newPage();
+  await openWorld(guest, `/join/${session}?harness=1`);
+  await ready(guest);
+  await waitFor(
+    guest,
+    () =>
+      readWorld(guest, (w) =>
+        w.scene.localId.startsWith("peer-") &&
+        w.scene.world.players[w.scene.localId]?.health === 6),
+  );
+  const id = await readWorld(guest, (w) => w.scene.localId);
+  await placePlayer(host, 21.75, 8, 1, id);
+  await waitFor(
+    guest,
+    () =>
+      readWorld(
+        guest,
+        (w) =>
+          w.scene.swings?.some((entry) => entry.id === "monster-skeleton") ===
+            true,
+      ),
+  );
+  await waitFor(
+    guest,
+    () =>
+      readWorld(
+        guest,
+        (w) => w.scene.world.players[w.scene.localId]?.health === 5,
+      ),
+  );
+  expect(
+    await readWorld(host, (w, who) => w.scene.world.players[who]?.health, id),
+  ).toBe(5);
+});

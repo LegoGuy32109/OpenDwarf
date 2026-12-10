@@ -111,13 +111,9 @@ export function encodeMotionPlayers(players) {
       ...(value.viewMotion ? { viewMotion: value.viewMotion } : {}),
       ...(value.npc !== undefined ? { npc: value.npc } : {}),
       ...(value.role !== undefined ? { role: value.role } : {}),
-      ...(value.monster
-        ? {
-          monster: value.monster,
-          health: value.health,
-          ...(value.hitTick === undefined ? {} : { hitTick: value.hitTick }),
-        }
-        : {}),
+      ...(value.monster ? { monster: value.monster } : {}),
+      ...(value.health === undefined ? {} : { health: value.health }),
+      ...(value.hitTick === undefined ? {} : { hitTick: value.hitTick }),
       ...(value.free !== undefined ? { free: value.free } : {}),
       ...(value.size !== undefined ? { size: value.size } : {}),
       ...(value.vx !== undefined ? { vx: value.vx } : {}),

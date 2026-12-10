@@ -1,6 +1,8 @@
 // @ts-check
 // Authoritative fixed ticks. No DOM, networking, scheduling, or renderer.
 import { acceptMoveIntent } from "./protocol.js";
+import { createEncounterAI } from "./encounter-ai.js";
+import { ENCOUNTER_ROOMS } from "./encounter-rooms.js";
 import { buildWorld } from "./world-builder.js";
 import {
   addPlayer,
@@ -42,10 +44,12 @@ import {
 } from "./hotbar.js";
 import {
   cancelPreparation,
+  ENCOUNTER_HEALTH,
   meleeActionLocked,
   MONSTER_HEALTH,
   prepareSwing,
   releaseSwing,
+  resetMelee,
   stepMelee,
 } from "./melee.js";
 
@@ -126,12 +130,15 @@ export function registerWorldBehavior(id, factory) {
   }
   behaviors.set(id, factory);
 }
-/** @param {WorldDefinition} definition @param {{random?:()=>number,onPickup?:import('./items.js').AutoPickup,combat?:boolean,onCombatChange?:()=>void}} [options] */
+/** @param {WorldDefinition} definition @param {{random?:()=>number,onPickup?:import('./items.js').AutoPickup,combat?:boolean,encounters?:boolean,onCombatChange?:()=>void}} [options] */
 export function createSimulation(definition, options = {}) {
   const built = buildWorld(definition);
   const { world } = built;
   definition = built.definition;
   const combat = options.combat === true && world.planeZ !== undefined;
+  const encounterCombat = combat && options.encounters === true;
+  /** @type {Array<()=>boolean>} */
+  const enemies = [];
   if (combat) {
     const x = world.floorStyle === "spawn-room" ? 23 : 9;
     const y = world.floorStyle === "spawn-room" ? 12 : 7;
@@ -139,15 +146,19 @@ export function createSimulation(definition, options = {}) {
       const [offset, monster]
         of /** @type {const} */ ([[0, "zombie"], [1, "skeleton"]])
     ) {
+      const room = encounterCombat && world.floorStyle === "spawn-room"
+        ? ENCOUNTER_ROOMS[monster]
+        : null;
       const player = enableLocomotion(addPlayer(world, `monster-${monster}`, {
-        x: x + offset,
-        y,
+        x: room?.x ?? x + offset,
+        y: room?.y ?? y,
         z: world.planeZ ?? 1,
       }));
       player.npc = true;
       player.name = monster === "zombie" ? "Zombie" : "Skeleton";
       player.monster = monster;
       player.health = MONSTER_HEALTH[monster];
+      if (room) enemies.push(createEncounterAI(world, player, room));
     }
   }
   const conversations = createConversations(world, options.random);
@@ -346,6 +357,7 @@ export function createSimulation(definition, options = {}) {
       const p = enableLocomotion(addPlayer(world, id, built.spawn()));
       p.npc = false;
       if (combat) startHotbar(p);
+      if (enemies.length) p.health = ENCOUNTER_HEALTH;
       actor(id);
       return p;
     },
@@ -417,13 +429,26 @@ export function createSimulation(definition, options = {}) {
           );
         }
         stepMining(world, sees);
-        if (
-          combat && stepMelee(
-            world,
-            [...actors.keys()].flatMap((id) => world.players[id] ?? []),
-          )
-        ) {
-          options.onCombatChange?.();
+        if (combat) {
+          const players = [...actors.keys()].flatMap((id) =>
+            world.players[id] ?? []
+          );
+          let changed = stepMelee(world, players);
+          for (const step of enemies) if (step()) changed = true;
+          for (const player of players) {
+            if (player.health !== 0) continue;
+            Object.assign(player, built.spawn(), {
+              health: ENCOUNTER_HEALTH,
+              move: null,
+            });
+            enableLocomotion(player);
+            resetMelee(player);
+            cancelMining(world, player.id);
+            const state = actor(player.id);
+            state.visibility.sample = "";
+            state.direction = { x: 0, y: 0 };
+          }
+          if (changed) options.onCombatChange?.();
         }
         stepThrows(world);
         if (world.planeZ !== undefined) {

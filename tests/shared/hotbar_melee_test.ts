@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { inventoryOf } from "../../src/shared/items.js";
 import { heldItem } from "../../src/shared/mining.js";
 import {
+  ENCOUNTER_HEALTH,
+  ENEMY_WEAPONS,
   MELEE_WEAPONS,
   SWING_ANIMATION_TICKS,
   swingEntries,
@@ -9,7 +11,7 @@ import {
 } from "../../src/shared/melee.js";
 import { createSimulation } from "../../src/shared/simulation.js";
 import { STONE, writeTile } from "../../src/shared/terrain.js";
-import { authoredRecipe } from "../../src/shared/world-recipes.js";
+import { authoredRecipe, roomRecipe } from "../../src/shared/world-recipes.js";
 
 function encounter() {
   const sim = createSimulation(authoredRecipe(16), { combat: true });
@@ -71,7 +73,7 @@ test("melee respects walls, facing, and friendly players", () => {
   const { sim, player, zombie, skeleton } = encounter();
   const friend = sim.join("friend");
   Object.assign(player, { x: 7.4, y: 7 });
-  Object.assign(zombie, { x: 8.53, y: 7 });
+  Object.assign(zombie, { x: 8.28, y: 7 });
   Object.assign(skeleton, { x: 6.45, y: 7 });
   Object.assign(friend, { x: 7.8, y: 7.24 });
   writeTile(sim.world, 8, 7, 1, STONE);
@@ -111,4 +113,55 @@ test("action presses are discarded through the full recovery even after changing
   sim.advanceTicks();
   expect(results).toEqual([false, true]);
   expect(swingEntries(sim.world)).toEqual([]);
+});
+
+test("a target whose body overlaps the sword still needs its center within five feet", () => {
+  const { sim, player, zombie } = encounter();
+  const windup = MELEE_WEAPONS["stone sword"].windup;
+  sim.enqueue(player.id, { type: "hotbar-select", slot: 0 });
+  sim.advanceTicks(11);
+  Object.assign(zombie, { x: player.x + 1.05, y: player.y });
+  sim.enqueue(player.id, { type: "sword-prepare" });
+  sim.enqueue(player.id, { type: "sword-release", octant: 0 });
+  sim.advanceTicks(windup + 1);
+  expect(zombie.health).toBe(3);
+  sim.advanceTicks(20);
+  Object.assign(zombie, { x: player.x + 0.7, y: player.y - 0.7 });
+  sim.enqueue(player.id, { type: "sword-prepare" });
+  sim.enqueue(player.id, { type: "sword-release", octant: 7 });
+  sim.advanceTicks(windup + 1);
+  expect(zombie.health).toBe(2);
+});
+
+test("the skeleton pursues, plants for its tell, misses a retreat, then hits and respawns a defeated dwarf", () => {
+  const sim = createSimulation(roomRecipe(1, { encounters: true }), {
+    combat: true,
+    encounters: true,
+  });
+  const player = sim.join("dwarf");
+  const skeleton = sim.world.players["monster-skeleton"];
+  const zombie = sim.world.players["monster-zombie"];
+  Object.assign(player, { x: 21.5, y: 8 });
+  sim.advanceTicks(10);
+  expect(skeleton.x).toBeLessThan(24);
+  expect(zombie.x).toBe(25);
+  let swing = swingEntries(sim.world).find((entry) => entry.id === skeleton.id);
+  for (let attempts = 0; attempts < 50 && !swing; attempts++) {
+    sim.advanceTicks();
+    swing = swingEntries(sim.world).find((entry) => entry.id === skeleton.id);
+  }
+  if (!swing) throw new Error("Skeleton did not attack");
+  expect(swing.kind).toBe(ENEMY_WEAPONS.skeleton);
+  const planted = skeleton.x;
+  Object.assign(player, { x: 21, y: 9 });
+  sim.advanceTicks(
+    swing.startTick + MELEE_WEAPONS[swing.kind].windup - sim.world.tick,
+  );
+  expect(skeleton.x).toBe(planted);
+  expect(player.health).toBe(ENCOUNTER_HEALTH);
+  // A stationary target in reach gets hit on the next committed strike.
+  Object.assign(player, { x: planted - 0.75, y: 8, health: 1 });
+  sim.advanceTicks(30);
+  expect(player.x).toBeLessThan(20);
+  expect(player.health).toBe(ENCOUNTER_HEALTH);
 });

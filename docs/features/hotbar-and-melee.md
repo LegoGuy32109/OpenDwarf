@@ -1,8 +1,8 @@
 # Hotbar and melee
 
 The first sword and belt are available in the `simple` preview. The normal
-spawn room has a stationary zombie and skeleton in its east corridor. Browser
-harness worlds opt in with `?harness=1&combat=1`.
+world has an encounter chamber on either side of the east corridor. Browser
+harness worlds opt in with `?harness=1&combat=1&encounters=1&layout=room`.
 
 ## Agreed controls
 
@@ -82,7 +82,7 @@ playing the prototype.
 
 | Stone sword parameter        | First value                                                                  |
 | ---------------------------- | ---------------------------------------------------------------------------- |
-| Reach from the player center | 0.95 tiles                                                                   |
+| Reach from the player center | 1 tile to the target center, with a 0.95-tile arc                            |
 | Total arc width              | 100°                                                                         |
 | Wind-up                      | 5 ticks (250 ms)                                                             |
 | Active hit                   | 1 tick (50 ms)                                                               |
@@ -107,8 +107,8 @@ the arc anchored to the player's position on the hit tick.
 
 Use test encounters with a 3-health zombie and a 2-health skeleton as
 starting values. Show hit feedback on each damaged monster and remove it when
-health reaches zero. Use stationary monsters or scripted movement fixtures to
-test combat. Enemy AI, damage to players, and loot are outside this pass.
+health reaches zero. Stationary monsters and scripted movement remain
+available in the test harness.
 
 ## Host and multiplayer
 
@@ -179,13 +179,28 @@ aseprite -b public/assets/zombie.ase --color-mode rgb \
   --sheet-type vertical --sheet public/assets/monsters.png
 ```
 
+## Encounter playtest
+
+Head east from the spawn room. Take the first opening north for the skeleton
+and the next opening south for the zombie. Each pursues within its own chamber
+and returns home when it loses sight of a target. Vision is 12 tiles (60 ft).
+The skeleton walks at 1 tile/s and the zombie at two-thirds of a tile/s.
+
+Both enemies stop to wind up and show an amber tell. The skeleton strikes
+after 450 ms and the zombie after 650 ms. A strike checks the chosen player
+when it lands and reaches at most 1 tile from center to center. Sword attacks
+use the same cap, with the existing arc and body intersection. Testing starts
+at 6 HP. Each landed enemy strike costs 1 HP, and a defeat returns the dwarf
+to spawn with full health and the same inventory.
+
 ## Sword streaks
 
 `public/assets/sword-swing-cardinal.ase` and
 `public/assets/sword-swing-diagonal.ase` each store eight white frames in a
 16×16 tile. The cardinal source faces east and the diagonal source faces
 northeast. The renderer rotates and offsets them around the dwarf for all
-eight octants. The default tint is `#6d1c1c` from the playground.
+eight octants. The renderer scales each streak and its offset to 90% around
+the dwarf’s center. The default tint is `#6d1c1c` from the playground.
 
 The right-handed wipe travels counterclockwise. Add `?swing=left` to play the
 left-handed wipe in reverse. Handedness changes the visual on that client.

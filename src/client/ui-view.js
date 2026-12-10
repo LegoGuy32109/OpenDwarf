@@ -7,6 +7,7 @@
  * the game to them.
  */
 
+import { ENCOUNTER_HEALTH } from "../shared/melee.js";
 import { TEXT_SIZES } from "../shared/chat.js";
 import { VOICES_LEVELS } from "./chatter.js";
 import { MUSIC_LEVELS } from "./music.js";
@@ -84,6 +85,7 @@ function uiView(ctx) {
   const notice = scene.notice && now < scene.notice.until
     ? scene.notice.text
     : scene.status;
+  const health = scene.world.players[scene.localId]?.health;
   const players =
     Object.values(scene.world.players).filter((player) =>
       !player.npc && player.id !== "npc-corner"
@@ -97,7 +99,9 @@ function uiView(ctx) {
     dpr: globalThis.devicePixelRatio || 1,
     touch,
     loading: scene.loading,
-    status: notice.slice(0, 75),
+    status: health === undefined
+      ? notice.slice(0, 75)
+      : `HP ${health}/${ENCOUNTER_HEALTH}  ${notice.slice(0, 75)}`,
     displayStatus: scene.displayStatus,
     update: ui.updateAvailable
       ? "A newer version is available. Reload to update; guests will rejoin."

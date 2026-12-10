@@ -53,10 +53,11 @@ export async function startApp(startup = {}) {
           .__worldDefinition
         : undefined);
     const seed = worldSeedFromParams(params);
+    const encounters = !params.has("harness") || params.has("encounters");
     ctx.simulation = createSimulation(
       setup ??
         (scene.layout === "room"
-          ? roomRecipe(seed)
+          ? roomRecipe(seed, { encounters })
           : authoredRecipe(params.get("world") === "32" ? 32 : 16, {
             npc: false,
             generator: true,
@@ -64,6 +65,7 @@ export async function startApp(startup = {}) {
           })),
       {
         combat: !params.has("harness") || params.has("combat"),
+        encounters,
         onCombatChange: () => ctx.host?.publish(),
         onPickup(id, tile, kind, count) {
           const line = pickupLine(kind, count);

@@ -84,6 +84,8 @@ const UV_QUARTER_TURNS = [
 const SWING_TINT = [109 / 255, 28 / 255, 28 / 255];
 /** @type {[number,number,number]} A dark shade from the stone atlas, #595147. */
 const RECOVERY_TINT = [89 / 255, 81 / 255, 71 / 255];
+const STREAK_SCALE = 0.9;
+
 const FLOATS_PER_QUAD = 48;
 /** @type {[number,number,number,number]} */
 const WHITE = [1, 1, 1, 1];
@@ -953,9 +955,15 @@ export async function createRenderer(canvas, options = {}) {
       const depthTint = scene.world.planeZ === undefined && pos.z < scene.viewZ
         ? DEPTH_TINTS[Math.min(scene.viewZ - Math.floor(pos.z), 5)]
         : [1, 1, 1];
-      const sinceHit = scene.world.tick + alpha - (player.hitTick ?? -Infinity);
+      const tick = scene.world.tick + alpha;
+      const sinceHit = tick - (player.hitTick ?? -Infinity);
+      const enemyWindup = player.monster && swing &&
+        tick >= swing.startTick &&
+        tick < swing.startTick + MELEE_WEAPONS[swing.kind].windup;
       const tint = sinceHit >= 0 && sinceHit < 3
         ? [1, 0.47, 0.38]
+        : enemyWindup
+        ? [1, 0.8, 0.45]
         : player.role === "trader"
         ? depthTint.map((channel, i) => channel * TRADER_TINT[i])
         : depthTint;
@@ -971,8 +979,20 @@ export async function createRenderer(canvas, options = {}) {
         /** @type {[number,number,number,number]} */ (uv),
         /** @type {[number,number,number,number]} */ ([...tint, visible]),
       );
-      if (swing) {
-        const tick = scene.world.tick + alpha;
+      if (enemyWindup) {
+        // A stationary, bright tell stays distinct from the red damage flash.
+        quad(
+          textures.white,
+          false,
+          x + TILE * 0.46,
+          y - TILE * 0.12,
+          TILE * 0.08,
+          TILE * 0.15,
+          [0, 0, 1, 1],
+          [1, 0.8, 0.45, visible],
+        );
+      }
+      if (swing && !player.monster) {
         const elapsed = tick - swingRecoveryStart(swing);
         const recovery = MELEE_WEAPONS[swing.kind].recovery;
         if (elapsed >= 0 && elapsed < recovery) {
@@ -1033,10 +1053,10 @@ export async function createRenderer(canvas, options = {}) {
     quad(
       textures.swordSwings,
       false,
-      x + dx * TILE / 16,
-      y + dy * TILE / 16,
-      TILE,
-      TILE,
+      x + dx * STREAK_SCALE * TILE / 16,
+      y + dy * STREAK_SCALE * TILE / 16,
+      TILE * STREAK_SCALE,
+      TILE * STREAK_SCALE,
       [
         column / SWING_FRAMES,
         diagonal / 2,
