@@ -23,6 +23,44 @@ export function layoutSprint(ctx, x, y, size, touch) {
   return rect;
 }
 
+/** @param {LayoutContext} ctx @param {import('./ui-types.js').Rect} bag @param {number} limit */
+export function layoutHotbar(ctx, bag, limit) {
+  const bar = ctx.view.hotbar;
+  if (!bar?.slots.length) return [];
+  const { s, touch, add, box } = ctx;
+  const gap = 4 * s;
+  const edge = bag.x - 12 * s;
+  const size = Math.min(
+    44 * s,
+    bag.h,
+    (edge - limit - gap * (bar.slots.length - 1)) / bar.slots.length,
+  );
+  if (size <= 0) return [];
+  const x = edge - bar.slots.length * size - (bar.slots.length - 1) * gap;
+  return bar.slots.map((slot, index) => {
+    const rect = box(
+      x + index * (size + gap),
+      bag.y + bag.h - size,
+      size,
+      size,
+    );
+    const on = index === bar.selected;
+    add({
+      id: `hotbar:${index}`,
+      kind: "hotbar",
+      rect,
+      hit: true,
+      act: "down",
+      item: slot.item ?? undefined,
+      text: touch ? undefined : String(index + 1),
+      dim: !slot.available,
+      on,
+      fill: on ? bar.progress ?? undefined : undefined,
+    });
+    return rect;
+  });
+}
+
 /** One low movement stick and an independent equipped-item control. @param {LayoutContext} ctx */
 export function layoutControls(ctx) {
   const {
@@ -88,7 +126,7 @@ export function layoutControls(ctx) {
     act: "down",
     cx: actionX + actionW / 2,
     cy: regionY + regionH / 2,
-    r: Math.min(actionW, regionH) / 2,
+    r: radius,
   });
   /** @param {string} id @param {number} x @param {number} y @param {number} size @param {Partial<UiElement>} extra */
   function button(id, x, y, size, extra) {
@@ -114,7 +152,10 @@ export function layoutControls(ctx) {
     itemSize,
     itemSize,
   );
-  controlRects.push(itemRect);
+  controlRects.push(
+    itemRect,
+    ...layoutHotbar(ctx, itemRect, left + gutter + small + gap),
+  );
   add({
     id: "btn:bag",
     kind: "icon",

@@ -1,15 +1,17 @@
 # Placing stone
 
-Stone placement is disabled in play. Stone still works as a throwable item.
-A tap with stone equipped can pick up dropped items or interact with an NPC.
-The host refuses a `place` packet with `stone placement disabled`, without
-spending an item or writing terrain.
-
-The checks below describe the retained `placeStone` helper for future work.
+With stone equipped, IJKL shows the grid-snapped square and previews the
+block at 50% opacity on an eligible tile. Press Space to place one stone
+at that target. A neutral press uses the facing tile.
+On touch, hold and drag the action control to see the square and preview.
+Lift to place one stone. Returning an aimed drag to center cancels placement.
+An NPC or pickup interaction can consume the initial press.
+Stone uses placement. Coins remain throwable.
 
 ## Rules
 
-`placeStone` in `src/shared/placing.js` is the one check. The helper rejects, in this order:
+`placeStone` in `src/shared/placing.js` validates each request on the host
+before spending a stone. The client uses the same checks for the preview.
 
 | Reason                    | Case                                                                                           |
 | ------------------------- | ---------------------------------------------------------------------------------------------- |

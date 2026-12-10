@@ -13,7 +13,7 @@ const CLOCK_WINDOW_MS = 2000;
 export function createPresentation() {
   /** @type {Map<string,{position:Tile,tick:number,time?:number}>} */
   const entries = new Map();
-  /** @type {Map<string,{tick:number,position:Tile}[]>} */
+  /** @type {Map<string,{tick:number,position:Tile,defeated:boolean}[]>} */
   const samples = new Map();
   /** @type {Map<string,{player:Player,position:Tile,opacity:number,from:number,to:number,started:number,sample:string,lastSeen:number}>} */
   const sight = new Map();
@@ -36,10 +36,17 @@ export function createPresentation() {
     offsets.push({ time: now, offset });
     while (now - offsets[0].time > CLOCK_WINDOW_MS) offsets.shift();
     clockBase = offsets[0].offset;
-    const list = samples.get(player.id) ?? [];
-    if (list.length && tick <= list[list.length - 1].tick) return;
+    const defeated = player.health === 0;
+    let list = samples.get(player.id) ?? [];
+    const previous = list.at(-1);
+    if (previous && tick <= previous.tick) return;
+    if (previous && previous.defeated !== defeated) {
+      list = [];
+      entries.delete(player.id);
+    }
     list.push({
       tick,
+      defeated,
       position: player.move
         ? renderPosition(player, tick)
         : { x: player.x, y: player.y, z: player.z },
@@ -118,6 +125,10 @@ export function createPresentation() {
 
   /** @param {Player} player @param {number} tick @param {boolean} local */
   function positionAt(player, tick, local) {
+    if (player.health === 0) {
+      entries.delete(player.id);
+      return { x: player.x, y: player.y, z: player.z };
+    }
     if (player.free && !local) return freePositionAt(player, tick);
     const target = player.viewMotion
       ? viewMotionPosition(player.viewMotion, tick)

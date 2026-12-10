@@ -3,6 +3,7 @@
 import { PLAY_Z, SPAWN_FLOOR } from "./single-plane.js";
 import { worldBuilder } from "./world-builder.js";
 import { isCaveTile, WORLD_SEED } from "./generation.js";
+import { ENCOUNTER_ROOMS } from "./encounter-rooms.js";
 import { OPEN, STONE, WORLD_TOP } from "./terrain.js";
 import {
   COAL,
@@ -87,7 +88,7 @@ export function authoredRecipe(edge = 16, options = {}) {
   }
   return b.definition();
 }
-/** The spawn room's local terrain and session contributions. @param {number} [seed] @param {{npc?:boolean}} [options] */
+/** The spawn room's local terrain and session contributions. @param {number} [seed] @param {{npc?:boolean,encounters?:boolean}} [options] */
 export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
   const b = worldBuilder().planar().bounds(bounds(32)).seed(seed).generator(
     "caves",
@@ -160,6 +161,24 @@ export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
     { minX: 20, maxX: 27, minY: 12, maxY: 12, minZ: PLAY_Z, maxZ: PLAY_Z },
     OPEN,
   );
+  if (options.encounters) {
+    for (
+      const { minX, maxX, minY, maxY, doorX, doorY } of Object.values(
+        ENCOUNTER_ROOMS,
+      )
+    ) {
+      b.fill({
+        minX: minX - 1,
+        maxX: maxX + 1,
+        minY: Math.min(minY - 1, doorY),
+        maxY: Math.max(maxY + 1, doorY),
+        minZ: PLAY_Z,
+        maxZ: PLAY_Z,
+      }, STONE);
+      b.fill({ minX, maxX, minY, maxY, minZ: PLAY_Z, maxZ: PLAY_Z }, OPEN);
+      b.tile({ x: doorX, y: doorY, z: PLAY_Z }, OPEN);
+    }
+  }
   for (
     const [x, y, m] of [
       [22, 11, COAL],
@@ -170,7 +189,7 @@ export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
       [26, 11, GOLD_ORE],
     ]
   ) b.tile({ x, y, z: PLAY_Z }, m);
-  const exit = caveExit(seed);
+  const exit = caveExit(seed, options.encounters ? 34 : 28);
   b.fill({
     minX: 27,
     maxX: exit.x,
@@ -202,11 +221,11 @@ export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
 
 /** Find a natural cave with at least 96 connected cells, beyond the room shell.
  * The bounded search and fallback gallery keep arbitrary seeds playable.
- * @param {number} seed
+ * @param {number} seed @param {number} startX
  */
-function caveExit(seed) {
+function caveExit(seed, startX) {
   const visited = new Set();
-  for (let x = 28; x <= 96; x++) {
+  for (let x = startX; x <= 96; x++) {
     for (let y = -32; y <= 64; y++) {
       const key = `${x},${y}`;
       if (visited.has(key) || !isCaveTile(seed, x, y, PLAY_Z)) continue;
@@ -218,7 +237,8 @@ function caveExit(seed) {
           const nx = at.x + dx, ny = at.y + dy;
           const next = `${nx},${ny}`;
           if (
-            nx < 28 || nx > 112 || ny < -48 || ny > 80 || visited.has(next) ||
+            nx < startX || nx > 112 || ny < -48 || ny > 80 ||
+            visited.has(next) ||
             !isCaveTile(seed, nx, ny, PLAY_Z)
           ) continue;
           visited.add(next);

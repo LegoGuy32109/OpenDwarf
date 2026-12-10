@@ -1,6 +1,8 @@
 // @ts-check
 // Authoritative fixed ticks. No DOM, networking, scheduling, or renderer.
 import { acceptMoveIntent } from "./protocol.js";
+import { createEncounterAI } from "./encounter-ai.js";
+import { ENCOUNTER_ROOMS } from "./encounter-rooms.js";
 import { buildWorld } from "./world-builder.js";
 import {
   addPlayer,
@@ -15,10 +17,12 @@ import {
 import {
   enableLocomotion,
   moveEntity,
+  PLAYER_SIZE,
   speedTilesPerSecond,
 } from "./locomotion.js";
 import { cancelMining, holdMining, startMining, stepMining } from "./mining.js";
 import { startThrow, stepThrows } from "./throws.js";
+import { placeStone } from "./placing.js";
 import { decodeControl } from "./control-wire.js";
 import { collectOverlappingDrops, pickUp, pickupLine } from "./items.js";
 import { setHeldItem } from "./held-item.js";
@@ -33,6 +37,23 @@ import { createStamina, setSprint, stepStamina } from "./stamina.js";
 import { generateAround, generateInView } from "./generation.js";
 import { createChunkUnloader } from "./chunk-unload.js";
 import { recordSteps } from "./sound.js";
+import {
+  assignSlot,
+  equipFromBag,
+  finishSwitch,
+  selectSlot,
+  startHotbar,
+} from "./hotbar.js";
+import {
+  cancelPreparation,
+  DEATH_FADE_TICKS,
+  ENCOUNTER_HEALTH,
+  meleeActionLocked,
+  MONSTER_HEALTH,
+  prepareSwing,
+  releaseSwing,
+  stepMelee,
+} from "./melee.js";
 
 /** @typedef {import('./world.js').World} World */
 /** @typedef {import('./world-builder.js').WorldDefinition} WorldDefinition */
@@ -111,11 +132,71 @@ export function registerWorldBehavior(id, factory) {
   }
   behaviors.set(id, factory);
 }
-/** @param {WorldDefinition} definition @param {{random?:()=>number,onPickup?:import('./items.js').AutoPickup}} [options] `random` picks NPC replies and thinking jitter */
+/** @param {WorldDefinition} definition @param {{random?:()=>number,onPickup?:import('./items.js').AutoPickup,combat?:boolean,encounters?:boolean,combatAudio?:boolean,onCombatChange?:()=>void}} [options] */
 export function createSimulation(definition, options = {}) {
   const built = buildWorld(definition);
   const { world } = built;
   definition = built.definition;
+  const combat = options.combat === true && world.planeZ !== undefined;
+  const combatAudio = options.combatAudio === true;
+  const encounterCombat = combat && options.encounters === true;
+  /** @type {Array<()=>boolean>} */
+  const encounters = [];
+  if (combat) {
+    const roomWorld = world.floorStyle === "spawn-room";
+    for (
+      const [offset, monster]
+        of /** @type {const} */ ([[0, "zombie"], [1, "skeleton"]])
+    ) {
+      const room = encounterCombat && roomWorld
+        ? ENCOUNTER_ROOMS[monster]
+        : null;
+      const home = {
+        x: room?.x ?? (roomWorld ? 23 : 9) + offset,
+        y: room?.y ?? (roomWorld ? 12 : 7),
+        z: world.planeZ ?? 1,
+      };
+      const id = `monster-${monster}`;
+      const spawn = () => {
+        const enemy = enableLocomotion(addPlayer(world, id, home));
+        enemy.npc = true;
+        enemy.name = monster === "zombie" ? "Zombie" : "Skeleton";
+        enemy.monster = monster;
+        enemy.health = MONSTER_HEALTH[monster];
+        return enemy;
+      };
+      const enemy = spawn();
+      let step = room
+        ? createEncounterAI(world, enemy, room, combatAudio)
+        : undefined;
+      let respawnAt = Infinity;
+      encounters.push(() => {
+        const current = world.players[id];
+        if (current && current.health !== 0) {
+          step?.();
+          return false;
+        }
+        if (current) {
+          const deathTick = current.hitTick ?? world.tick;
+          if (world.tick < deathTick + DEATH_FADE_TICKS) return false;
+          removePlayer(world, id);
+          if (room) respawnAt = deathTick + 1500 / TICK_MS;
+          return true;
+        }
+        if (!room || world.tick < respawnAt) return false;
+        const occupied = Object.values(world.players).some((player) => {
+          const clearance = (PLAYER_SIZE + (player.size ?? PLAYER_SIZE)) / 2;
+          return player.z === home.z &&
+            Math.abs(player.x - home.x) < clearance &&
+            Math.abs(player.y - home.y) < clearance;
+        });
+        if (occupied) return false;
+        step = createEncounterAI(world, spawn(), room, combatAudio);
+        respawnAt = Infinity;
+        return true;
+      });
+    }
+  }
   const conversations = createConversations(world, options.random);
   /** @type {Map<string,{direction:{x:number,y:number},stamina:ReturnType<typeof createStamina>,visibility:ReturnType<typeof createVisibility>,master:boolean,sequence:number}>} */
   const actors = new Map();
@@ -204,10 +285,29 @@ export function createSimulation(definition, options = {}) {
       cancelMining(world, id);
       return { ok: true };
     },
-    "place": () => ({ ok: false, reason: "stone placement disabled" }),
+    "place": (id, _message, tile) => placeStone(world, id, tile, sees(id)),
     "hold": (id, message) => {
-      return setHeldItem(world, id, String(message.kind));
+      return combat
+        ? equipFromBag(world, world.players[id], String(message.kind))
+        : setHeldItem(world, id, String(message.kind));
     },
+    "hotbar-select": (id, message) =>
+      selectSlot(world, world.players[id], Number(message.slot)),
+    "hotbar-assign": (id, message) =>
+      assignSlot(
+        world,
+        world.players[id],
+        Number(message.slot),
+        String(message.kind),
+      ),
+    "sword-prepare": (id) => prepareSwing(world, world.players[id]),
+    "sword-cancel": (id) => cancelPreparation(world.players[id]),
+    "sword-release": (id, message) =>
+      releaseSwing(
+        world,
+        world.players[id],
+        message.octant === null ? null : Number(message.octant),
+      ),
     "pickup": (id, message, tile) => {
       const result = pickUp(world, id, tile, message.kind);
       return result.ok
@@ -236,10 +336,52 @@ export function createSimulation(definition, options = {}) {
       : undefined;
     if (!player) return { ok: false, reason: "unknown player" };
     if (
-      ["mine", "mine-hold", "throw", "place", "pickup", "hold"].includes(
+      player.health === 0 &&
+      !["input", "cancel", "mode", "message", "nick", "typing"].includes(
+        String(message.type),
+      )
+    ) {
+      return { ok: false, reason: "defeated" };
+    }
+    if (
+      [
+        "mine",
+        "mine-hold",
+        "throw",
+        "place",
+        "pickup",
+        "hold",
+        "hotbar-select",
+        "hotbar-assign",
+        "sword-prepare",
+        "sword-cancel",
+        "sword-release",
+      ].includes(
         String(message.type),
       ) && !decodeControl(message)
     ) return { ok: false, reason: "invalid action" };
+    if (
+      player.hotbar?.pending &&
+      ["mine", "mine-hold", "place", "throw", "sword-prepare", "sword-release"]
+        .includes(
+          String(message.type),
+        )
+    ) {
+      return { ok: false, reason: "switching items" };
+    }
+    if (
+      [
+        "mine",
+        "mine-hold",
+        "place",
+        "throw",
+        "sword-prepare",
+        "sword-release",
+        "pickup",
+        "talk",
+      ]
+        .includes(String(message.type)) && meleeActionLocked(world, player)
+    ) return { ok: false, reason: "recovering from sword swing" };
     const tile = /** @type {import("./world.js").Tile} */ ({
       x: message.x,
       y: message.y,
@@ -260,6 +402,8 @@ export function createSimulation(definition, options = {}) {
     join(id) {
       const p = enableLocomotion(addPlayer(world, id, built.spawn()));
       p.npc = false;
+      if (combat) startHotbar(p);
+      if (encounterCombat) p.health = ENCOUNTER_HEALTH;
       actor(id);
       return p;
     },
@@ -298,6 +442,12 @@ export function createSimulation(definition, options = {}) {
       }
       for (let i = 0; i < count; i++) {
         advanceTicks(world);
+        if (combat) {
+          for (const id of actors.keys()) {
+            const player = world.players[id];
+            if (player) finishSwitch(world, player);
+          }
+        }
         // Read sight at the action boundary, including any earlier action's edits.
         const pending = actions;
         actions = [];
@@ -325,11 +475,39 @@ export function createSimulation(definition, options = {}) {
           );
         }
         stepMining(world, sees);
+        if (combat) {
+          const players = [...actors.keys()].flatMap((id) =>
+            world.players[id] ?? []
+          );
+          let changed = stepMelee(world, combatAudio);
+          for (const step of encounters) if (step()) changed = true;
+          for (const player of players) {
+            if (player.health !== 0) continue;
+            const deathTick = player.hitTick ?? world.tick;
+            if (deathTick === world.tick) cancelMining(world, player.id);
+            if (world.tick < deathTick + DEATH_FADE_TICKS) continue;
+            Object.assign(player, built.spawn(), {
+              health: ENCOUNTER_HEALTH,
+              move: null,
+            });
+            enableLocomotion(player);
+            delete player.hitTick;
+            delete player.attackHitTick;
+            delete player.critTick;
+            delete player.stunUntil;
+            const state = actor(player.id);
+            state.visibility.sample = "";
+            state.direction = { x: 0, y: 0 };
+          }
+          if (changed) options.onCombatChange?.();
+        }
         stepThrows(world);
         if (world.planeZ !== undefined) {
           for (const id of actors.keys()) {
             const player = world.players[id];
-            if (player?.z === world.planeZ && !player.npc) {
+            if (
+              player?.z === world.planeZ && !player.npc && player.health !== 0
+            ) {
               collectOverlappingDrops(world, player, options.onPickup);
             }
           }

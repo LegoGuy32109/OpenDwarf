@@ -55,6 +55,7 @@ its feature there:
 - [Sight and view modes](docs/features/sight.md)
 - [Mining and items](docs/features/mining-and-items.md)
 - [Inventory and shop](docs/features/inventory-and-shop.md)
+- [Hotbar and melee design](docs/features/hotbar-and-melee.md)
 - [NPC conversations](docs/features/npc-conversations.md)
 - [Placing](docs/features/placing.md)
 - [Reach and targeting](docs/features/reach.md)

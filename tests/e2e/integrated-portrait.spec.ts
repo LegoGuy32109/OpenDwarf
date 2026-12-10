@@ -1,5 +1,11 @@
 import { expect, test } from "./fixtures.ts";
-import { facePlayer, openWorld, placePlayer, readWorld } from "./world.ts";
+import {
+  facePlayer,
+  openWorld,
+  placePlayer,
+  readWorld,
+  setTile,
+} from "./world.ts";
 import { hasUi, ready, uiCenter } from "./ui.ts";
 import { waitFor, waitFrames, waitTicks } from "./time.ts";
 import { evidenceShot } from "./evidence.ts";
@@ -15,7 +21,7 @@ test.use({
   hasTouch: true,
   isMobile: true,
 });
-test("real portrait drag throws once while moving and taps or a return to center spend nothing", async ({ page: host, context }) => {
+test("real portrait drags throw coins and place stone while returning to center cancels", async ({ page: host, context }) => {
   await openWorld(host, "/?harness=1&safe=47,0,34,0");
   await ready(host);
   const guest = await context.newPage();
@@ -27,6 +33,7 @@ test("real portrait drag throws once while moving and taps or a return to center
   );
   const id = await readWorld(guest, (w) => w.scene.localId);
   await placePlayer(host, 6, 6, 1, id);
+  await setTile(host, 6, 5, 1, 1);
   await facePlayer(host, 0, 1, id);
   await readWorld(
     host,
@@ -113,10 +120,14 @@ test("real portrait drag throws once while moving and taps or a return to center
   await waitTicks(guest, 3);
   expect(await count(guest, "stone")).toBe(4);
   await touch("touchStart", [right]);
-  await waitTicks(guest, 3);
+  await touch("touchMove", [north]);
+  await waitFor(guest, () => readWorld(guest, (w) => w.scene.tileAim?.y === 5));
   expect(await count(guest, "stone")).toBe(4);
   await touch("touchEnd", []);
-  await waitTicks(guest, 3);
-  expect(await count(guest, "stone")).toBe(4);
-  await evidenceShot(guest, "simple-portrait-throw-only");
+  await waitFor(guest, async () => await count(guest, "stone") === 3);
+  expect(
+    await readWorld(guest, (w) => w.materials.readTile(w.scene.world, 6, 5, 1)),
+  )
+    .toBe(2);
+  await evidenceShot(guest, "simple-portrait-placed-stone");
 });

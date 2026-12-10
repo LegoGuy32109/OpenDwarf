@@ -62,7 +62,7 @@ async function worldRecipe(params: URLSearchParams, npc: boolean) {
   );
   const seed = worldSeedFromParams(params);
   const definition = params.get("layout") === "room"
-    ? roomRecipe(seed, { npc: npc })
+    ? roomRecipe(seed, { npc, encounters: params.has("encounters") })
     : authoredRecipe(params.get("world") === "32" ? 32 : 16, {
       npc: npc,
       generator: true,

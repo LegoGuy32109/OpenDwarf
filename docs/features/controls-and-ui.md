@@ -35,17 +35,21 @@ inventory. Movement keys are in [movement](movement.md); chat keys are in
 
 With the pickaxe equipped, steering into a mineable tile starts mining when
 the player's footprint reaches it. Release movement or steer away to stop.
-Holding the action control still mines the facing tile. The client renews
-mining every four world ticks. The host checks reach, sight, and the target.
+Holding the action control starts mining the facing tile. Drag on touch or
+use IJKL or the right stick to retarget while holding. The square marks
+non-mineable targets while aiming on touch or before pressing Space. The
+client renews mining every four world ticks. The host checks reach, sight,
+and the target.
 
-Coin and stone support directional throws. Hold Space or ZR and select a
+Coins support directional throws. Hold Space or ZR and select a
 direction with IJKL or the right stick. On touch, drag in the action zone. The
 yellow arrow shows the aim. Release to throw or return to neutral to cancel.
-A tap uses the normal interaction rules. Stone placement is disabled.
+A tap uses the normal interaction rules. Equipped stone uses the same aiming
+controls to [place a block](placing.md).
 
 Touch action drags use the vector from the press origin and a 16 CSS pixel dead
 zone. A drag can leave the button. The movement and action pointers coexist.
-Pickaxe drags never aim or throw. Pointer cancellation, focus loss, a hidden
+Pointer cancellation, focus loss, a hidden
 tab, menu or chat opening, held-item changes, and controller or network
 disconnects cancel an armed action without executing release. A fresh press is
 required. Reconnected or replacement controllers must first report ZR released

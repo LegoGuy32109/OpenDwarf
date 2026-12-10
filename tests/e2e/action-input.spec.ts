@@ -1,6 +1,12 @@
 import { expect, test } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
-import { openWorld, placePlayer, readWorld } from "./world.ts";
+import {
+  facePlayer,
+  openWorld,
+  placePlayer,
+  readWorld,
+  setTile,
+} from "./world.ts";
 import { ready, uiCenter } from "./ui.ts";
 import { waitFor, waitFrames, waitTicks } from "./time.ts";
 import { evidenceShot } from "./evidence.ts";
@@ -32,29 +38,34 @@ async function setup(page: Page, gamepad = false) {
   await waitFrames(page);
 }
 
-test("keyboard stone taps leave inventory intact and focus changes cancel aim", async ({ page }) => {
+test("keyboard stone taps place once and focus changes cancel aim", async ({ page }) => {
   await setup(page);
+  await facePlayer(page, 0, 1);
+  await setTile(page, 6, 7, 1, 1);
+  await setTile(page, 7, 6, 1, 1);
   await equip(page, "stone");
   const start = await inventory(page, "stone");
-  await page.keyboard.down("Space");
-  await waitTicks(page, 8);
+  await page.keyboard.down("l");
+  await waitFor(page, () =>
+    readWorld(page, (w) =>
+      w.scene.tileAim?.x === 7 &&
+      w.scene.tileAim.y === 6 && w.scene.tileAimMarker === true));
   expect(await inventory(page, "stone")).toBe(start);
-  expect((await gesture(page)).down).toBe(true);
+  await page.keyboard.down("Space");
+  await waitFor(page, async () => await inventory(page, "stone") === start - 1);
+  expect(
+    await readWorld(page, (w) => w.materials.readTile(w.scene.world, 7, 6, 1)),
+  ).toBe(2);
+  expect(await readWorld(page, (w) => w.scene.tileAimMarker)).toBe(false);
   await page.keyboard.up("Space");
-  await waitTicks(page, 2);
-  expect(await inventory(page, "stone")).toBe(start);
-  await page.keyboard.down("Space");
-  await page.keyboard.press("e");
-  await page.keyboard.up("Space");
-  await waitFrames(page);
-  expect((await gesture(page)).down).toBe(false);
-  expect(await inventory(page, "stone")).toBe(start);
-  await page.keyboard.press("e");
-  await page.keyboard.down("Space");
+  await waitFor(
+    page,
+    () => readWorld(page, (w) => w.scene.tileAimMarker === true),
+  );
   await page.evaluate(() => globalThis.dispatchEvent(new Event("blur")));
-  await page.keyboard.up("Space");
-  await waitFrames(page);
-  expect(await inventory(page, "stone")).toBe(start);
+  await page.keyboard.up("l");
+  await waitFor(page, () => readWorld(page, (w) => w.scene.tileAim === null));
+  expect(await inventory(page, "stone")).toBe(start - 1);
   await evidenceShot(page, "simple-keyboard-tap-with-stone");
 });
 
@@ -164,7 +175,7 @@ test.describe("touch", () => {
   });
   test("moving and drag-to-throw coexist with two fingers", async ({ page, context }) => {
     await setup(page);
-    await equip(page, "stone");
+    await equip(page, "coin");
     const move = await uiCenter(page, "stick:move");
     const action = await uiCenter(page, "btn:interact");
     const cdp = await context.newCDPSession(page);
@@ -186,7 +197,7 @@ test.describe("touch", () => {
     });
     await waitTicks(page, 2);
     expect((await gesture(page)).down).toBe(true);
-    expect(await inventory(page, "stone")).toBe(8);
+    expect(await inventory(page, "coin")).toBe(8);
     await waitFor(
       page,
       async () =>
@@ -207,7 +218,7 @@ test.describe("touch", () => {
       touchPoints: [right],
     });
     await waitTicks(page, 2);
-    expect(await inventory(page, "stone")).toBe(7);
+    expect(await inventory(page, "coin")).toBe(7);
     expect((await gesture(page)).down).toBe(false);
     expect(await readWorld(page, (w) => w.ui.state.sticks.move.active)).toBe(
       true,
@@ -217,7 +228,7 @@ test.describe("touch", () => {
       touchPoints: [],
     });
     await waitTicks(page, 2);
-    expect(await inventory(page, "stone")).toBe(7);
+    expect(await inventory(page, "coin")).toBe(7);
     await page.touchscreen.tap(
       ...Object.values(await uiCenter(page, "btn:bag")) as [number, number],
     );
@@ -226,5 +237,53 @@ test.describe("touch", () => {
     ).toBe(true);
     await evidenceShot(page, "simple-touch-bag");
     await cdp.detach();
+  });
+
+  test("stone drag highlights the square guide and places the previewed tile", async ({ page, context }) => {
+    await setup(page);
+    await equip(page, "stone");
+    await setTile(page, 7, 6, 1, 1);
+    const action = await uiCenter(page, "btn:interact");
+    const cdp = await context.newCDPSession(page);
+    const east = { x: action.x + 45, y: action.y };
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [action],
+    });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [east],
+    });
+    await waitFor(
+      page,
+      () =>
+        readWorld(
+          page,
+          (w) =>
+            w.scene.tileAim?.x === 7 && w.scene.tileAim.y === 6 &&
+            w.scene.ui?.state.touchActionGuide?.square === true &&
+            w.scene.ui.state.touchActionGuide.octant === 0 &&
+            w.cursor()?.preview === "place",
+        ),
+    );
+    expect(await inventory(page, "stone")).toBe(8);
+    await evidenceShot(page, "simple-touch-stone-placement-preview");
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await waitFor(
+      page,
+      () =>
+        readWorld(
+          page,
+          (w) =>
+            w.materials.readTile(w.scene.world, 7, 6, 1) === w.materials.STONE,
+        ),
+    );
+    expect(await inventory(page, "stone")).toBe(7);
+    expect(await readWorld(page, (w) => w.scene.world.throws ?? [])).toEqual(
+      [],
+    );
   });
 });

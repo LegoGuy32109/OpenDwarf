@@ -9,7 +9,7 @@
 
 import { highlightedTile } from "../shared/target.js";
 import { cancelMining } from "../shared/mining.js";
-import { pickUp, pickupLine } from "../shared/items.js";
+import { hasItemTag, pickUp, pickupLine } from "../shared/items.js";
 import { traderAt } from "../shared/shop.js";
 import {
   isPickupGridOpen,
@@ -18,7 +18,7 @@ import {
   selectedStack,
 } from "./pickup-grid.js";
 import { flash } from "./client-actions.js";
-import { droppedHere } from "./display.js";
+import { droppedHere, heldDisplay } from "./display.js";
 import { actionDirection, shopDirection } from "./input-values.js";
 import { pickupGridStacks } from "./pickup-grid-view.js";
 
@@ -62,8 +62,10 @@ function confirmPickupGrid(ctx) {
   pickUpAt(ctx, tile, stack.kind);
 }
 
-/** Resolve explicit panel, NPC, and pickup interactions on press. Return false for terrain actions. @param {Context} ctx */
-export function interact(ctx) {
+/** Resolve explicit panel, NPC, and pickup interactions on press. Return false for terrain actions.
+ * @param {Context} ctx @param {{x:number,y:number}} [aim]
+ */
+export function interact(ctx, aim) {
   const { scene, bag, shop } = ctx;
   if (bag.isOpen) {
     bag.confirm();
@@ -84,7 +86,7 @@ export function interact(ctx) {
     return true;
   }
   // Read the aim now: a frame may not have run since the key went down.
-  scene.aim = actionDirection(ctx);
+  scene.aim = aim ?? actionDirection(ctx);
   const target = highlightedTile(
     player,
     scene.aim,
@@ -92,6 +94,11 @@ export function interact(ctx) {
     scene.world,
   );
   if (!target) {
+    const item = heldDisplay(ctx);
+    if (
+      hasItemTag(item, "melee") || (scene.viewZ === player.z &&
+        (hasItemTag(item, "placeable") || hasItemTag(item, "mineable-tool")))
+    ) return false;
     flash(ctx, "Nothing to mine there");
     return true;
   }

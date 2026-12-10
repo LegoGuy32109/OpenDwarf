@@ -13,7 +13,7 @@ import {
 } from "./terrain.js";
 import { centerTile } from "./locomotion.js";
 
-const FOV_RADIUS = 20;
+export const FOV_RADIUS = 12;
 
 /** @typedef {import('./world.js').Tile} Tile */
 /** @typedef {import('./world.js').Player} Player */

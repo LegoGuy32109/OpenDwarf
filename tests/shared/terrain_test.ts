@@ -248,8 +248,17 @@ test("line of sight and visibility reach across chunk borders", () => {
     !sight.visible.has(tileKey(18, 5, 1)),
     "stone hides what lies behind it",
   );
-  assert(sight.visible.has(tileKey(-1, 5, 1)));
+  assert(
+    !sight.visible.has(tileKey(-1, 5, 1)),
+    "open air beyond the 12-tile radius is hidden",
+  );
   assert(sight.visible.has(tileKey(15, -1, 1)), "reaches the negative chunk");
+  recomputeVisibility(world, sight, { x: 11, y: 5, z: 1 });
+  assert(
+    sight.visible.has(tileKey(-1, 5, 1)),
+    "reaches the negative chunk at 12 tiles",
+  );
+  assert(!sight.visible.has(tileKey(-2, 5, 1)), "hides open air at 13 tiles");
   // Stone beyond the loaded chunks is seen one tile deep, like the old edge.
   const edge = createAuthoredWorld();
   const edgeSight = createVisibility();

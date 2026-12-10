@@ -10,6 +10,7 @@ import { CHAT_LIMIT } from "./ui-kit.js";
 
 /** @typedef {[number,number,number,number]} Color */
 /** @typedef {import('./ui-types.js').UiLayout} UiLayout */
+/** @typedef {import("./ui-types.js").Rect} Rect */
 /** @typedef {import('./ui-types.js').UiElement} UiElement */
 
 /**
@@ -20,6 +21,7 @@ import { CHAT_LIMIT } from "./ui-kit.js";
  * @property {(text:string,x:number,y:number,scale:number,color:Color)=>void} text
  * @property {(kind:string,x:number,y:number,size:number,alpha:number)=>void} item
  * @property {(x:number,y:number,size:number)=>void} qr
+ * @property {(x:number,y:number,size:number,octant:number|null,square:boolean)=>void} touchGuide
  */
 
 /** @typedef {import('./ui-types.js').DrawState} DrawState */
@@ -40,6 +42,7 @@ function faded(paint, alpha) {
       paint.text(text, x, y, scale, fade(color)),
     item: (kind, x, y, size, a) => paint.item(kind, x, y, size, a * alpha),
     qr: paint.qr,
+    touchGuide: paint.touchGuide,
   };
 }
 
@@ -259,7 +262,9 @@ const ELEMENT_PAINTERS = {
   button: paintButton,
   round: paintRound,
   stick: paintStick,
+  action: paintAction,
   slot: paintSlot,
+  hotbar: paintHotbar,
   row: paintRow,
   icon: paintIcon,
   key: paintKey,
@@ -377,6 +382,17 @@ function paintStick(ctx) {
     ts,
     element.id === "stick:move" ? state.sticks.move : state.sticks.look,
   );
+}
+
+/** @param {ElementPaint} ctx */
+function paintAction({ paint, element, state, down, ts }) {
+  const r = element.r ?? 0;
+  const guide = state.touchActionGuide;
+  if (guide) {
+    paint.touchGuide(guide.x, guide.y, 2 * r, guide.octant, guide.square);
+  } else if (!down) {
+    drawIdleControl(faded(paint, CONTROL_OPACITY), element, ts);
+  }
 }
 
 /** @param {ElementPaint} ctx */
@@ -581,19 +597,51 @@ export function drawUi(paint, layout, state) {
   }
 }
 
+/** @param {Painter} paint @param {Rect} rect @param {number} bw @param {number} fraction @param {Color} color */
+function verticalFill(paint, { x, y, w, h }, bw, fraction, color) {
+  const height = (h - 2 * bw) * Math.max(0, Math.min(1, fraction));
+  if (height > 0) {
+    paint.rect(x + bw, y + h - bw - height, w - 2 * bw, height, color);
+  }
+}
+
+/** @param {ElementPaint} ctx */
+function paintHotbar({ paint, element, rect, bw }) {
+  const { x, y, w, h } = rect;
+  framed(
+    paint,
+    rect,
+    bw,
+    element.on ? PALETTE.gold : PALETTE.panelEdge,
+    PALETTE.button,
+  );
+  verticalFill(paint, rect, bw, element.fill ?? 0, rgb(0x75757a));
+  if (element.item) {
+    const size = Math.min(w, h) * 0.66;
+    paint.item(
+      element.item,
+      x + (w - size) / 2,
+      y + (h - size) / 2,
+      size,
+      element.dim || element.fill !== undefined ? 0.5 : 1,
+    );
+  }
+  if (element.text && w >= 28) {
+    paint.text(element.text, x + bw + 2, y + bw + 1, 1, PALETTE.cream);
+  }
+}
+
 /** @param {ElementPaint} ctx */
 function paintSprint({ paint, element, rect, bw }) {
   const { x, y, w, h } = rect;
   const edge = element.locked ? PALETTE.gold : PALETTE.panelEdge;
   framed(paint, rect, bw, edge, PALETTE.button);
-  const fill = Math.max(0, Math.min(1, element.fill ?? 0));
-  const fillHeight = (h - 2 * bw) * fill;
   const reserve = element.recovering
     ? PALETTE.price
     : element.on
     ? rgb(0x32844b)
     : rgb(0x296840);
-  paint.rect(x + bw, y + h - bw - fillHeight, w - 2 * bw, fillHeight, reserve);
+  verticalFill(paint, rect, bw, element.fill ?? 0, reserve);
   const arrows = element.recovering ? rgb(0x54544e) : PALETTE.cream;
   bitmap(paint, "sprint", x + w / 2, y + h / 2, Math.min(w, h) * 0.43, arrows);
   if (element.locked) {
@@ -615,14 +663,7 @@ function paintSprint({ paint, element, rect, bw }) {
  */
 function drawStick(paint, element, ts, knob) {
   if (element.floating && !knob.active) {
-    disc(
-      paint,
-      element.cx ?? 0,
-      element.cy ?? 0,
-      (element.r ?? 0) * 0.8,
-      rgb(0xffffff, 0.12),
-      Math.max(1, 2 * ts),
-    );
+    drawIdleControl(paint, element, ts);
     return;
   }
   const cx = knob.originX ?? element.cx ?? 0;
@@ -676,4 +717,16 @@ function drawStick(paint, element, ts, knob) {
   const red = rgb(0xe34d52);
   paint.rect(kx - 5 * ts, ky - ts, 10 * ts, 2 * ts, red);
   paint.rect(kx - ts, ky - 5 * ts, 2 * ts, 10 * ts, red);
+}
+
+/** @param {Painter} paint @param {UiElement} element @param {number} ts */
+function drawIdleControl(paint, element, ts) {
+  disc(
+    paint,
+    element.cx ?? 0,
+    element.cy ?? 0,
+    (element.r ?? 0) * 0.8,
+    rgb(0xffffff, 0.12),
+    Math.max(1, 2 * ts),
+  );
 }

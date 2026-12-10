@@ -15,7 +15,7 @@
  * the browser lets start only from a release).
  * @typedef {object} UiElement
  * @property {string} id
- * @property {"action"|"scrim"|"panel"|"text"|"button"|"round"|"stick"|"slot"|"row"|"key"|"chatbar"|"line"|"image"|"icon"|"zone"} kind
+ * @property {"action"|"scrim"|"panel"|"text"|"button"|"round"|"stick"|"hotbar"|"slot"|"row"|"key"|"chatbar"|"line"|"image"|"icon"|"zone"} kind
  * @property {Rect} rect
  * @property {boolean} [hit]
  * @property {boolean} [blocks]
@@ -69,6 +69,7 @@
  * @property {{tools:boolean,players:number,joinOpen:boolean,qr:boolean,offline?:boolean}} [host]
  * @property {import("../shared/single-plane.js").ActionGesture} [actionGesture]
  * @property {string} [held] the held item kind
+ * @property {{slots:{item:string|null,available:boolean}[],selected:number|null,progress:number|null}} [hotbar]
  * @property {{value:number,on:boolean,locked:boolean,recovering:boolean}} [stamina]
  * @property {{open:boolean,pressed?:boolean}} [logButton]
  * @property {boolean} [bagOpenButton]
@@ -103,5 +104,6 @@
  * @typedef {object} DrawState
  * @property {ReadonlySet<string>} pressed ids held down now
  * @property {{move:Knob,look:Knob}} sticks
+ * @property {{x:number,y:number,octant:number|null,square:boolean}} [touchActionGuide]
  * @property {number} now milliseconds, for the blinking caret
  */

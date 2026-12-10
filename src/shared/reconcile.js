@@ -142,6 +142,15 @@ function mergePlayer(existing, incoming, clock, local) {
 /** @param {Player|undefined} existing @param {Player} incoming @param {boolean} local */
 function mergeFreePlayer(existing, incoming, local) {
   if (!local || !existing?.free) return { player: incoming, corrected: false };
+  if (incoming.health === 0 || existing.health === 0) {
+    return { player: incoming, corrected: !sameTile(existing, incoming) };
+  }
+  if (
+    incoming.stunUntil !== undefined &&
+    incoming.stunUntil !== existing.stunUntil
+  ) {
+    return { player: incoming, corrected: true };
+  }
   if (!keepFreePrediction(existing, incoming)) {
     return { player: incoming, corrected: true };
   }

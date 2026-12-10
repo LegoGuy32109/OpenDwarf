@@ -110,13 +110,13 @@ test("fallback host handlers confirm each accepted action once and report refusa
     replies.filter((packet) => packet.type === "action-result").map((packet) =>
       packet.action
     ),
-    ["pickup"],
+    ["place", "pickup"],
   );
   assertEquals(
     replies.filter((packet) => packet.type !== "action-result").map((packet) =>
       packet.type
     ),
-    ["place-result", "place-result", "pickup-result"],
+    ["place-result", "pickup-result"],
   );
   assertEquals(lines.length, 1);
 });

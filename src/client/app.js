@@ -53,16 +53,21 @@ export async function startApp(startup = {}) {
           .__worldDefinition
         : undefined);
     const seed = worldSeedFromParams(params);
+    const encounters = !params.has("harness") || params.has("encounters");
     ctx.simulation = createSimulation(
       setup ??
         (scene.layout === "room"
-          ? roomRecipe(seed)
+          ? roomRecipe(seed, { encounters })
           : authoredRecipe(params.get("world") === "32" ? 32 : 16, {
             npc: false,
             generator: true,
             seed,
           })),
       {
+        combat: !params.has("harness") || params.has("combat"),
+        encounters,
+        combatAudio: !params.has("harness") || params.has("combatAudio"),
+        onCombatChange: () => ctx.host?.publish(),
         onPickup(id, tile, kind, count) {
           const line = pickupLine(kind, count);
           if (id === scene.localId) {
@@ -82,7 +87,12 @@ export async function startApp(startup = {}) {
   const input = createInput(ctx);
   input.bind();
   reportStartup("graphics", "Setting up WebGL...");
+  const swingHandedness =
+    new URL(location.href).searchParams.get("swing") === "left"
+      ? "left-handed"
+      : "right-handed";
   const renderer = ctx.isSynthetic ? null : await createRenderer(canvas, {
+    swingHandedness,
     onAsset: (loaded, total) =>
       reportStartup("graphics", `Textures ready: ${loaded}/${total}`),
   });

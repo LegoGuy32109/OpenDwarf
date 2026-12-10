@@ -83,16 +83,30 @@ const point = (
   y = 100,
 ) => ({ phase, x, y, originX: 100, originY: 100 });
 
-test("stone taps send no placement request", () => {
+test("keyboard stone previews the aimed tile and places once on press", () => {
   const f = fixture();
-  pressAction(f.ctx, "keyboard");
+  f.ctx.held.add("KeyK");
   updateAction(f.ctx);
-  f.world.tick += 20;
-  updateAction(f.ctx);
+  assertEquals(f.ctx.scene.tileAim, { x: 5, y: 6, z: 1 });
+  assertEquals(f.ctx.scene.tileAimMarker, true);
   assertEquals(f.messages, []);
-  f.ctx.held.add("KeyS");
+  pressAction(f.ctx, "keyboard");
+  assertEquals(f.messages, [{ type: "place", x: 5, y: 6, z: 1 }]);
+  assertEquals(f.ctx.scene.tileAimMarker, false);
+  f.ctx.held.delete("KeyK");
+  f.ctx.held.add("KeyI");
   releaseAction(f.ctx, "keyboard");
-  releaseAction(f.ctx, "keyboard");
+  assertEquals(f.messages, [{ type: "place", x: 5, y: 6, z: 1 }]);
+});
+
+test("keyboard pickaxe aims before Space and suppresses the square while held", () => {
+  const f = fixture("pickaxe");
+  f.ctx.held.add("KeyI");
+  updateAction(f.ctx);
+  assertEquals(f.ctx.scene.tileAim, { x: 5, y: 4, z: 1 });
+  assertEquals(f.ctx.scene.tileAimMarker, true);
+  pressAction(f.ctx, "keyboard");
+  assertEquals(f.ctx.scene.tileAimMarker, false);
   assertEquals(f.messages, []);
 });
 
@@ -164,7 +178,7 @@ test("mining starts on press, refreshes every four ticks, pins forward, turns an
   f.player.x = 5.4;
   updateAction(f.ctx);
   assertEquals(f.messages, [east, east]);
-  f.ctx.held.add("KeyW");
+  f.ctx.held.add("KeyI");
   updateAction(f.ctx);
   assertEquals(f.messages.slice(-2), [
     { type: "mine-cancel" },
@@ -193,15 +207,19 @@ test("held mining acquires the next adjacent solid after advancing and never aut
   assertEquals(f.messages.some((m) => m.type === "pickup"), false);
 });
 
-test("pickaxe drag ignores aim, remote blocks and closed corners cannot start mining", () => {
+test("pickaxe drag retargets mining and closed corners still block it", () => {
   const f = fixture("pickaxe");
   writeTile(f.world, 6, 5, 1, STONE);
+  writeTile(f.world, 5, 4, 1, STONE);
   actionPointer(f.ctx, point("press"), () => {});
   actionPointer(f.ctx, point("move", 100, 40), () => {});
-  assertEquals(f.scene.actionGesture.aiming, false);
+  assertEquals(f.scene.actionGesture.aiming, true);
+  assertEquals(f.ctx.scene.tileAim, { x: 5, y: 4, z: 1 });
   actionPointer(f.ctx, point("release", 100, 40), () => {});
   assertEquals(f.messages, [
     { type: "mine-hold", x: 6, y: 5, z: 1 },
+    { type: "mine-cancel" },
+    { type: "mine-hold", x: 5, y: 4, z: 1 },
     { type: "mine-cancel" },
   ]);
   f.messages.length = 0;

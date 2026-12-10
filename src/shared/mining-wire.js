@@ -1,7 +1,13 @@
 // @ts-check
 // Host to guest: the mining actions a guest can see. Each decoder returns null for anything malformed.
 
-import { finite, identifier, MAX_COORD, record } from "./wire-parse.js";
+import {
+  counter,
+  finite,
+  identifier,
+  MAX_COORD,
+  record,
+} from "./wire-parse.js";
 import { WORLD_TOP } from "./terrain.js";
 
 /** Most mining entries one message may carry. */
@@ -26,6 +32,7 @@ export function decodeMining(value) {
       !finite(entry.x, -MAX_COORD, MAX_COORD) || !Number.isInteger(entry.x) ||
       !finite(entry.y, -MAX_COORD, MAX_COORD) || !Number.isInteger(entry.y) ||
       !finite(entry.z, 0, WORLD_TOP) || !Number.isInteger(entry.z) ||
+      (entry.startTick !== undefined && !counter(entry.startTick)) ||
       !finite(entry.elapsedMs, 0, 60_000) ||
       !finite(entry.totalMs, 1, 60_000)
     ) return null;
@@ -34,6 +41,7 @@ export function decodeMining(value) {
       x: entry.x,
       y: entry.y,
       z: entry.z,
+      ...(entry.startTick === undefined ? {} : { startTick: entry.startTick }),
       elapsedMs: entry.elapsedMs,
       totalMs: entry.totalMs,
     });

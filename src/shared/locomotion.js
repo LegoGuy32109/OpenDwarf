@@ -76,7 +76,7 @@ function reservedAt(other, mover, at, x, y, z) {
 /** @param {World} world @param {Player} player @param {number} x @param {number} y @param {number} z */
 function entityBlocked(world, player, x, y, z) {
   return Object.values(world.players).some((other) => {
-    if (other.id === player.id) return false;
+    if (other.id === player.id || other.health === 0) return false;
     if (overlaps(other, player, x, y, z) && !separating(other, player, x, y)) {
       return true;
     }
@@ -111,6 +111,25 @@ function clear(world, player, x, y, z) {
 /** @param {World} world @param {number} x @param {number} y @param {number} z */
 function supported(world, x, y, z) {
   return isSolid(world, centerTile(x), centerTile(y), z - 1);
+}
+
+/** Push along one direction, stopping at the first blocked or unsupported position.
+ * @param {World} world @param {Player} player @param {number} dx @param {number} dy
+ */
+export function displaceEntity(world, player, dx, dy) {
+  player.move = null;
+  player.vx = player.vy = 0;
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.04));
+  for (let step = 0; step < steps; step++) {
+    const x = player.x + dx / steps;
+    const y = player.y + dy / steps;
+    if (
+      !clear(world, player, x, y, player.z) ||
+      !supported(world, x, y, player.z)
+    ) break;
+    player.x = x;
+    player.y = y;
+  }
 }
 
 /** @param {Player} player @param {number} axis @param {number} direction */
@@ -251,7 +270,12 @@ function movePart(world, player, dx, dy, speed, parts, report) {
 /** @param {World} world @param {string} id @param {number} dx @param {number} dy @param {number} [speed] tiles per second */
 export function moveEntity(world, id, dx, dy, speed = WALK_SPEED) {
   const player = world.players[id];
-  if (!player?.free || !Number.isFinite(dx) || !Number.isFinite(dy)) {
+  if (
+    !player?.free || player.health === 0 ||
+    world.tick < (player.stunUntil ?? 0) ||
+    !Number.isFinite(dx) ||
+    !Number.isFinite(dy)
+  ) {
     return false;
   }
   return stepMovement(world, player, dx, dy, speed);
@@ -262,7 +286,10 @@ export function moveEntity(world, id, dx, dy, speed = WALK_SPEED) {
  * @param {number} speed @param {Contact} contact
  */
 export function movementContacts(world, player, dx, dy, speed, contact) {
-  if (!player.free || world.planeZ === undefined || (!dx && !dy)) return;
+  if (
+    !player.free || world.planeZ === undefined ||
+    world.tick < (player.stunUntil ?? 0) || (!dx && !dy)
+  ) return;
   // Probe the intended step at walking speed, independent of braking or a
   // collision having just reset the actual velocity.
   const length = Math.hypot(dx, dy);

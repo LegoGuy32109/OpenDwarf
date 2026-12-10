@@ -34,6 +34,7 @@ import {
 import { setSprint, stepStamina } from "../shared/stamina.js";
 import { clearSprintInput, sprintRequested } from "./sprint-input.js";
 import { setZoomTarget } from "./camera-control.js";
+import { swingEntries } from "../shared/melee.js";
 import { clamp } from "./context.js";
 import {
   heldDisplay,
@@ -41,7 +42,11 @@ import {
   itemsDisplay,
   miningDisplay,
 } from "./display.js";
-import { actionCapabilities, updateAction } from "./action-input.js";
+import {
+  actionCapabilities,
+  touchActionGuide,
+  updateAction,
+} from "./action-input.js";
 import {
   actionDirection,
   cameraInput,
@@ -160,6 +165,7 @@ function simulationStep(ctx, simulation) {
     ? { x: centerTile(local.x), y: centerTile(local.y), z: local.z }
     : null;
   simulation.advanceTicks();
+  scene.swings = swingEntries(scene.world);
   if (ctx.stamina.locked) clearSprintInput(ctx);
   ctx.sounds.ownSteps(ctx.stamina.sprint);
   ctx.host?.tick();
@@ -343,7 +349,12 @@ function updateLayout(ctx, input, now) {
   frameStats.mark("layout");
   scene.ui = {
     layout: currentLayout(ctx),
-    state: { pressed: input.router.pressed(), sticks: ctx.ui.sticks, now },
+    state: {
+      pressed: input.router.pressed(),
+      sticks: ctx.ui.sticks,
+      touchActionGuide: touchActionGuide(ctx),
+      now,
+    },
   };
   frameStats.end();
   shop.fit(scene.ui.layout.shopList?.capacity ?? 1);

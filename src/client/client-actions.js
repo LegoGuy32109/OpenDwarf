@@ -2,6 +2,7 @@
 // Actions shared by client features and the startup adapters.
 
 import { cancelPendingAction } from "./action-cancellation.js";
+import { hotbarDisplay, inventoryDisplay, previewHotbar } from "./display.js";
 import { setTyping } from "../shared/world.js";
 import { setHeldItem } from "../shared/held-item.js";
 /** @typedef {import("./client-context.js").Context} Context */
@@ -59,6 +60,39 @@ export function holdItem(ctx, kind) {
   const result = setHeldItem(scene.world, scene.localId, kind);
   if (!result.ok) flash(ctx, `Cannot hold: ${result.reason}`);
   else ctx.host?.publish();
+}
+
+/** @param {Context} ctx @param {number} slot */
+export function activateHotbarSlot(ctx, slot) {
+  const bar = hotbarDisplay(ctx);
+  if (!bar || slot < 0 || slot >= bar.slots.length) return false;
+  if (ctx.bag.isOpen) {
+    const stack = ctx.bag.stacks[ctx.bag.selected];
+    if (!stack) return true;
+    sendHotbar(ctx, { type: "hotbar-assign", slot, kind: stack.kind });
+  } else {
+    const kind = bar.slots[slot];
+    if (
+      !kind ||
+      !inventoryDisplay(ctx).some((stack) =>
+        stack.kind === kind && stack.count > 0
+      )
+    ) return true;
+    cancelPendingAction(ctx);
+    sendHotbar(ctx, { type: "hotbar-select", slot });
+    if (bar.pending?.slot !== slot && (bar.pending || bar.active !== slot)) {
+      previewHotbar(ctx, slot, kind);
+    }
+  }
+  return true;
+}
+
+/** @param {Context} ctx @param {Record<string, unknown>} message */
+function sendHotbar(ctx, message) {
+  if (ctx.isAdmin) ctx.guest?.send(message);
+  else {ctx.simulation?.enqueue(ctx.scene.localId, message, (result) => {
+      if (result.ok) ctx.host?.publish();
+    });}
 }
 
 /**

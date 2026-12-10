@@ -186,7 +186,8 @@
       "hash": "7e391d475a87",
       "tags": [
         "mine",
-        "swing"
+        "swing",
+        "sword-swing"
       ],
       "note": "Better Combat mod (GPL-3.0)"
     },
@@ -801,6 +802,82 @@
         "click"
       ],
       "note": "Enhanced Audio resource pack"
+    },
+    {
+      "key": "sfx/combat/zombie/say1.ogg",
+      "hash": "0bc4d9e151c6",
+      "tags": [
+        "zombie-ambient",
+        "skeleton-ambient"
+      ],
+      "note": "Excalibur V1.21.10 by Maffhew, used with permission."
+    },
+    {
+      "key": "sfx/combat/zombie/hurt1.ogg",
+      "hash": "e32094f8a877",
+      "tags": [
+        "zombie-hurt",
+        "skeleton-hurt"
+      ],
+      "note": "Excalibur V1.21.10 by Maffhew, used with permission."
+    },
+    {
+      "key": "sfx/combat/zombie/say2.ogg",
+      "hash": "c2bdeff9eb63",
+      "tags": [
+        "zombie-ambient",
+        "skeleton-ambient"
+      ],
+      "note": "Excalibur V1.21.10 by Maffhew, used with permission."
+    },
+    {
+      "key": "sfx/combat/zombie/hurt2.ogg",
+      "hash": "df3c653cc7f1",
+      "tags": [
+        "zombie-hurt",
+        "skeleton-hurt"
+      ],
+      "note": "Excalibur V1.21.10 by Maffhew, used with permission."
+    },
+    {
+      "key": "sfx/combat/zombie/death.ogg",
+      "hash": "098fa21a03d8",
+      "tags": [
+        "zombie-death"
+      ],
+      "note": "Excalibur V1.21.10 by Maffhew, used with permission."
+    },
+    {
+      "key": "sfx/combat/skeleton/death.ogg",
+      "hash": "60a528305f9c",
+      "tags": [
+        "skeleton-death"
+      ],
+      "note": "Excalibur V1.21.10 by Maffhew, used with permission. Wooden step used for the skeleton death cue."
+    },
+    {
+      "key": "sfx/combat/dwarf/short-grunt-1.ogg",
+      "hash": "ad98add259bc",
+      "tags": [
+        "dwarf-hurt"
+      ],
+      "note": "HaelDB, Male Grunt/Yelling sounds, CC0. Trimmed, pitched down and filtered. https://opengameart.org/content/male-gruntyelling-sounds"
+    },
+    {
+      "key": "sfx/combat/dwarf/short-grunt-4.ogg",
+      "hash": "82bfc1908a13",
+      "tags": [
+        "dwarf-hurt"
+      ],
+      "note": "HaelDB, Male Grunt/Yelling sounds, CC0. Trimmed, pitched down and filtered. https://opengameart.org/content/male-gruntyelling-sounds"
+    },
+    {
+      "key": "sfx/combat/impact-audition-door.ogg",
+      "hash": "f8900accd42b",
+      "tags": [
+        "sword-hit"
+      ],
+      "note": "Excalibur V1.21.10 by Maffhew, used with permission. Trimmed wooden-door close."
     }
   ]
 }

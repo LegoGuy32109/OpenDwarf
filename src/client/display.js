@@ -13,6 +13,7 @@ import { heldItem, miningEntries, PICKAXE } from "../shared/mining.js";
 import { droppedAt, droppedItems, inventoryOf } from "../shared/items.js";
 import { itemSeen } from "../shared/reach.js";
 import { clamp } from "./ui-kit.js";
+import { hotbarView, SWITCH_TICKS } from "../shared/hotbar.js";
 
 /** @typedef {import('./client-context.js').Context} Context */
 
@@ -53,6 +54,47 @@ export function heldDisplay(ctx) {
   return player ? heldItem(player) : PICKAXE;
 }
 
+/** @param {Context} ctx */
+export function hotbarDisplay(ctx) {
+  const { scene } = ctx;
+  if (ctx.isAdmin) return scene.hotbarFeed;
+  const player = scene.world.players[scene.localId];
+  return player ? hotbarView(player) : undefined;
+}
+
+/** @type {WeakMap<Context,{id:string,until:number,switch:import('../shared/hotbar.js').Switch}>} */
+const optimisticHotbar = new WeakMap();
+
+/** @param {Context} ctx @param {number} slot @param {string} kind */
+export function previewHotbar(ctx, slot, kind) {
+  if (
+    optimisticHotbar.get(ctx)?.switch.slot === slot &&
+    displayedSwitch(ctx)?.slot === slot
+  ) return;
+  const startTick = ctx.scene.world.tick;
+  optimisticHotbar.set(ctx, {
+    id: ctx.scene.localId,
+    until: performance.now() + 400,
+    switch: { slot, kind, startTick, readyTick: startTick + SWITCH_TICKS },
+  });
+}
+
+/** @param {Context} ctx @param {ReturnType<typeof hotbarDisplay>} [bar] */
+export function displayedSwitch(ctx, bar = hotbarDisplay(ctx)) {
+  const preview = optimisticHotbar.get(ctx);
+  if (!preview) return bar?.pending;
+  if (
+    !bar || preview.id !== ctx.scene.localId ||
+    performance.now() >= preview.until ||
+    bar.pending?.slot === preview.switch.slot ||
+    (!bar.pending && bar.active === preview.switch.slot)
+  ) {
+    optimisticHotbar.delete(ctx);
+    return bar?.pending;
+  }
+  return preview.switch;
+}
+
 /** The mining actions to draw this frame, with progress from 0 to 1. @param {Context} ctx @param {number} alpha */
 export function miningDisplay(ctx, alpha) {
   const { scene } = ctx;
@@ -65,6 +107,7 @@ export function miningDisplay(ctx, alpha) {
       x: entry.x,
       y: entry.y,
       z: entry.z,
+      startTick: entry.startTick,
       progress: clamp((entry.elapsedMs + now - feed.at) / entry.totalMs, 0, 1),
     }));
   }
@@ -76,6 +119,7 @@ export function miningDisplay(ctx, alpha) {
     x: entry.x,
     y: entry.y,
     z: entry.z,
+    startTick: entry.startTick,
     progress: clamp(
       (entry.elapsedMs + alpha * TICK_MS) / entry.totalMs,
       0,

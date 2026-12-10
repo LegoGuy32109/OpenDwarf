@@ -280,7 +280,10 @@ export function layoutInventory(ctx, input) {
     const rows = Math.max(1, Math.ceil(bag.stacks.length / columns));
     const limit = panelLimit(middle, w);
     const slotFit = Math.floor((w - 2 * pad - (columns - 1) * gap) / columns);
-    const nameH = pitch + 10 * s;
+    const hint = view.hotbar
+      ? (touch ? "Tap an item, then a slot" : "Select item, then press 1-3")
+      : "";
+    const nameH = (hint ? 2 : 1) * pitch + 10 * s;
     const verticalRoom = limit - panelTop - headerH - nameH - 2 * pad;
     const slot = Math.max(
       24,
@@ -329,6 +332,16 @@ export function layoutInventory(ctx, input) {
       scale: ts,
       align: "left",
     });
+    if (hint) {
+      add({
+        id: "text:bag-hotbar",
+        kind: "text",
+        rect: box(x + pad, y + h - nameH + pitch, w - 2 * pad, pitch),
+        text: hint,
+        color: "dim",
+        scale: ts,
+      });
+    }
   }
 }
 

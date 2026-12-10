@@ -23,7 +23,10 @@ legacy worlds without `planeZ`; playable worlds use `mine-hold`.
 writes air through `writeTile` and drops one material item on the tile. The host
 reveals terrain edits only to peers that see them. A reliable `mining` feed
 carries visible actions and the recipient's own action, including elapsed and
-total time for the existing breaking decal.
+total time for the breaking stages. Each stage darkens the terrain pixels
+under the crack pattern, preserving the tile's base texture and palette.
+The action's starting tick and tile choose independent horizontal and vertical
+flips. The same orientation holds through all ten frames for host and guest.
 
 ## Items
 
@@ -85,10 +88,11 @@ and D-pad drive it, not the aim or movement.
 See [inventory and shop](inventory-and-shop.md) for what happens to the items
 after pickup.
 
-## Throwing coins and stone
+## Throwing coins
 
-`itemInfo(kind).tags` and `hasItemTag(kind, tag)` describe capabilities. Stone and coin are `throwable`, stone placement is paused, and pickaxe is
-`mineable-tool`. Other items have no action tags. A pickaxe cannot be thrown.
+`itemInfo(kind).tags` and `hasItemTag(kind, tag)` describe capabilities. Coin
+is `throwable`, stone is `placeable`, and pickaxe is `mineable-tool`.
+See [placing stone](placing.md) for the placement controls.
 
 The guest sends `{type:"throw",dx,dy}` with a nonzero integer octant. It cannot
 supply an origin, item kind, or quantity. `startThrow` validates the player,

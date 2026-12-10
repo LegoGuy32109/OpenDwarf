@@ -10,7 +10,7 @@ import { renderPosition } from "./world.js";
 /** @typedef {import('./world.js').World} World */
 /**
  * One sound in the world. `source` is the entity that made it.
- * @typedef {{tags:string[],x:number,y:number,z:number,tick:number,source:string}} SoundEvent
+ * @typedef {{tags:string[],x:number,y:number,z:number,tick:number,source:string,self?:boolean}} SoundEvent
  */
 /**
  * A sound event as one listener receives it. `seen` says whether the listener
@@ -57,6 +57,18 @@ export function recordSound(world, event) {
   if (events.length > MAX_PENDING) {
     events.splice(0, events.length - MAX_PENDING);
   }
+}
+
+/** @param {World} world @param {import('./world.js').Player} entity @param {string[]} tags @param {boolean} [self] */
+export function recordEntitySound(world, entity, tags, self = false) {
+  recordSound(world, {
+    tags,
+    self,
+    source: entity.id,
+    x: Math.round(entity.x * 100) / 100,
+    y: Math.round(entity.y * 100) / 100,
+    z: entity.z,
+  });
 }
 
 /** Takes and clears the events recorded since the last drain. @param {World} world @returns {SoundEvent[]} */
@@ -183,7 +195,7 @@ export function soundsFor(world, events, listenerId, sees) {
   const heard = [];
   for (const event of events) {
     if (
-      event.source === listenerId ||
+      (event.source === listenerId && !event.self) ||
       Math.abs(event.z - listener.z) > SOUND_Z_LIMIT ||
       Math.hypot(event.x - listener.x, event.y - listener.y) > SOUND_RANGE
     ) continue;
@@ -193,7 +205,7 @@ export function soundsFor(world, events, listenerId, sees) {
       y: event.y,
       z: event.z,
       tick: event.tick,
-      seen: sees(event),
+      seen: event.source === listenerId || sees(event),
     });
   }
   return heard.length > MAX_SOUND_ENTRIES
