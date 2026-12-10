@@ -69,7 +69,8 @@ skips without the values in the environment.
 ## Live sessions
 
 The host sends a heartbeat about every 15 seconds with its player count and
-build. The `x-host-key` header proves the host, so only the host updates its
+build. The count includes the host and joined guests and excludes NPCs and
+monsters. The `x-host-key` header proves the host, so only the host updates its
 session. A session with no heartbeat for 45 seconds counts as ended, but its row
 stays as history. A heartbeat on a session the host ended answers 410. Public
 reads, with no host key and no peer id in them:

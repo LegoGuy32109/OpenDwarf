@@ -80,4 +80,4 @@ for (let i = 0; i < 40 && players < 2; i++) {
 console.log("players reported (host and guest):", players);
 console.log("errors:", errors.length ? errors : "none");
 await browser.close();
-process.exit(players >= 2 && !errors.length ? 0 : 1);
+process.exit(players === 2 && !errors.length ? 0 : 1);
