@@ -21,6 +21,7 @@ import { CHAT_LIMIT } from "./ui-kit.js";
  * @property {(text:string,x:number,y:number,scale:number,color:Color)=>void} text
  * @property {(kind:string,x:number,y:number,size:number,alpha:number)=>void} item
  * @property {(x:number,y:number,size:number)=>void} qr
+ * @property {(x:number,y:number,size:number,octant:number|null)=>void} touchGuide
  */
 
 /** @typedef {import('./ui-types.js').DrawState} DrawState */
@@ -41,6 +42,7 @@ function faded(paint, alpha) {
       paint.text(text, x, y, scale, fade(color)),
     item: (kind, x, y, size, a) => paint.item(kind, x, y, size, a * alpha),
     qr: paint.qr,
+    touchGuide: paint.touchGuide,
   };
 }
 
@@ -260,6 +262,7 @@ const ELEMENT_PAINTERS = {
   button: paintButton,
   round: paintRound,
   stick: paintStick,
+  action: paintAction,
   slot: paintSlot,
   hotbar: paintHotbar,
   row: paintRow,
@@ -379,6 +382,17 @@ function paintStick(ctx) {
     ts,
     element.id === "stick:move" ? state.sticks.move : state.sticks.look,
   );
+}
+
+/** @param {ElementPaint} ctx */
+function paintAction({ paint, element, state, down, ts }) {
+  const r = element.r ?? 0;
+  const guide = state.touchAttackGuide;
+  if (guide) {
+    paint.touchGuide(guide.x, guide.y, 2 * r, guide.octant);
+  } else if (!down) {
+    drawIdleControl(faded(paint, CONTROL_OPACITY), element, ts);
+  }
 }
 
 /** @param {ElementPaint} ctx */
@@ -649,14 +663,7 @@ function paintSprint({ paint, element, rect, bw }) {
  */
 function drawStick(paint, element, ts, knob) {
   if (element.floating && !knob.active) {
-    disc(
-      paint,
-      element.cx ?? 0,
-      element.cy ?? 0,
-      (element.r ?? 0) * 0.8,
-      rgb(0xffffff, 0.12),
-      Math.max(1, 2 * ts),
-    );
+    drawIdleControl(paint, element, ts);
     return;
   }
   const cx = knob.originX ?? element.cx ?? 0;
@@ -710,4 +717,16 @@ function drawStick(paint, element, ts, knob) {
   const red = rgb(0xe34d52);
   paint.rect(kx - 5 * ts, ky - ts, 10 * ts, 2 * ts, red);
   paint.rect(kx - ts, ky - 5 * ts, 2 * ts, 10 * ts, red);
+}
+
+/** @param {Painter} paint @param {UiElement} element @param {number} ts */
+function drawIdleControl(paint, element, ts) {
+  disc(
+    paint,
+    element.cx ?? 0,
+    element.cy ?? 0,
+    (element.r ?? 0) * 0.8,
+    rgb(0xffffff, 0.12),
+    Math.max(1, 2 * ts),
+  );
 }

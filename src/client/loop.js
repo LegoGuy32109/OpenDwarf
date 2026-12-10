@@ -42,7 +42,11 @@ import {
   itemsDisplay,
   miningDisplay,
 } from "./display.js";
-import { actionCapabilities, updateAction } from "./action-input.js";
+import {
+  actionCapabilities,
+  touchAttackGuide,
+  updateAction,
+} from "./action-input.js";
 import {
   actionDirection,
   cameraInput,
@@ -345,7 +349,12 @@ function updateLayout(ctx, input, now) {
   frameStats.mark("layout");
   scene.ui = {
     layout: currentLayout(ctx),
-    state: { pressed: input.router.pressed(), sticks: ctx.ui.sticks, now },
+    state: {
+      pressed: input.router.pressed(),
+      sticks: ctx.ui.sticks,
+      touchAttackGuide: touchAttackGuide(ctx),
+      now,
+    },
   };
   frameStats.end();
   shop.fit(scene.ui.layout.shopList?.capacity ?? 1);

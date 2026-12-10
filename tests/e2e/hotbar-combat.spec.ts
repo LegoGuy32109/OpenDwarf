@@ -82,11 +82,38 @@ test.describe("portrait guest", () => {
       touchPoints: { x: number; y: number }[],
     ) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
     await touch("touchStart", [action]);
-    await touch("touchMove", [{ x: action.x, y: action.y - 60 }]);
+    const guide = () =>
+      readWorld(guest, (w) => w.scene.ui?.state.touchAttackGuide);
     await waitFor(
       guest,
-      () => readWorld(guest, (w) => w.scene.actionGesture?.y === -1),
+      async () => (await guide())?.octant === null,
     );
+    const origin = (await guide())!;
+    expect(origin.x).toBeCloseTo(action.x, 0);
+    expect(origin.y).toBeCloseTo(action.y, 0);
+    const drags = [
+      [1, 0],
+      [1, 1],
+      [0, 1],
+      [-1, 1],
+      [-1, 0],
+      [-1, -1],
+      [1, -1],
+      [0, -1],
+    ];
+    const octants = [0, 1, 2, 3, 4, 5, 7, 6];
+    for (const [index, [dx, dy]] of drags.entries()) {
+      await touch("touchMove", [{
+        x: action.x + dx * 50,
+        y: action.y + dy * 50,
+      }]);
+      await waitFor(
+        guest,
+        async () => (await guide())?.octant === octants[index],
+      );
+    }
+    expect(await guide()).toEqual({ ...origin, octant: 6 });
+    await evidenceShot(guest, "touch-attack-guide-north");
     await waitTicks(host, 2);
     await placePlayer(host, 9, 7.75, 1, id);
     await waitTicks(host, 6);
@@ -97,6 +124,7 @@ test.describe("portrait guest", () => {
       ),
     ).toBe(3);
     await touch("touchEnd", []);
+    await waitFor(guest, async () => (await guide()) === undefined);
     await waitFor(
       guest,
       () =>

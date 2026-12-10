@@ -48,6 +48,23 @@ export function actionCapabilities(kind) {
   };
 }
 
+/** The action guide uses the press origin and the same octant as the swing.
+ * @param {Context} ctx
+ */
+export function touchAttackGuide(ctx) {
+  const state = states.get(ctx);
+  const gesture = ctx.scene.actionGesture;
+  if (
+    ctx.scene.inputMode !== "touch" || state?.source !== "pointer" ||
+    !gesture.down || !actionCapabilities(state.item).melee
+  ) return;
+  return {
+    x: gesture.originX,
+    y: gesture.originY,
+    octant: gesture.aiming ? swingOctant(gesture.x, gesture.y) : null,
+  };
+}
+
 /** @param {Context} ctx */
 function gestureOf(ctx) {
   return ctx.scene.actionGesture ??= createActionGesture();

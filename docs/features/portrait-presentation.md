@@ -1,14 +1,17 @@
 # Portrait presentation
 
-The canvas keeps its full viewport and camera framing. Touch controls sit low
-inside the safe area: one movement stick at left, chat below it, and an invisible right-side action zone. The equipped-item
-tile opens the bag and sits below Sprint at the bottom right.
+The canvas keeps its full viewport and camera framing. Inside the safe area,
+the movement stick and chat sit low on the left, with the action zone to the
+right. The equipped-item tile opens the bag and sits below Sprint at the bottom
+right.
 Escape sits at the top center. There is no touch hearing-log button or look
 stick. Landscape uses the same arrangement. The in-game keyboard replaces the
 controls while typing; inventory and conversation panels fit above the lower
 controls. Control sizes stop growing when the safe area has no more room.
-The idle joystick guide is a faint circle at 80% of the base diameter. The
-active base still appears at the touch origin.
+The idle joystick and action guides are faint filled circles. The joystick's
+active base and the attack guide appear at their respective touch origins.
+Holding a melee attack shows eight outline dots around the press. Dragging
+past the dead zone fills the dot for the current attack octant.
 
 `ui-pointer.js` owns each pointer independently. Its optional `onInteract`
 callback receives press, move, release, and cancel for the action button, with

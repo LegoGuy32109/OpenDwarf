@@ -72,6 +72,18 @@ import {
 import { arrowAtlas, createArrowPaletteLoader } from "./arrow-palettes.js";
 
 const TILE = 64;
+const TOUCH_GUIDE_FRAME = 48;
+// Top-left corners of the eight 8×8 dots in the authored guide, east first.
+const TOUCH_GUIDE_DOTS = [
+  [39, 20],
+  [36, 36],
+  [20, 39],
+  [4, 36],
+  [1, 20],
+  [4, 4],
+  [20, 1],
+  [36, 4],
+];
 const SWORD_AIM_OFFSET = TILE * 13 / 16;
 const SWING_APEX_MARKER_HALF = TILE * 2 / 16;
 // Positions in 16×16 sprite pixels relative to the dwarf's center, east first.
@@ -228,7 +240,7 @@ function vertexAttributes(gl) {
  */
 export async function createRenderer(canvas, options = {}) {
   let assetCount = 0;
-  const totalAssets = 13;
+  const totalAssets = 14;
   /** @param {string} source */
   const asset = async (source) => {
     const result = await image(source);
@@ -337,6 +349,7 @@ export async function createRenderer(canvas, options = {}) {
     asset("assets/monsters.png"),
     asset("assets/sword-swings.png"),
     asset("assets/ui/progress-circle.png"),
+    asset("assets/ui/touch-guide.png"),
   ]).then((images) => {
     const [
       floor,
@@ -362,6 +375,10 @@ export async function createRenderer(canvas, options = {}) {
     textures.progressCircle = texture(
       gl,
       /** @type {HTMLImageElement} */ (images[12]),
+    );
+    textures.touchGuide = texture(
+      gl,
+      /** @type {HTMLImageElement} */ (images[13]),
     );
     textures.edge = texture(gl, edge);
     textures.ceiling = texture(gl, ceiling);
@@ -617,6 +634,35 @@ export async function createRenderer(canvas, options = {}) {
           toDevice(y + size) - y0,
           [0, frame / ITEM_FRAMES, 1, 1 / ITEM_FRAMES],
           [1, 1, 1, alpha],
+        );
+      },
+      touchGuide(x, y, size, octant) {
+        if (!textures.touchGuide) return;
+        const x0 = toDevice(x - size / 2);
+        const y0 = toDevice(y - size / 2);
+        const side = toDevice(size);
+        quad(textures.touchGuide, true, x0, y0, side, side, [0, 0, 0.5, 1], [
+          1,
+          1,
+          1,
+          0.7,
+        ]);
+        if (octant === null) return;
+        const [dx, dy] = TOUCH_GUIDE_DOTS[octant];
+        const step = side / TOUCH_GUIDE_FRAME;
+        quad(
+          textures.touchGuide,
+          true,
+          x0 + dx * step,
+          y0 + dy * step,
+          8 * step,
+          8 * step,
+          [
+            0.5 + dx / (2 * TOUCH_GUIDE_FRAME),
+            dy / TOUCH_GUIDE_FRAME,
+            8 / (2 * TOUCH_GUIDE_FRAME),
+            8 / TOUCH_GUIDE_FRAME,
+          ],
         );
       },
       qr(x, y, size) {

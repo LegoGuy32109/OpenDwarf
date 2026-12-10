@@ -126,7 +126,7 @@ export function layoutControls(ctx) {
     act: "down",
     cx: actionX + actionW / 2,
     cy: regionY + regionH / 2,
-    r: Math.min(actionW, regionH) / 2,
+    r: radius,
   });
   /** @param {string} id @param {number} x @param {number} y @param {number} size @param {Partial<UiElement>} extra */
   function button(id, x, y, size, extra) {
