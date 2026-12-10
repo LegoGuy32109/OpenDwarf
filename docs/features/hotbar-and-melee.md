@@ -84,9 +84,9 @@ playing the prototype.
 | ---------------------------- | ---------------------------------------------------------------------------- |
 | Reach from the player center | 0.95 tiles                                                                   |
 | Total arc width              | 100°                                                                         |
-| Wind-up                      | 9 ticks (450 ms)                                                             |
+| Wind-up                      | 5 ticks (250 ms)                                                             |
 | Active hit                   | 1 tick (50 ms)                                                               |
-| Recovery                     | 20 ticks (1 second) after the streak ends                                    |
+| Recovery                     | 10 ticks (500 ms) after the streak ends                                      |
 | Damage                       | 1 point to each monster hit                                                  |
 | Auto-attack                  | Nearest eligible monster in reach, even while stationary                     |
 | Hit count                    | One hit per monster per swing. Every eligible monster in the arc can be hit. |
@@ -190,9 +190,9 @@ eight octants. The default tint is `#6d1c1c` from the playground.
 The right-handed wipe travels counterclockwise. Add `?swing=left` to play the
 left-handed wipe in reverse. Handedness changes the visual on that client.
 The host still resolves hits from the weapon's attack arc. Each frame lasts
-100 ms and the hit lands halfway through the 800 ms streak. Once the streak
-ends, a faint white overlay drains from the top of the dwarf sprite over
-one second. Action inputs are blocked through the swing and recovery.
+50 ms and the hit lands halfway through the 400 ms streak. Once the streak
+ends, a faint gray overlay drains from the top of the dwarf sprite over
+half a second. Action inputs are blocked through the swing and recovery.
 Movement, sprint, and automatic pickup remain available.
 
 ```sh

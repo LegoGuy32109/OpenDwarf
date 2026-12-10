@@ -96,9 +96,9 @@ test("action presses are discarded through the full recovery even after changing
   sim.advanceTicks();
   const swing = swingEntries(sim.world)[0];
   const end = swingRecoveryStart(swing);
-  sim.advanceTicks(end - sim.world.tick);
   sim.enqueue(player.id, { type: "hotbar-select", slot: 1 });
-  sim.advanceTicks(18);
+  const recoveryTicks = MELEE_WEAPONS["stone sword"].recovery;
+  sim.advanceTicks(end + recoveryTicks - sim.world.tick - 2);
   expect(heldItem(player)).toBe("pickaxe");
   writeTile(sim.world, 8, 7, 1, STONE);
   const mine = { type: "mine-hold", x: 8, y: 7, z: 1 };

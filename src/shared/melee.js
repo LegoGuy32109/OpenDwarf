@@ -11,7 +11,7 @@ import { removePlayer, TICK_MS } from "./world.js";
 /** @typedef {{reach:number,arc:number,windup:number,active:number,recovery:number,damage:number,auto:boolean}} Weapon */
 
 export const SWING_FRAMES = 8;
-export const SWING_FRAME_TICKS = 100 / TICK_MS;
+export const SWING_FRAME_TICKS = 50 / TICK_MS;
 export const SWING_START_DELAY = 1;
 export const SWING_ANIMATION_TICKS = SWING_FRAMES * SWING_FRAME_TICKS;
 
@@ -22,7 +22,7 @@ export const MELEE_WEAPONS = Object.freeze({
     arc: 100,
     windup: SWING_START_DELAY + SWING_ANIMATION_TICKS / 2,
     active: 1,
-    recovery: 1000 / TICK_MS,
+    recovery: 500 / TICK_MS,
     damage: 1,
     auto: true,
   },

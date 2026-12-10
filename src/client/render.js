@@ -983,7 +983,7 @@ export async function createRenderer(canvas, options = {}) {
             TILE,
             TILE * (1 - drained),
             [uv[0], drained, uv[2], 1 - drained],
-            [1, 1, 1, visible * 0.24],
+            [0.72, 0.72, 0.72, visible * 0.24],
           );
         }
         drawSwing(
