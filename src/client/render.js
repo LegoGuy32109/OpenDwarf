@@ -1079,15 +1079,10 @@ export async function createRenderer(canvas, options = {}) {
 
   /** @param {Frame} frame */
   function drawTileAim({ scene }) {
-    if (
-      !scene.tileAim &&
-      !(scene.mining ?? []).some((entry) => entry.id === scene.localId)
-    ) return;
+    if (!scene.tileAim) return;
+    const aiming = scene.actionGesture?.aiming;
     const cursor = localCursor(scene);
-    if (
-      !cursor || (!hasItemTag(cursor.held, "mineable-tool") &&
-        !hasItemTag(cursor.held, "placeable"))
-    ) return;
+    if (!cursor || (!aiming && cursor.preview !== "place")) return;
     const { x, y, z } = cursor.tile;
     if (
       z !== scene.viewZ ||
@@ -1107,12 +1102,14 @@ export async function createRenderer(canvas, options = {}) {
         [1, 1, 1, 0.5],
       );
     }
-    quad(textures.progressSquare, false, x * TILE, y * TILE, TILE, TILE, [
-      0,
-      0,
-      1,
-      1,
-    ], [1, 1, 1, cursor.preview ? 0.8 : 0.35]);
+    if (aiming) {
+      quad(textures.progressSquare, false, x * TILE, y * TILE, TILE, TILE, [
+        0,
+        0,
+        1,
+        1,
+      ], [1, 1, 1, cursor.preview ? 0.8 : 0.35]);
+    }
   }
 
   /** @param {Frame} frame */

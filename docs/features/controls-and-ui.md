@@ -37,7 +37,7 @@ With the pickaxe equipped, steering into a mineable tile starts mining when
 the player's footprint reaches it. Release movement or steer away to stop.
 Holding the action control starts mining the facing tile. Drag on touch or
 use IJKL or the right stick to retarget while holding. A square marks the
-selected tile. The client renews mining every four world ticks. The host
+selected tile during directional aim. The client renews mining every four world ticks. The host
 checks reach, sight, and the target.
 
 Coins support directional throws. Hold Space or ZR and select a
