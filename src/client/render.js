@@ -207,26 +207,6 @@ function whiteSilhouette(sprite) {
   return canvas;
 }
 
-/** Convert the crack shades into amounts of darkness for the terrain below.
- * @param {HTMLImageElement} image
- */
-function miningCrackMask(image) {
-  const canvas = document.createElement("canvas");
-  canvas.width = image.width;
-  canvas.height = image.height;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Cannot create mining crack mask");
-  context.drawImage(image, 0, 0);
-  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-  const data = pixels.data;
-  for (let offset = 0; offset < data.length; offset += 4) {
-    data[offset + 3] *= 1 - data[offset] / 255;
-    data[offset] = data[offset + 1] = data[offset + 2] = 0;
-  }
-  context.putImageData(pixels, 0, 0);
-  return canvas;
-}
-
 /** @param {WebGL2RenderingContext} gl @param {TexImageSource} source */
 function texture(gl, source) {
   const result = gl.createTexture();
@@ -255,8 +235,25 @@ function vertexAttributes(gl) {
  * @param {{onAsset?:(loaded:number,total:number)=>void,swingHandedness?:SwingHandedness}} [options]
  */
 export async function createRenderer(canvas, options = {}) {
+  const worldImages = [
+    "assets/floor.png",
+    "assets/dwarf.png",
+    "assets/edge.png",
+    "assets/ceiling.png",
+    "assets/ores.png",
+    "assets/items.png",
+    "assets/cracks.png",
+    "assets/terrain.png",
+    "assets/monsters.png",
+    "assets/sword-swings.png",
+    "assets/ui/progress-circle.png",
+    "assets/ui/touch-guide.png",
+    "assets/ui/touch-guide-square.png",
+    "assets/ui/progress-square.png",
+  ];
+  // The font, terrain shade data, and throw palette also report progress.
+  const totalAssets = worldImages.length + 3;
   let assetCount = 0;
-  const totalAssets = 16;
   /** @param {string} source */
   const asset = async (source) => {
     const result = await image(source);
@@ -346,14 +343,7 @@ export async function createRenderer(canvas, options = {}) {
   }
   /** Resolves when the world's textures are ready; rejects when one cannot load. */
   const ready = Promise.all([
-    asset("assets/floor.png"),
-    asset("assets/dwarf.png"),
-    asset("assets/edge.png"),
-    asset("assets/ceiling.png"),
-    asset("assets/ores.png"),
-    asset("assets/items.png"),
-    asset("assets/cracks.png"),
-    asset("assets/terrain.png"),
+    Promise.all(worldImages.map(asset)),
     fetch("assets/terrain-shades.json").then((response) => {
       if (!response.ok) throw new Error("Cannot load terrain shade atlas");
       options.onAsset?.(++assetCount, totalAssets);
@@ -362,13 +352,7 @@ export async function createRenderer(canvas, options = {}) {
     setArrowPalette("throw", "assets/ui/palettes/gold.json").then(() => {
       options.onAsset?.(++assetCount, totalAssets);
     }),
-    asset("assets/monsters.png"),
-    asset("assets/sword-swings.png"),
-    asset("assets/ui/progress-circle.png"),
-    asset("assets/ui/touch-guide.png"),
-    asset("assets/ui/touch-guide-square.png"),
-    asset("assets/ui/progress-square.png"),
-  ]).then((images) => {
+  ]).then(([images, terrainData]) => {
     const [
       floor,
       sprite,
@@ -378,39 +362,29 @@ export async function createRenderer(canvas, options = {}) {
       items,
       cracks,
       terrain,
-    ] = /** @type {HTMLImageElement[]} */ (images);
+      monsters,
+      swordSwings,
+      progressCircle,
+      touchGuide,
+      touchGuideSquare,
+      progressSquare,
+    ] = images;
     textures.floor = texture(gl, floor);
-    loadTerrain(terrain, images[8]);
+    loadTerrain(terrain, terrainData);
     textures.sprite = texture(gl, sprite);
     textures.recovery = texture(gl, whiteSilhouette(sprite));
-    const monsters = /** @type {HTMLImageElement} */ (images[10]);
     textures.monsters = texture(gl, monsters);
     textures.monsterRecovery = texture(gl, whiteSilhouette(monsters));
-    textures.swordSwings = texture(
-      gl,
-      /** @type {HTMLImageElement} */ (images[11]),
-    );
-    textures.progressCircle = texture(
-      gl,
-      /** @type {HTMLImageElement} */ (images[12]),
-    );
-    textures.touchGuide = texture(
-      gl,
-      /** @type {HTMLImageElement} */ (images[13]),
-    );
-    textures.touchGuideSquare = texture(
-      gl,
-      /** @type {HTMLImageElement} */ (images[14]),
-    );
-    textures.progressSquare = texture(
-      gl,
-      /** @type {HTMLImageElement} */ (images[15]),
-    );
+    textures.swordSwings = texture(gl, swordSwings);
+    textures.progressCircle = texture(gl, progressCircle);
+    textures.touchGuide = texture(gl, touchGuide);
+    textures.touchGuideSquare = texture(gl, touchGuideSquare);
+    textures.progressSquare = texture(gl, progressSquare);
     textures.edge = texture(gl, edge);
     textures.ceiling = texture(gl, ceiling);
     textures.ores = texture(gl, ores);
     textures.items = texture(gl, items);
-    textures.cracks = texture(gl, miningCrackMask(cracks));
+    textures.cracks = texture(gl, cracks);
     loaded = true;
   });
   /** The join QR code, drawn by the UI layer. @type {WebGLTexture|null} */

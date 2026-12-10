@@ -112,7 +112,7 @@ test("startup preserves arrow roles when canvas readback is unavailable", async 
   await evidenceShot(page, "arrow-startup-without-canvas-readback");
 });
 
-test("world renderer uses both pixel arrows, throwing priority, custom palettes and target gradient", async ({ page }) => {
+test("world renderer shows the recolorable throw arrow for a coin while movement stays quiet", async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 480 });
   await openWorld(page, "/?harness=1");
   await ready(page);
@@ -131,6 +131,7 @@ test("world renderer uses both pixel arrows, throwing priority, custom palettes 
     const scene = {
       ...api.scene,
       ui: undefined,
+      heldFeed: "coin",
       zoom: 2,
       movementInput: { x: 0, y: 0 },
       actionGesture: createActionGesture(),

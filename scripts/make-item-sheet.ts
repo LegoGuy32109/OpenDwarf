@@ -80,7 +80,27 @@ const cracks = await runCommand("magick", [
   "none",
   "-append",
   "+repage",
-  "PNG32:public/assets/cracks.png",
-]);
+  "-depth",
+  "8",
+  "rgba:-",
+], { stdout: "pipe" });
 if (!cracks.success) throw new Error("magick failed on the destroy stages");
+
+// Bake the cracks as black at varying opacities so they darken the stone below.
+const mask = cracks.stdout;
+for (let offset = 0; offset < mask.length; offset += 4) {
+  mask[offset + 3] = Math.round(mask[offset + 3] * (1 - mask[offset] / 255));
+  mask[offset] = mask[offset + 1] = mask[offset + 2] = 0;
+}
+const crackSheet = await runCommand("magick", [
+  "-size",
+  `${SIZE}x${SIZE * stages.length}`,
+  "-depth",
+  "8",
+  "rgba:-",
+  "PNG32:public/assets/cracks.png",
+], { input: mask });
+if (!crackSheet.success) {
+  throw new Error("magick failed to write the crack mask");
+}
 console.log("Wrote public/assets/cracks.png (10 frames)");

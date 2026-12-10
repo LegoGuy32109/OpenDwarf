@@ -68,9 +68,9 @@ Recoloring belongs at theme selection, not inside the frame loop. Call `clear()`
 to reload palette files after edits.
 
 The world renderer loads the gold throwing palette during startup and builds
-eight octants. Only active local aiming draws the arrow. The tester can swap
-the throwing palette while keeping its masks. Movement and tile targeting
-have no world markers.
+eight octants. The arrow appears while the local player aims a throw with a
+coin equipped. The tester can swap the throwing palette while keeping its
+masks. Tile aiming uses the square guide described in [placing](placing.md).
 
 Unit tests cover exact roles, alpha, invalid shades, source export, caching,
 mutation during loading, serialized mask validation, retries and eviction.

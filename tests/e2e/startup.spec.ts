@@ -19,9 +19,13 @@ for (const phone of [false, true]) {
         "data-boot-stage",
         "graphics",
       );
-      await expect(page.locator("#boot-detail")).toContainText(
-        "Textures ready: 11/12",
-      );
+      const detail = page.locator("#boot-detail");
+      await expect.poll(async () => {
+        const progress = /^Textures ready: (\d+)\/(\d+)$/.exec(
+          await detail.textContent() ?? "",
+        );
+        return progress && Number(progress[1]) + 1 === Number(progress[2]);
+      }).toBe(true);
       await expect(page.locator("#boot-loading")).toBeVisible();
       await expect(page.locator("#boot-log")).toContainText(
         "[ok] Preparing the world",

@@ -28,6 +28,10 @@ under the crack pattern, preserving the tile's base texture and palette.
 The action's starting tick and tile choose independent horizontal and vertical
 flips. The same orientation holds through all ten frames for host and guest.
 
+The mining crack atlas stores black pixels with varying opacity. Generate it
+with `bun scripts/make-item-sheet.ts` so the browser can load the effect
+without reading canvas pixels during startup.
+
 ## Items
 
 `src/shared/items.js` holds the item model. An item kind is a string from

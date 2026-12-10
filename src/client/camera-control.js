@@ -1,6 +1,6 @@
 // @ts-check
 
-import { clamp } from "./context.js";
+import { clamp } from "./ui-kit.js";
 
 /** @typedef {import('./client-context.js').Context} Context */
 

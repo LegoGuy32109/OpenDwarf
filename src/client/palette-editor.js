@@ -1,11 +1,17 @@
 // @ts-check
 import { cancelPendingAction } from "./action-cancellation.js";
-import { notify } from "./context.js";
+import { notify } from "./client-actions.js";
 import { NATURAL_TERRAIN_TEXTURES } from "../shared/surface.js";
 
 /** @typedef {import('./client-context.js').Context} Context */
 /** @typedef {import('./terrain-palette.js').Shade} Shade */
-/** @typedef {Pick<Awaited<ReturnType<typeof import('./render.js').createRenderer>>, "terrainPalette"|"terrainPalettePreview"|"applyTerrainPalette">} PaletteRenderer */
+/**
+ * @typedef {{
+ *   terrainPalette: () => Shade[] | undefined,
+ *   terrainPalettePreview: (palette: Shade[], frame: number) => ImageData | undefined,
+ *   applyTerrainPalette: (palette: Shade[]) => void,
+ * }} PaletteRenderer
+ */
 
 /** @type {WeakMap<Context,PaletteRenderer>} */
 const renderers = new WeakMap();

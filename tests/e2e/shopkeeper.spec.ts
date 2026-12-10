@@ -115,7 +115,7 @@ async function aimAtShopkeeper(page: Page) {
   ];
 }
 /** Hold the pickaxe action until the movement-facing wall opens. */
-async function mineAiming(page: Page, _key: string, tile: {
+async function mineNorth(page: Page, tile: {
   x: number;
   y: number;
   z: number;
@@ -139,16 +139,24 @@ test("the host mines ore, sells it to the shopkeeper, and gets coins", async ({ 
   await walkUntil(page, "d", (p) => p.z === 1 && p.x >= 21.2);
   await placeAt(page, 22, 12); // the coal is one tile north of tile 22
   await waitFrames(page, 2);
-  await mineAiming(page, "i", { x: 22, y: 11, z: 1 }); // coal
-  await interactAiming(page, "i"); // pick the coal up
-  await expect.poll(async () => (await inventory(page)).length).toBe(2);
+  await mineNorth(page, { x: 22, y: 11, z: 1 });
+  await holdUntil(
+    page,
+    "w",
+    async () => (await inventory(page)).some((stack) => stack.kind === "coal"),
+  );
   await placeAt(page, 25, 12); // the iron ore is one tile north of tile 25
   await waitFrames(page, 2);
-  await mineAiming(page, "i", { x: 25, y: 11, z: 1 }); // iron ore
-  await interactAiming(page, "i"); // pick the iron ore up
-  await expect.poll(async () => (await inventory(page)).length).toBe(3);
+  await mineNorth(page, { x: 25, y: 11, z: 1 });
+  await holdUntil(
+    page,
+    "w",
+    async () =>
+      (await inventory(page)).some((stack) => stack.kind === "iron ore"),
+  );
   expect(await coins(page)).toBe(0);
-  // Return to the shopkeeper, who stands on the north wall.
+  // Step back from the ore pocket into the middle of the tunnel before turning west.
+  await walkUntil(page, "s", (p) => p.y >= 11.9);
   await walkUntil(page, "a", (p) => p.z === 1 && p.x <= 17.2);
   await placeAt(page, 17, 13);
   await interactAiming(page, ...(await aimAtShopkeeper(page)));
