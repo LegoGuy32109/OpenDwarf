@@ -236,7 +236,7 @@ The spider stops to charge. The dark overlay switches on at a fixed opacity
 and stays there until it releases or cancels. Guests receive only the crouch
 flag. Charge progress and aim are private. On release, the spider commits
 to an octant and travels at a fixed speed. Charge increases its travel
-from half a tile to 1½ tiles at 700 ms. The first blocking body or wall
+from one tile to three tiles at 700 ms. The first blocking body or wall
 stops the lunge, which always has 500 ms of recovery. A hostile player
 takes damage once. Brief charges are favored at close range, and longer
 charges occur in lunge range when sprint is low.

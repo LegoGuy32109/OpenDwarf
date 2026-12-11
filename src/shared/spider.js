@@ -17,7 +17,7 @@ export const SPIDER_RECOVERY_TICKS = 500 / TICK_MS;
 
 /** @param {number} ticks */
 export function spiderLungeReach(ticks) {
-  return 0.5 + Math.max(0, Math.min(MAX_CHARGE, ticks)) / MAX_CHARGE;
+  return 1 + 2 * Math.max(0, Math.min(MAX_CHARGE, ticks)) / MAX_CHARGE;
 }
 
 /** @param {World} world @param {Player} spider */

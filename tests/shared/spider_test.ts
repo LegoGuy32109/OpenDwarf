@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { ENCOUNTER_ROOMS } from "../../src/shared/encounter-rooms.js";
-import { enableLocomotion } from "../../src/shared/locomotion.js";
+import { enableLocomotion, moveEntity } from "../../src/shared/locomotion.js";
 import { createSimulation } from "../../src/shared/simulation.js";
 import {
   createSpiderLunge,
@@ -20,8 +20,8 @@ function lungeFixture() {
   return { world, spider, action };
 }
 
-test("charging keeps the spider still and a full charge travels one tile farther", () => {
-  for (const [ticks, reach] of [[0, 0.5], [14, 1.5]]) {
+test("the spider stays still while charge scales its lunge from one to three tiles", () => {
+  for (const [ticks, reach] of [[0, 1], [7, 2], [14, 3], [20, 3]]) {
     const { world, spider, action } = lungeFixture();
     action.charge();
     for (let i = 0; i < ticks; i++) {
@@ -55,7 +55,7 @@ test("a lunge stops at the first player, and terrain blocks the strike", () => {
     advanceTicks(world, 14);
     action.release(0);
     const contacts = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 16; i++) {
       advanceTicks(world);
       const target = action.step();
       if (target) contacts.push(target.id);
@@ -63,6 +63,28 @@ test("a lunge stops at the first player, and terrain blocks the strike", () => {
     expect(contacts).toEqual(wall ? [] : [front.id]);
     expect(spider.x).toBeLessThanOrEqual(wall ? 6.25 : 6.51);
   }
+});
+
+test("a half-charged lunge catches a dwarf walking straight away", () => {
+  const { world, action } = lungeFixture();
+  const dwarf = enableLocomotion(
+    addPlayer(world, "dwarf", { x: 7, y: 6, z: 1 }),
+  );
+  dwarf.health = 6;
+  action.charge();
+  for (let i = 0; i < 7; i++) {
+    advanceTicks(world);
+    moveEntity(world, dwarf.id, 1, 0);
+  }
+  action.release(0);
+  const contacts = [];
+  for (let i = 0; i < 10; i++) {
+    advanceTicks(world);
+    moveEntity(world, dwarf.id, 1, 0);
+    const target = action.step();
+    if (target) contacts.push(target.id);
+  }
+  expect(contacts).toEqual([dwarf.id]);
 });
 
 test("the encounter spider charges publicly, bites once and enters recovery", () => {
