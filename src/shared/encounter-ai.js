@@ -37,7 +37,6 @@ export function createEncounterAI(world, enemy, room, combatAudio = false) {
     );
   }
   return () => {
-    if (meleeActionLocked(world, enemy)) return;
     const target = targetId ? world.players[targetId] : undefined;
     let seen = target && sees(target) ? target : undefined;
     if (!seen && world.tick % 4 === (enemy.monster === "zombie" ? 2 : 0)) {
@@ -71,12 +70,14 @@ export function createEncounterAI(world, enemy, room, combatAudio = false) {
     const aim = seen ?? room;
     const dx = aim.x - enemy.x, dy = aim.y - enemy.y;
     const distance = Math.hypot(dx, dy);
-    if (seen && distance <= 0.8 && startEnemySwing(world, enemy, seen)) {
-      enemy.vx = enemy.vy = 0;
-    } else if (distance > 0.06) {
+    if (distance > 0.06) {
       moveEntity(world, enemy.id, dx, dy, speed);
     } else {
       enemy.vx = enemy.vy = 0;
+    }
+    // Movement can turn independently of the octant retained by an active swing.
+    if (seen && world.tick % 2 === 0 && !meleeActionLocked(world, enemy)) {
+      startEnemySwing(world, enemy, seen);
     }
   };
 }

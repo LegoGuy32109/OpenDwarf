@@ -229,37 +229,77 @@ test("a lethal crit pushes the target before it fades at the landing spot", () =
   expect(target.x).toBe(landingX);
 });
 
-test("the skeleton pursues, plants for its tell, misses a retreat, then hits and respawns a defeated dwarf", () => {
+function chamber(species: "skeleton" | "zombie") {
   const sim = createSimulation(roomRecipe(1, { encounters: true }), {
     combat: true,
     encounters: true,
   });
   const player = sim.join("dwarf");
-  const skeleton = sim.world.players["monster-skeleton"];
-  const zombie = sim.world.players["monster-zombie"];
-  Object.assign(player, { x: 21.5, y: 8 });
-  sim.advanceTicks(10);
-  expect(skeleton.x).toBeLessThan(24);
-  expect(zombie.x).toBe(25);
-  const pursuitX = skeleton.x;
-  sim.advanceTicks(10);
-  expect(pursuitX - skeleton.x).toBeCloseTo(0.4);
-  let swing = swingEntries(sim.world).find((entry) => entry.id === skeleton.id);
-  for (let attempts = 0; attempts < 50 && !swing; attempts++) {
-    sim.advanceTicks();
-    swing = swingEntries(sim.world).find((entry) => entry.id === skeleton.id);
-  }
-  if (!swing) throw new Error("Skeleton did not attack");
-  expect(swing.kind).toBe("stone sword");
-  const planted = skeleton.x;
-  Object.assign(player, { x: 21, y: 9 });
+  const enemy = sim.world.players[`monster-${species}`];
+  return { sim, player, enemy };
+}
+
+for (const species of ["skeleton", "zombie"] as const) {
+  test(`${species} keeps pursuing through a swing and recovery without turning the active arc`, () => {
+    const { sim, player, enemy } = chamber(species);
+    const homeX = enemy.x, homeY = enemy.y;
+    Object.assign(player, { x: homeX + 1.3, y: homeY });
+    sim.advanceTicks(4);
+    const swing = swingEntries(sim.world).find((entry) =>
+      entry.id === enemy.id
+    );
+    if (!swing) throw new Error(`${species} did not start a swing`);
+    expect(swing.octant).toBe(0);
+    const beforeHitX = enemy.x;
+    const hitTick = swing.startTick + MELEE_WEAPONS[swing.kind].windup;
+    sim.input(player.id, { x: 1, y: 0 });
+    sim.advanceTicks(hitTick - sim.world.tick);
+    expect(enemy.x).toBeGreaterThan(beforeHitX);
+    expect(player.health).toBe(ENCOUNTER_HEALTH - 1);
+
+    const hitX = enemy.x;
+    sim.input(player.id, { x: 0, y: -1 });
+    sim.advanceTicks(swingRecoveryStart(swing) - sim.world.tick + 5);
+    expect(enemy.x).toBeGreaterThan(hitX);
+    expect(enemy.y).toBeLessThan(homeY);
+    expect(enemy.facing?.y).toBe(-1);
+    expect(swingEntries(sim.world)).toContainEqual(swing);
+    expect(player.health).toBe(ENCOUNTER_HEALTH - 1);
+  });
+}
+
+test("walking back at the edge of reach makes the skeleton miss", () => {
+  const { sim, player, enemy } = chamber("skeleton");
+  Object.assign(player, { x: enemy.x + 1.32, y: enemy.y });
+  sim.advanceTicks(4);
+  const swing = swingEntries(sim.world).find((entry) => entry.id === enemy.id);
+  if (!swing) throw new Error("Skeleton did not start a swing");
+  const startingGap = player.x - enemy.x;
+  sim.input(player.id, { x: 1, y: 0 });
   sim.advanceTicks(
     swing.startTick + MELEE_WEAPONS[swing.kind].windup - sim.world.tick,
   );
-  expect(skeleton.x).toBe(planted);
   expect(player.health).toBe(ENCOUNTER_HEALTH);
+  expect(player.x - enemy.x).toBeGreaterThan(startingGap);
+});
+
+test("a sprint retreat makes the moving skeleton miss, and a later lethal swing respawns the dwarf", () => {
+  const { sim, player, enemy } = chamber("skeleton");
+  Object.assign(player, { x: enemy.x + 1.3, y: enemy.y });
+  sim.advanceTicks(4);
+  const swing = swingEntries(sim.world).find((entry) => entry.id === enemy.id);
+  if (!swing) throw new Error("Skeleton did not start a swing");
+  const before = enemy.x;
+  sim.input(player.id, { x: 1, y: 0 }, true);
+  sim.advanceTicks(
+    swing.startTick + MELEE_WEAPONS[swing.kind].windup - sim.world.tick,
+  );
+  expect(enemy.x).toBeGreaterThan(before);
+  expect(player.health).toBe(ENCOUNTER_HEALTH);
+
   // A stationary target in reach gets hit on the next committed strike.
-  Object.assign(player, { x: planted - 0.75, y: 8, health: 1 });
+  sim.input(player.id, { x: 0, y: 0 });
+  Object.assign(player, { x: enemy.x + 0.75, y: enemy.y, health: 1 });
   sim.advanceTicks(30 + DEATH_FADE_TICKS);
   expect(player.x).toBeLessThan(20);
   expect(player.health).toBe(ENCOUNTER_HEALTH);
@@ -315,16 +355,14 @@ for (const species of ["skeleton", "zombie"] as const) {
     sim.enqueue(player.id, { type: "sword-prepare" });
     sim.enqueue(player.id, { type: "sword-release", octant: 0 });
     sim.advanceTicks(1 + MELEE_WEAPONS["stone sword"].windup);
-    expect(sim.world.players[id]).toMatchObject({
-      health: 0,
-      x: home.x,
-      y: home.y,
-    });
+    expect(enemy.health).toBe(0);
+    expect(enemy.x).toBeLessThan(home.x);
+    const landingX = enemy.x;
     Object.assign(player, { x: home.x, y: home.y });
     sim.advanceTicks(DEATH_FADE_TICKS - 1);
     expect(sim.world.players[id]).toMatchObject({
       health: 0,
-      x: home.x,
+      x: landingX,
       y: home.y,
     });
     sim.advanceTicks();

@@ -209,10 +209,14 @@ and returns home when it loses sight of a target. Vision is 12 tiles (60 ft).
 The skeleton walks at 4 ft/s (0.8 tiles/s) and the zombie at 3⅓ ft/s
 (two-thirds of a tile per second).
 
-Both enemies stop while swinging and recovering. Dwarves and enemies use the
-same 400 ms red streak, octant, 5 ft cap, and 500 ms recovery. The hit is
-resolved halfway through the streak. Manual swings can hit another dwarf
-inside the arc. Simultaneous strikes resolve together. Dwarves start with
+Both enemies keep moving at their walk speed through swings and recovery.
+They start auto-attacks using the same arc overlap and wall checks as the
+dwarf's sword. The swing keeps its starting octant and follows the attacker.
+The host moves dwarves and enemies before checking contact halfway through
+the 400 ms streak. A swing has 500 ms of recovery. A target can be hit when
+the arc overlaps the edge of its damage box, even if its center is more than
+5 ft away. Manual swings can hit another dwarf inside the arc. Simultaneous
+strikes resolve together. Dwarves start with
 6 HP and return to spawn at full health with their inventory after the fade.
 
 ## Sword streaks

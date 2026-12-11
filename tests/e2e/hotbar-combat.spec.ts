@@ -257,7 +257,7 @@ test("the action key stays disarmed in recovery and works on a fresh press after
   await waitFor(page, async () => Boolean(await swing()));
 });
 
-test("a guest sees the skeleton wind up and receives host-owned damage", async ({ page: host, context }) => {
+test("a guest sees the skeleton move while swinging and receives host-owned damage", async ({ page: host, context }) => {
   await openWorld(host, "/?harness=1&combat=1&encounters=1&layout=room");
   await ready(host);
   const session = await readWorld(host, (w) => w.scene.sessionId);
@@ -283,6 +283,23 @@ test("a guest sees the skeleton wind up and receives host-owned damage", async (
             entry.id === "monster-skeleton" && entry.kind === "stone sword"
           ) ===
             true,
+      ),
+  );
+  const swingX = await readWorld(
+    guest,
+    (w) => w.scene.world.players["monster-skeleton"].x,
+  );
+  await waitFor(
+    guest,
+    () =>
+      readWorld(
+        guest,
+        (w, startX) =>
+          w.scene.world.players["monster-skeleton"].x < startX - 0.04 &&
+          w.scene.swings?.some((entry) =>
+              entry.id === "monster-skeleton" && entry.octant === 4
+            ) === true,
+        swingX,
       ),
   );
   await waitFor(

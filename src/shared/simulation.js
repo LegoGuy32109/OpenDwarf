@@ -479,8 +479,10 @@ export function createSimulation(definition, options = {}) {
           const players = [...actors.keys()].flatMap((id) =>
             world.players[id] ?? []
           );
-          let changed = stepMelee(world, combatAudio);
+          // Both sides move before the host resolves this tick's strikes.
+          let changed = false;
           for (const step of encounters) if (step()) changed = true;
+          if (stepMelee(world, combatAudio)) changed = true;
           for (const player of players) {
             if (player.health !== 0) continue;
             const deathTick = player.hitTick ?? world.tick;
