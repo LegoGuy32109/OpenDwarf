@@ -6,10 +6,16 @@ import {
   meshIsFresh,
 } from "../../src/client/terrain-mesh.js";
 import { createChunkGenerator } from "../../src/shared/generation.js";
+import {
+  emitEdgeShadow,
+  type EmitShadow,
+} from "../../src/client/terrain-edge.js";
+import { GOLD_ORE } from "../../src/shared/materials.js";
 import { applyReveal } from "../../src/shared/reveal.js";
 import { elevationMask, surfaceAt } from "../../src/shared/surface.js";
 import {
   CHUNK_CELLS,
+  chunkIndex,
   createChunkData,
   ensureChunk,
   OPEN,
@@ -51,6 +57,48 @@ test("a mesh holds the tiles and edge shading of its chunk", () => {
     tiles,
   );
   assertEquals(mesh.parts.edge.length / FLOATS_PER_QUAD, edges);
+});
+
+test("a planar ore wall casts across a chunk seam and mining removes its shadow", () => {
+  const world = createWorld();
+  world.planeZ = 1;
+  for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    const ground = createChunkData(OPEN);
+    ground.fill(STONE, 0, chunkIndex(0, 0, 1));
+    setChunk(world, cx, cy, ground);
+  }
+  writeTile(world, 16, 5, 1, GOLD_ORE);
+  const mesh = buildTerrainMesh(world, 0, 0, 1, visibility);
+  assertEquals(mesh.parts.edge.length / FLOATS_PER_QUAD, 2);
+  assertEquals(mesh.parts.edge[0], 15.5 * 64);
+  writeTile(world, 16, 5, 1, OPEN);
+  assert(!meshIsFresh(mesh, world, 0, 0, 1));
+  assertEquals(
+    buildTerrainMesh(world, 0, 0, 1, visibility).parts.edge.length,
+    0,
+  );
+});
+
+test("the planar atlas draws only the known floor quadrant at a sight boundary", () => {
+  const world = createWorld();
+  world.planeZ = 1;
+  const quads: Parameters<EmitShadow>[] = [];
+  const emit: EmitShadow = (...quad) => quads.push(quad);
+  const wall = { z: 1, depth: 0, seen: "visible", material: STONE };
+  const floor = { z: 0, depth: 0, seen: "remembered", material: STONE };
+  emitEdgeShadow(
+    world,
+    0,
+    0,
+    1,
+    "entity",
+    visibility,
+    (x, y) => y === 0 ? (x === 0 ? wall : floor) : null,
+    emit,
+  );
+  assertEquals(quads, [[64, 32, 32, [0.5, 3 / 15, 0.5, 1 / 30]]]);
+  emitEdgeShadow(world, 0, 0, 1, "entity", visibility, () => floor, emit);
+  assertEquals(quads.length, 1);
 });
 
 test("a mesh stays fresh while nothing it reads changes", () => {

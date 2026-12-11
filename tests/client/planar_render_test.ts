@@ -73,11 +73,12 @@ test("planar surfaces use play/support levels and play-cell sight, ignoring uppe
   assertEquals(REMEMBERED_TINT, [1, 0.95, 0.78, 1]);
   assertEquals(ceilingMask(world, 4, 4, 1, "master", sight), 0);
 });
-test("cached planar mesh matches dynamic UV/colors and omits depth passes", () => {
+test("cached planar mesh matches dynamic UV/colors and includes floor edge shadows", () => {
   const world = planarWorld(), sight = createVisibility();
   const mesh = buildTerrainMesh(world, 0, 0, 7, sight);
   assertEquals(mesh.parts.terrain.length / FLOATS_PER_QUAD, 256);
-  for (const name of ["edge", "bands", "ceiling", "floor"] as const) {
+  assert(mesh.parts.edge.length > 0);
+  for (const name of ["bands", "ceiling", "floor"] as const) {
     assertEquals(mesh.parts[name].length, 0);
   }
   for (let y = 0; y < 16; y++) {

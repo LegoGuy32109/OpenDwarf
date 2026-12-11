@@ -1,10 +1,10 @@
 // @ts-check
+import { EDGE_COLOR, emitEdgeShadow } from "./terrain-edge.js";
 import { terrainBands } from "../shared/terrain-bands.js";
 
 import {
   ceilingMask,
   DEPTH_TINTS,
-  elevationMask,
   oreUv,
   shadowMaskToAtlasId,
   surfaceColor,
@@ -27,8 +27,6 @@ export const FLOATS_PER_QUAD = 48;
 const FLOOR_UV = [0, 5 / 31, 1, 1 / 31];
 /** @type {[number,number,number,number][]} */
 const DEPTH_COLORS = DEPTH_TINTS.map(([r, g, b]) => [r, g, b, 1]);
-/** @type {[number,number,number,number]} */
-const EDGE_COLOR = [1, 1, 1, 0.4];
 /** @type {[number,number,number,number]} */
 const CEILING_COLOR = [1, 1, 1, 0.55];
 /** @type {[number,number,number,number]} */
@@ -160,12 +158,12 @@ function meshFloor({ world, left, top, surface }, floor, ores, terrain) {
   return tiles;
 }
 
-/** @param {MeshFrame} frame @param {QuadBuffer} out @param {typeof elevationMask} maskOf @param {[number,number,number,number]} color */
-function meshShadow(frame, out, maskOf, color) {
+/** @param {MeshFrame} frame @param {QuadBuffer} out */
+function meshCeilingShadow(frame, out) {
   const { world, left, top, viewZ, visibility, surface } = frame;
   for (let y = top; y < top + SIDE; y++) {
     for (let x = left; x < left + SIDE; x++) {
-      const mask = maskOf(
+      const mask = ceilingMask(
         world,
         x,
         y,
@@ -183,7 +181,7 @@ function meshShadow(frame, out, maskOf, color) {
         TILE,
         TILE,
         [0, frame / 15, 1, 1 / 15],
-        color,
+        CEILING_COLOR,
       );
     }
   }
@@ -217,14 +215,30 @@ export function buildTerrainMesh(world, cx, cy, viewZ, visibility) {
     quad(bands, x, y, w, h, WHITE_UV, alpha === 0.28 ? BAND_DARK : BAND_LIGHT);
   const frame = { world, left, top, viewZ, visibility, surface };
   const tiles = meshFloor(frame, floor, ores, terrain);
+  /** @type {import('./terrain-edge.js').EmitShadow} */
+  const emitEdge = (x, y, size, uv) =>
+    quad(edge, x, y, size, size, uv, EDGE_COLOR);
+  for (let y = top; y < top + SIDE; y++) {
+    for (let x = left; x < left + SIDE; x++) {
+      emitEdgeShadow(
+        world,
+        x,
+        y,
+        viewZ,
+        "master",
+        visibility,
+        surface,
+        emitEdge,
+      );
+    }
+  }
   if (world.planeZ === undefined) {
-    meshShadow(frame, edge, elevationMask, EDGE_COLOR);
     for (let y = top; y < top + SIDE; y++) {
       for (let x = left; x < left + SIDE; x++) {
         terrainBands(surface, x, y, TILE, emitBand);
       }
     }
-    meshShadow(frame, ceiling, ceilingMask, CEILING_COLOR);
+    meshCeilingShadow(frame, ceiling);
   }
   /** @param {QuadBuffer} out */
   const sealed = (out) => out.data.slice(0, out.used);

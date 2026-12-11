@@ -38,8 +38,14 @@ zoom 0.25, where one frame draws about 8,000 tiles. Four rules keep it so.
 
 For a world with `planeZ`, `surfaceAt` selects a solid wall at `PLAY_Z=1` or its
 permanent supporting floor at `FLOOR_Z=0`. Both use playable-cell sight; unseen
-cells remain hidden. Planar surfaces have no depth tint, ledge bands, elevation
-shadows, or ceiling shadows. Supporting floors use a neutral 0.62 brightness
+cells remain hidden. The edge pass uses the original 16×240 `ShadowAtlas.png`
+from `legacy/webgl-version`, shipped as `public/assets/edge.png`. Each 2×2
+junction chooses an atlas frame from its solid wall corners. Shadows fall on
+known floor corners, including across chunk seams. Both render paths use
+the same masks and floor clipping. Mining or placing a wall updates the shadow
+with the affected terrain mesh or on the next entity-view frame.
+
+Planar surfaces use fixed brightness. Supporting floors use a neutral 0.62 brightness
 multiplier so walls remain distinct. Remembered cells multiply their shaded
 color by `[1, 0.95, 0.78, 1]`. This soft yellow-white parchment tint preserves
 the floor/wall brightness ratio and keeps tiles opaque. Remembered colors are

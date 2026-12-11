@@ -64,11 +64,11 @@ import {
   MESH_PASSES,
   meshIsFresh,
 } from "./terrain-mesh.js";
+import { EDGE_COLOR, emitEdgeShadow } from "./terrain-edge.js";
 import { chunkKey, readTile, STONE } from "../shared/terrain.js";
 import {
   ceilingMask,
   DEPTH_TINTS,
-  elevationMask,
   oreUv,
   playerOccluded,
   shadowMaskToAtlasId,
@@ -864,14 +864,22 @@ export async function createRenderer(canvas, options = {}) {
       }
     }
     flush();
-    if (scene.world.planeZ !== undefined) return;
-    // The authored edge atlas covers the corner mask; narrow bands preserve the old ledge shading.
     for (let y = top; y <= bottom; y++) {
       for (let x = left; x <= right; x++) {
-        drawElevationTile(scene, surface, x, y);
+        emitEdgeShadow(
+          scene.world,
+          x,
+          y,
+          scene.viewZ,
+          scene.viewMode,
+          scene.visibility,
+          surface,
+          drawEdgeShadow,
+        );
       }
     }
     flush();
+    if (scene.world.planeZ !== undefined) return;
     for (let y = top; y <= bottom; y++) {
       for (let x = left; x <= right; x++) drawBandsTile(surface, x, y);
     }
@@ -899,29 +907,9 @@ export async function createRenderer(canvas, options = {}) {
     );
   }
 
-  /** @param {Scene} scene @param {import('../shared/surface.js').SurfaceLookup} surface @param {number} x @param {number} y */
-  function drawElevationTile(scene, surface, x, y) {
-    const mask = elevationMask(
-      scene.world,
-      x,
-      y,
-      scene.viewZ,
-      scene.viewMode,
-      scene.visibility,
-      surface,
-    );
-    if (!mask) return;
-    const frame = shadowMaskToAtlasId(mask) - 1;
-    quad(
-      textures.edge,
-      false,
-      (x + 0.5) * TILE,
-      (y + 0.5) * TILE,
-      TILE,
-      TILE,
-      [0, frame / 15, 1, 1 / 15],
-      [1, 1, 1, 0.4],
-    );
+  /** @type {import('./terrain-edge.js').EmitShadow} */
+  function drawEdgeShadow(x, y, size, uv) {
+    quad(textures.edge, false, x, y, size, size, uv, EDGE_COLOR);
   }
 
   /** @param {number} x @param {number} y @param {number} w @param {number} h @param {number} alpha */

@@ -78,3 +78,51 @@ test("master view redraws a mined tile, a placed tile and ignores level keys on 
   const above = await picture(page);
   expect(above).toEqual(original);
 });
+
+test("a planar wall shadows the adjoining floor edge until mined", async ({ page }) => {
+  await openMasterView(page);
+  const x = 12, y = 12;
+  await readWorld(page, (api, { x, y }) => {
+    const scene = api.scene;
+    scene.zoomTarget = scene.zoom = 1;
+    scene.camera.x = (x + 0.5) * 64;
+    scene.camera.y = (y + 0.5) * 64;
+    api.edit({
+      tiles: [{
+        bounds: {
+          minX: x - 1,
+          maxX: x + 1,
+          minY: y - 1,
+          maxY: y + 1,
+          minZ: 1,
+          maxZ: 1,
+        },
+        material: api.materials.OPEN,
+      }],
+    });
+  }, { x, y });
+  const viewport = page.viewportSize()!;
+  const sample = (dx: number) =>
+    page.screenshot({
+      clip: {
+        x: viewport.width / 2 + dx,
+        y: viewport.height / 2 - 12,
+        width: 6,
+        height: 24,
+      },
+    });
+
+  await waitFrames(page, 2);
+  const before = await sample(26);
+  const opposite = await sample(-32);
+  await writeTile(page, x + 1, y, 1, STONE);
+  await waitFrames(page, 2);
+  expect(await sample(26)).not.toEqual(before);
+  expect(await sample(-32)).toEqual(opposite);
+  await evidenceShot(page, "planar-wall-edge-shadow", false);
+
+  await writeTile(page, x + 1, y, 1, OPEN);
+  await waitFrames(page, 2);
+  expect(await sample(26)).toEqual(before);
+  await evidenceShot(page, "planar-wall-shadow-after-mining", false);
+});
