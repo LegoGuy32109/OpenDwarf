@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures.ts";
 import {
+  ENEMY_PUNCH,
   SWING_ANIMATION_TICKS,
   SWING_START_DELAY,
   swingRecoveryStart,
@@ -278,11 +279,11 @@ test("a guest sees the skeleton move while swinging and receives host-owned dama
     () =>
       readWorld(
         guest,
-        (w) =>
+        (w, kind) =>
           w.scene.swings?.some((entry) =>
-            entry.id === "monster-skeleton" && entry.kind === "stone sword"
-          ) ===
-            true,
+            entry.id === "monster-skeleton" && entry.kind === kind
+          ) === true,
+        ENEMY_PUNCH,
       ),
   );
   const swingX = await readWorld(

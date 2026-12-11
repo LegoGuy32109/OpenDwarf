@@ -5,8 +5,10 @@ import {
   CRIT_STUN_TICKS,
   DEATH_FADE_TICKS,
   ENCOUNTER_HEALTH,
+  ENEMY_PUNCH,
   MELEE_WEAPONS,
   MONSTER_HEALTH,
+  startEnemySwing,
   SWING_ANIMATION_TICKS,
   swingEntries,
   swingRecoveryStart,
@@ -239,11 +241,21 @@ function chamber(species: "skeleton" | "zombie") {
   return { sim, player, enemy };
 }
 
+test("enemy fists cannot reach a target at sword distance", () => {
+  const { sim, player, enemy } = chamber("skeleton");
+  Object.assign(player, { x: enemy.x + 1.2, y: enemy.y });
+  expect(startEnemySwing(sim.world, enemy, player)).toBe(false);
+  expect(swingEntries(sim.world)).toEqual([]);
+  player.x = enemy.x + 0.9;
+  expect(startEnemySwing(sim.world, enemy, player)).toBe(true);
+  expect(swingEntries(sim.world)[0].kind).toBe(ENEMY_PUNCH);
+});
+
 for (const species of ["skeleton", "zombie"] as const) {
   test(`${species} keeps pursuing through a swing and recovery without turning the active arc`, () => {
     const { sim, player, enemy } = chamber(species);
     const homeX = enemy.x, homeY = enemy.y;
-    Object.assign(player, { x: homeX + 1.3, y: homeY });
+    Object.assign(player, { x: homeX + 0.92, y: homeY });
     sim.advanceTicks(4);
     const swing = swingEntries(sim.world).find((entry) =>
       entry.id === enemy.id
@@ -270,7 +282,7 @@ for (const species of ["skeleton", "zombie"] as const) {
 
 test("walking back at the edge of reach makes the skeleton miss", () => {
   const { sim, player, enemy } = chamber("skeleton");
-  Object.assign(player, { x: enemy.x + 1.32, y: enemy.y });
+  Object.assign(player, { x: enemy.x + 1.02, y: enemy.y });
   sim.advanceTicks(4);
   const swing = swingEntries(sim.world).find((entry) => entry.id === enemy.id);
   if (!swing) throw new Error("Skeleton did not start a swing");
@@ -285,7 +297,7 @@ test("walking back at the edge of reach makes the skeleton miss", () => {
 
 test("a sprint retreat makes the moving skeleton miss, and a later lethal swing respawns the dwarf", () => {
   const { sim, player, enemy } = chamber("skeleton");
-  Object.assign(player, { x: enemy.x + 1.3, y: enemy.y });
+  Object.assign(player, { x: enemy.x + 1.0, y: enemy.y });
   sim.advanceTicks(4);
   const swing = swingEntries(sim.world).find((entry) => entry.id === enemy.id);
   if (!swing) throw new Error("Skeleton did not start a swing");

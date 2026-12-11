@@ -210,8 +210,11 @@ The skeleton walks at 4 ft/s (0.8 tiles/s) and the zombie at 3⅓ ft/s
 (two-thirds of a tile per second).
 
 Both enemies keep moving at their walk speed through swings and recovery.
-They start auto-attacks using the same arc overlap and wall checks as the
-dwarf's sword. The swing keeps its starting octant and follows the attacker.
+Their punch uses a 0.65-tile arc radius compared with the dwarf sword's
+0.95-tile radius. Auto-attacks use that shorter arc for both acquisition and
+impact, with the same damage-box overlap and wall rules. The punch uses
+the same streak frames scaled toward the attacker by the reach ratio.
+The swing keeps its starting octant and follows the attacker.
 The host moves dwarves and enemies before checking contact halfway through
 the 400 ms streak. A swing has 500 ms of recovery. A target can be hit when
 the arc overlaps the edge of its damage box, even if its center is more than

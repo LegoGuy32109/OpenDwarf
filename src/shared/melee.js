@@ -33,13 +33,25 @@ export function timedMeleeRelease(elapsedTicks) {
     elapsedTicks < CHARGE_FULL_TICKS + MELEE_CHARGE_WINDOW_TICKS;
 }
 
+export const ENEMY_PUNCH = "punch";
+const SWING_TIMING = {
+  windup: SWING_START_DELAY + SWING_ANIMATION_TICKS / 2,
+  recovery: 500 / TICK_MS,
+};
+
 /** @type {Readonly<Record<string,Weapon>>} */
 export const MELEE_WEAPONS = Object.freeze({
   [STONE_SWORD]: {
+    ...SWING_TIMING,
     reach: 0.95,
     arc: 100,
-    windup: SWING_START_DELAY + SWING_ANIMATION_TICKS / 2,
-    recovery: 500 / TICK_MS,
+    damage: 1,
+    auto: true,
+  },
+  [ENEMY_PUNCH]: {
+    ...SWING_TIMING,
+    reach: 0.65,
+    arc: 100,
     damage: 1,
     auto: true,
   },
@@ -262,8 +274,8 @@ function nearestOctant(world, player, monsters, kind) {
 export function startEnemySwing(world, enemy, target) {
   if (!enemy.monster) return false;
   const octant = swingOctant(target.x - enemy.x, target.y - enemy.y);
-  return hits(world, enemy, target, STONE_SWORD, octant) &&
-    startSwing(world, enemy, STONE_SWORD, octant).ok;
+  return hits(world, enemy, target, ENEMY_PUNCH, octant) &&
+    startSwing(world, enemy, ENEMY_PUNCH, octant).ok;
 }
 
 /** @param {Player} attacker @param {Player} target @param {boolean} manual */

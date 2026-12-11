@@ -53,6 +53,7 @@ import {
   hasItemTag,
   ITEM_FRAMES,
   itemInfo,
+  STONE_SWORD,
 } from "../shared/items.js";
 import { entityOpacity, tileVisibility } from "../shared/visibility.js";
 import { drawUi } from "./ui-draw.js";
@@ -1392,13 +1393,15 @@ export async function createRenderer(canvas, options = {}) {
     const diagonal = swing.octant % 2;
     const quarterTurns = (Math.floor((swing.octant + diagonal) / 2)) % 4;
     const [dx, dy] = STREAK_OFFSETS[swing.octant];
+    const scale = STREAK_SCALE * MELEE_WEAPONS[swing.kind].reach /
+      MELEE_WEAPONS[STONE_SWORD].reach;
     quad(
       textures.swordSwings,
       false,
-      x + dx * STREAK_SCALE * TILE / 16,
-      y + dy * STREAK_SCALE * TILE / 16,
-      TILE * STREAK_SCALE,
-      TILE * STREAK_SCALE,
+      x + dx * scale * TILE / 16,
+      y + dy * scale * TILE / 16,
+      TILE * scale,
+      TILE * scale,
       [
         column / SWING_FRAMES,
         diagonal / 2,
