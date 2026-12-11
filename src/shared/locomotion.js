@@ -121,8 +121,9 @@ function supported(world, x, y, z) {
 /** Push along one direction, stopping at the first blocked or unsupported position.
  * Returns the body that stopped the sweep, if terrain did not stop it first.
  * @param {World} world @param {Player} player @param {number} dx @param {number} dy
+ * @param {(x:number,y:number)=>boolean} [canEnter]
  */
-export function displaceEntity(world, player, dx, dy) {
+export function displaceEntity(world, player, dx, dy, canEnter) {
   player.move = null;
   player.vx = player.vy = 0;
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.04));
@@ -130,6 +131,7 @@ export function displaceEntity(world, player, dx, dy) {
     const x = player.x + dx / steps;
     const y = player.y + dy / steps;
     if (
+      (canEnter && !canEnter(x, y)) ||
       terrainBlocked(world, player, x, y, player.z) ||
       !supported(world, x, y, player.z)
     ) break;

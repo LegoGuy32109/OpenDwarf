@@ -1,8 +1,9 @@
 # Hotbar and melee
 
-The first sword and belt are available in the `simple` preview. The normal
-world has an encounter chamber on either side of the east corridor. Browser
-harness worlds opt in with `?harness=1&combat=1&encounters=1&layout=room`.
+The sword and belt are available on the `simple` preview. The east corridor
+in normal play leads into natural caves. The authored combat chambers are
+available through `?harness=1&combat=1&encounters=1&layout=room` for repeatable
+tests.
 
 ## Agreed controls
 
@@ -203,7 +204,23 @@ aseprite -b public/assets/zombie.ase --color-mode rgb \
   --sheet-type vertical --sheet public/assets/monsters.png
 ```
 
-## Encounter playtest
+## Cave-roaming playtest
+
+Head east from the spawn room and follow the tunnel into the natural cave.
+The host attempts to place one pack of up to two mobs in loaded cave floor.
+Packs cannot spawn in view, within eight tiles of a player, or within the
+16-tile safe approach around spawn. Candidates must be reachable by a short
+route from a player. A pack starts with a skeleton or zombie and may include
+one spider. After a pack clears or retires, the host waits 30 seconds before
+trying again.
+
+Mobs pursue visible players and investigate a last seen position for up to
+two seconds. They steer directly where their bodies fit and search a bounded
+route through loaded tiles around walls. Dwarves and camera views drive chunk
+loading and retention for this playtest. Add `?harness=1&combat=1&cave-mobs=1&layout=room`
+to exercise this mode with the browser harness.
+
+## Authored encounter fixtures
 
 Head east from the spawn room. Take the first opening north for the skeleton
 and the next opening south for the zombie. Each pursues within its own chamber
@@ -224,9 +241,9 @@ the arc overlaps the edge of its damage box, even if its center is more than
 strikes resolve together. Dwarves start with
 6 HP and return to spawn at full health with their inventory after the fade.
 
-## Spider practice arena
+## Spider arena fixture
 
-From spawn, follow the east corridor past the skeleton and zombie chambers.
+In the authored encounter fixture, follow the east corridor past the skeleton and zombie chambers.
 The third opening, south at x=36, leads into the spider arena. The spider has
 3 HP, deals 1 damage on contact, and respawns in the arena when its home is
 clear. It walks at 4 ft/s and pursues by sprinting at 8 ft/s while it has

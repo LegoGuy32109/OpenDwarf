@@ -20,8 +20,8 @@ export function spiderLungeReach(ticks) {
   return 1 + 2 * Math.max(0, Math.min(MAX_CHARGE, ticks)) / MAX_CHARGE;
 }
 
-/** @param {World} world @param {Player} spider */
-export function createSpiderLunge(world, spider) {
+/** @param {World} world @param {Player} spider @param {(x:number,y:number)=>boolean} [canEnter] */
+export function createSpiderLunge(world, spider, canEnter) {
   let chargeStart = 0;
   let remaining = 0;
   let dx = 0, dy = 0;
@@ -64,6 +64,7 @@ export function createSpiderLunge(world, spider) {
         spider,
         dx * distance,
         dy * distance,
+        canEnter,
       );
       const moved = Math.hypot(spider.x - x, spider.y - y);
       remaining -= distance;
@@ -76,15 +77,15 @@ export function createSpiderLunge(world, spider) {
   };
 }
 
-/** @param {World} world @param {Player} spider @param {{x:number,y:number}} home @param {()=>number} random */
-export function createSpiderAI(world, spider, home, random) {
-  const lunge = createSpiderLunge(world, spider);
+/** @param {World} world @param {Player} spider @param {{x:number,y:number}} home @param {()=>number} random @param {(x:number,y:number)=>boolean} [canEnter] */
+export function createSpiderAI(world, spider, home, random, canEnter) {
+  const lunge = createSpiderLunge(world, spider, canEnter);
   const stamina = createStamina();
   let releaseAt = 0;
   let nextPatrol = 0;
   let patrolX = home.x;
-  /** @param {Player|undefined} target */
-  return (target) => {
+  /** @param {Player|undefined} target @param {{x:number,y:number}} [waypoint] */
+  return (target, waypoint) => {
     if (world.tick < (spider.stunUntil ?? 0)) {
       lunge.cancel();
       stepStamina(stamina, false);
@@ -105,15 +106,18 @@ export function createSpiderAI(world, spider, home, random) {
       patrolX = home.x + (patrolX <= home.x ? 1 : -1);
       nextPatrol = world.tick + 60;
     }
-    const dx = (target?.x ?? patrolX) - spider.x;
-    const dy = (target?.y ?? home.y) - spider.y;
+    const dx = (waypoint?.x ?? target?.x ?? patrolX) - spider.x;
+    const dy = (waypoint?.y ?? target?.y ?? home.y) - spider.y;
     const distance = Math.hypot(dx, dy);
+    const range = target
+      ? Math.hypot(target.x - spider.x, target.y - spider.y)
+      : Infinity;
     const lowSprint = stamina.locked || stamina.value < 0.2;
     // Bias toward quick bites in contact range. Save long charges for reachable
     // gaps when sprint is low. Roll once per attack.
-    if (target && distance <= (lowSprint ? 1.65 : 0.92)) {
+    if (target && range <= (lowSprint ? 1.65 : 0.92)) {
       setSprint(stamina, false);
-      const minimum = distance <= 0.92 ? 4 : 9;
+      const minimum = range <= 0.92 ? 4 : 9;
       const spread = minimum === 4 ? 5 : 6;
       releaseAt = world.tick + minimum + Math.floor(random() * spread);
       lunge.charge();

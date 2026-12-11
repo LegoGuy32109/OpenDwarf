@@ -1,6 +1,7 @@
 // @ts-check
 // Authoritative fixed ticks. No DOM, networking, scheduling, or renderer.
 import { acceptMoveIntent } from "./protocol.js";
+import { createCaveEncounters } from "./cave-encounters.js";
 import { createEncounterAI } from "./encounter-ai.js";
 import { ENCOUNTER_ROOMS } from "./encounter-rooms.js";
 import { buildWorld } from "./world-builder.js";
@@ -132,7 +133,7 @@ export function registerWorldBehavior(id, factory) {
   }
   behaviors.set(id, factory);
 }
-/** @param {WorldDefinition} definition @param {{random?:()=>number,onPickup?:import('./items.js').AutoPickup,combat?:boolean,encounters?:boolean,combatAudio?:boolean,onCombatChange?:()=>void}} [options] */
+/** @param {WorldDefinition} definition @param {{random?:()=>number,onPickup?:import('./items.js').AutoPickup,combat?:boolean,encounters?:boolean,caveMobs?:boolean,combatAudio?:boolean,onCombatChange?:()=>void}} [options] */
 export function createSimulation(definition, options = {}) {
   const built = buildWorld(definition);
   const { world } = built;
@@ -140,9 +141,13 @@ export function createSimulation(definition, options = {}) {
   const combat = options.combat === true && world.planeZ !== undefined;
   const combatAudio = options.combatAudio === true;
   const encounterCombat = combat && options.encounters === true;
+  const caveMobs =
+    combat && options.caveMobs && world.floorStyle === "spawn-room"
+      ? createCaveEncounters(world, options.random)
+      : null;
   /** @type {Array<(contactHits:import('./world.js').Player[])=>boolean>} */
   const encounters = [];
-  if (combat) {
+  if (combat && !caveMobs) {
     const roomWorld = world.floorStyle === "spawn-room";
     const species = encounterCombat && roomWorld
       ? /** @type {const} */ (["zombie", "skeleton", "spider"])
@@ -410,7 +415,7 @@ export function createSimulation(definition, options = {}) {
       const p = enableLocomotion(addPlayer(world, id, built.spawn()));
       p.npc = false;
       if (combat) startHotbar(p);
-      if (encounterCombat) p.health = ENCOUNTER_HEALTH;
+      if (encounterCombat || caveMobs) p.health = ENCOUNTER_HEALTH;
       actor(id);
       return p;
     },
@@ -491,6 +496,7 @@ export function createSimulation(definition, options = {}) {
           /** @type {import('./world.js').Player[]} */
           const contactHits = [];
           for (const step of encounters) if (step(contactHits)) changed = true;
+          if (caveMobs?.(players, contactHits)) changed = true;
           if (stepMelee(world, combatAudio, contactHits)) changed = true;
           for (const player of players) {
             if (player.health !== 0) continue;
@@ -523,7 +529,12 @@ export function createSimulation(definition, options = {}) {
             }
           }
         }
-        const made = generateAround(world, Object.values(world.players));
+        const terrainInterest = caveMobs
+          ? Object.values(world.players).filter((player) =>
+            !player.npc && player.health !== 0
+          )
+          : Object.values(world.players);
+        const made = generateAround(world, terrainInterest);
         let remaining = 2 - made;
         for (const view of views) {
           remaining -= generateInView(world, view, remaining);
@@ -531,7 +542,7 @@ export function createSimulation(definition, options = {}) {
         if (world.tick % 20 === 0) {
           unloader.update(
             world,
-            Object.values(world.players),
+            terrainInterest,
             world.tick * TICK_MS,
             views,
           );

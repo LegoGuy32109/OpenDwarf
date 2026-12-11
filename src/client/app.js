@@ -53,7 +53,7 @@ export async function startApp(startup = {}) {
           .__worldDefinition
         : undefined);
     const seed = worldSeedFromParams(params);
-    const encounters = !params.has("harness") || params.has("encounters");
+    const encounters = params.has("harness") && params.has("encounters");
     ctx.simulation = createSimulation(
       setup ??
         (scene.layout === "room"
@@ -66,6 +66,8 @@ export async function startApp(startup = {}) {
       {
         combat: !params.has("harness") || params.has("combat"),
         encounters,
+        caveMobs: !encounters &&
+          (!params.has("harness") || params.has("cave-mobs")),
         combatAudio: !params.has("harness") || params.has("combatAudio"),
         onCombatChange: () => ctx.host?.publish(),
         onPickup(id, tile, kind, count) {
