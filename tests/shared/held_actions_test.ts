@@ -172,7 +172,7 @@ test("landing merges stacks and retains overflow until pickup frees space", () =
   // The collector now stops the second throw on the same tile.
   assertEquals(droppedAt(world, tile), [{ kind: "coin", count: 2 }]);
 });
-test("malformed and unavailable actions are atomic and protocol 8 carries facing and flight", () => {
+test("malformed and unavailable actions are atomic and state carries facing and flight", () => {
   const { world, player } = setup();
   const before = structuredClone(inventoryOf(player));
   for (const [dx, dy] of [[0, 0], [2, 0], [NaN, 1], ["1", 0]]) {
@@ -201,7 +201,7 @@ test("malformed and unavailable actions are atomic and protocol 8 carries facing
     world: encodeWorld(world),
   };
   const decoded = decodeState(packet)!;
-  assertEquals(PROTOCOL_VERSION, 8);
+  assertEquals(PROTOCOL_VERSION, 9);
   assertEquals(decoded.world.planeZ, 1);
   assertEquals(decoded.world.players.self.facing, player.facing);
   assertEquals(decoded.world.throws, world.throws);

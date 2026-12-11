@@ -11,10 +11,12 @@ import { createChunkGenerator } from "./generation.js";
 import {
   chunkCoord,
   chunkIndex,
+  copyChunkData,
   createChunkData,
   localCoord,
   OPEN,
   setChunk,
+  setChunkCell,
   STONE,
   WORLD_TOP,
 } from "./terrain.js";
@@ -314,7 +316,7 @@ function paintChunk(data, cx, cy, definition, { bounds: b, material: m }) {
         if (
           !definition.generator && outsideBounds(definition.bounds, x, y, z)
         ) continue;
-        data[chunkIndex(localCoord(x), localCoord(y), z)] = m;
+        setChunkCell(data, chunkIndex(localCoord(x), localCoord(y), z), m);
       }
     }
   }
@@ -330,7 +332,7 @@ function terrainGenerator(definition) {
     : null;
   return (/** @type {number} */ cx, /** @type {number} */ cy) => {
     const data = base
-      ? new Uint8Array(base(cx, cy))
+      ? copyChunkData(base(cx, cy))
       : createChunkData(definition.base);
     if (data.length !== 2048) {
       throw new RangeError("Generator returned an invalid chunk");

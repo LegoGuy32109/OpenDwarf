@@ -108,3 +108,53 @@ test("spawn uses fixed dark paving and only Ulgar while natural caves use the st
   await evidenceShot(page, "140-natural-cave-overview");
   expect(errors).toEqual([]);
 });
+
+test("a generated vein keeps one deposit pattern across a rock boundary", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await openWorld(page, "/?harness=1&layout=room");
+  await ready(page);
+  const vein = await readWorld(page, async (api) => {
+    const { ensureChunk } = await import("../../src/shared/terrain.js");
+    const { oreUv, surfaceAt, terrainFrame } = await import(
+      "../../src/shared/surface.js"
+    );
+    const { ORE_FLIPS, ORE_STYLES, REDSTONE } = await import(
+      "../../src/shared/materials.js"
+    );
+    const { scene } = api;
+    ensureChunk(scene.world, 4, 4);
+    scene.viewMode = "master";
+    scene.camera.x = 69.5 * 64;
+    scene.camera.y = 76 * 64;
+    scene.zoom = scene.zoomTarget = 1.25;
+    const result = [];
+    for (let y = 74; y <= 77; y++) {
+      const tile = surfaceAt(
+        scene.world,
+        69,
+        y,
+        1,
+        "master",
+        scene.visibility,
+      )!;
+      if (tile.material !== REDSTONE) {
+        throw new Error("Expected a redstone vein");
+      }
+      const [u] = oreUv(scene.world, tile, 69, y)!;
+      const column = Math.round(u * ORE_STYLES);
+      result.push({
+        rock: terrainFrame(69, y, 1),
+        pattern: Math.floor(column / ORE_FLIPS),
+        flip: column % ORE_FLIPS,
+      });
+    }
+    return result;
+  });
+  expect(vein.map(({ rock }) => rock)).toEqual([0, 3, 3, 3]);
+  expect(new Set(vein.map(({ pattern }) => pattern)).size).toBe(1);
+  expect(new Set(vein.map(({ flip }) => flip)).size).toBeGreaterThan(1);
+  await waitFrames(page, 3);
+  await evidenceShot(page, "ore-vein-stone-granite");
+  expect(errors).toEqual([]);
+});

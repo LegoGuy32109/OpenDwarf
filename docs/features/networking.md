@@ -50,7 +50,9 @@ view.
 
 `reveal` maps a chunk key to a run-length chunk string (`chunk-wire.js`).
 Material 0 (`UNKNOWN`) means no change, so the guest copies only the other tiles
-into its own remembered terrain in `scene.world.chunks`. A packet holds at most
+into its own remembered terrain in `scene.world.chunks`. A chunk with generated
+ore appends a sparse list of tile indices and appearance bytes. The host sends
+those bytes only for ore cells included in the reveal. A packet holds at most
 `MAX_REVEAL_CHUNKS` (32) chunks. The host keeps the rest pending and publishes
 again, which waits for the channel to drain. Packet size follows what the player
 sees and changes, not how far it has explored. The host diagnostics panel (F3)
@@ -70,7 +72,8 @@ because the shopkeeper travels as an NPC entity. Version 8 adds validated
 `world.planeZ` in state and `planeZ` in motion, player octant `facing` in both,
 and visible `world.throws` in reliable state. It accepts `mine-hold` and
 octant-only `throw` intents; the host owns leases, inventory consumption,
-flight, and landing. Complete snapshots are validated before scene mutation.
+flight, and landing. Version 9 carries generated ore appearances in terrain
+reveals. Complete snapshots are validated before scene mutation.
 Motion packets carry attempt, view, and sight revisions so delayed updates
 cannot restore an older view; motion is fenced by connection attempt, view
 revision, sight revision, and tick. The guest retains only the newest motion

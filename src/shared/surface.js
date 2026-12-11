@@ -4,7 +4,13 @@ import { isSolid, WORLD_EDGE, Z_LEVELS_BELOW } from "./world.js";
 import { tileVisibility } from "./visibility.js";
 import { centerTile } from "./locomotion.js";
 import { FLOOR_Z, PLAY_Z, SPAWN_FLOOR } from "./single-plane.js";
-import { readTile } from "./terrain.js";
+import { readOreStyle, readTile } from "./terrain.js";
+import {
+  materialInfo,
+  ORE_FLIPS,
+  ORE_FRAMES,
+  ORE_STYLES,
+} from "./materials.js";
 
 /** @typedef {import('./visibility.js').Visibility} Visibility */
 /** @typedef {import('./world.js').Player} Player */
@@ -277,6 +283,23 @@ export function terrainUv(tile, x, y) {
     frame / TERRAIN_FRAMES,
     1,
     1 / TERRAIN_FRAMES,
+  ];
+}
+
+/** @param {World} world @param {Surface} tile @param {number} x @param {number} y @returns {[number,number,number,number]|null} */
+export function oreUv(world, tile, x, y) {
+  const palette = materialInfo(tile.material)?.oreFrame;
+  if (palette === null || palette === undefined) return null;
+  const style = readOreStyle(world, x, y, tile.z);
+  // Authored ores use their own pattern with coordinate-stable flips.
+  const column = style
+    ? style - 1
+    : palette * ORE_FLIPS + Math.floor(hash(x, y) * ORE_FLIPS);
+  return [
+    column / ORE_STYLES,
+    palette / ORE_FRAMES,
+    1 / ORE_STYLES,
+    1 / ORE_FRAMES,
   ];
 }
 /** Floors use a neutral dark multiplier; walls retain the texture's full value. @param {Surface} tile @param {boolean} planar @param {number} [_x] world x reserved for terrain tint @param {number} [_y] world y reserved for terrain tint @returns {[number,number,number,number]} */

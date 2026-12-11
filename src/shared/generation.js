@@ -8,6 +8,7 @@ import {
   ensureChunk,
   hasChunk,
   OPEN,
+  setChunkCell,
   STONE,
 } from "./terrain.js";
 import {
@@ -17,6 +18,8 @@ import {
   GOLD_ORE,
   IRON_ORE,
   LAPIS,
+  ORE_FLIPS,
+  ORE_FRAMES,
   REDSTONE,
 } from "./materials.js";
 
@@ -204,16 +207,24 @@ function carveCaves(seed, cx, cy, data) {
 }
 
 /** Grow one cluster as a random walk from a start tile, replacing stone only. */
-/** @param {Uint8Array} data @param {() => number} random @param {OreRule} band */
-function placeCluster(data, random, band) {
+/** @param {Uint8Array} data @param {() => number} random @param {OreRule} band @param {number} visualSeed */
+function placeCluster(data, random, band, visualSeed) {
   let x = Math.floor(random() * CHUNK_EDGE);
   let y = Math.floor(random() * CHUNK_EDGE);
   const z = PLAY_Z;
   const size = band.min + Math.floor(random() * (band.max - band.min + 1));
+  const pattern = visualSeed % ORE_FRAMES;
+  let previousFlip = -1;
   for (let placed = 0, steps = 0; placed < size && steps < size * 6; steps++) {
     const index = chunkIndex(x, y, z);
     if (data[index] === STONE) {
-      data[index] = band.material;
+      const tileHash = hash(visualSeed, x, y, z);
+      let flip = tileHash % ORE_FLIPS;
+      if (flip === previousFlip) {
+        flip = (flip + 1 + (tileHash >>> 2) % (ORE_FLIPS - 1)) % ORE_FLIPS;
+      }
+      setChunkCell(data, index, band.material, 1 + pattern * ORE_FLIPS + flip);
+      previousFlip = flip;
       placed++;
     }
     const axis = Math.floor(random() * 2);
@@ -229,7 +240,11 @@ function placeOres(seed, cx, cy, data) {
     const random = createRandom(hash(seed, cx, cy, 1000 + bandIndex));
     let clusters = Math.floor(band.attempts);
     if (random() < band.attempts - clusters) clusters++;
-    for (let i = 0; i < clusters; i++) placeCluster(data, random, band);
+    for (let i = 0; i < clusters; i++) {
+      // Appearance has a separate seed, so it never advances the spawn walk.
+      const visualSeed = hash(seed, cx, cy, 2000 + bandIndex * 16 + i);
+      placeCluster(data, random, band, visualSeed);
+    }
   });
 }
 

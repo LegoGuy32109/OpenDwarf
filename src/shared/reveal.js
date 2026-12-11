@@ -13,10 +13,13 @@ import {
   chunkCoord,
   chunkIndex,
   chunkKey,
+  copyChunkCell,
+  copyChunkData,
   getChunk,
   localCoord,
   parseChunkKey,
   setChunk,
+  setChunkCell,
   touchChunk,
   UNKNOWN,
 } from "./terrain.js";
@@ -68,8 +71,7 @@ function rememberChange(remembered, pending, change, create) {
     localCoord(change.y),
     change.z,
   );
-  if (chunk[index] === change.material) return false;
-  chunk[index] = change.material;
+  if (!setChunkCell(chunk, index, change.material)) return false;
   markPending(pending, key, index);
   return true;
 }
@@ -110,7 +112,7 @@ export function syncLoadedChunks(world, copy, pending, cx, cy) {
       if (copy.has(key)) continue;
       const loaded = getChunk(world, x, y);
       if (!loaded) continue;
-      copy.set(key, loaded.slice());
+      copy.set(key, copyChunkData(loaded));
       pending.set(key, true);
     }
   }
@@ -137,7 +139,7 @@ export function drainReveal(remembered, pending, limit = MAX_REVEAL_CHUNKS) {
       reveal[key] = encodeChunk(source);
     } else {
       const delta = new Uint8Array(CHUNK_CELLS).fill(UNKNOWN);
-      for (const index of marked) delta[index] = source[index];
+      for (const index of marked) copyChunkCell(source, delta, index);
       reveal[key] = encodeChunk(delta);
     }
     count++;
@@ -161,7 +163,7 @@ export function applyReveal(world, reveal) {
       continue;
     }
     for (let i = 0; i < CHUNK_CELLS; i++) {
-      if (delta[i] !== UNKNOWN) chunk[i] = delta[i];
+      if (delta[i] !== UNKNOWN) copyChunkCell(delta, chunk, i);
     }
     touchChunk(chunk);
   }

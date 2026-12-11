@@ -15,7 +15,6 @@ import {
   voiceFromId,
 } from "../shared/speech.js";
 import { TICK_MS, Z_LEVELS_BELOW } from "../shared/world.js";
-import { materialInfo, ORE_FRAMES } from "../shared/materials.js";
 import { seedFromText } from "../shared/generation.js";
 import {
   openTerrainAtlas,
@@ -70,6 +69,7 @@ import {
   ceilingMask,
   DEPTH_TINTS,
   elevationMask,
+  oreUv,
   playerOccluded,
   shadowMaskToAtlasId,
   surfaceColor,
@@ -242,7 +242,7 @@ export async function createRenderer(canvas, options = {}) {
     "assets/dwarf.png",
     "assets/edge.png",
     "assets/ceiling.png",
-    "assets/ores.png",
+    "assets/ore-deposits.png",
     "assets/items.png",
     "assets/cracks.png",
     "assets/terrain.png",
@@ -845,6 +845,25 @@ export async function createRenderer(canvas, options = {}) {
       for (let x = left; x <= right; x++) drawFloorTile(scene, surface, x, y);
     }
     flush();
+    for (let y = top; y <= bottom; y++) {
+      for (let x = left; x <= right; x++) {
+        const tile = surface(x, y);
+        if (!tile) continue;
+        const uv = oreUv(scene.world, tile, x, y);
+        if (!uv) continue;
+        quad(
+          textures.ores,
+          false,
+          x * TILE,
+          y * TILE,
+          TILE,
+          TILE,
+          uv,
+          surfaceColor(tile, scene.world.planeZ !== undefined, x, y),
+        );
+      }
+    }
+    flush();
     if (scene.world.planeZ !== undefined) return;
     // The authored edge atlas covers the corner mask; narrow bands preserve the old ledge shading.
     for (let y = top; y <= bottom; y++) {
@@ -866,28 +885,17 @@ export async function createRenderer(canvas, options = {}) {
   function drawFloorTile(scene, surface, x, y) {
     const tile = surface(x, y);
     if (!tile) return;
-    // An ore keeps the stone's depth tint, so it reads as a wall at the
-    // player's level and as a darker top when seen from above.
     drawnTiles++;
-    const oreFrame = materialInfo(tile.material)?.oreFrame;
-    const ore = oreFrame !== null && oreFrame !== undefined;
+    const planar = scene.world.planeZ !== undefined;
     quad(
-      ore
-        ? textures.ores
-        : scene.world.planeZ !== undefined
-        ? textures.terrain
-        : textures.floor,
+      planar ? textures.terrain : textures.floor,
       false,
       x * TILE,
       y * TILE,
       TILE,
       TILE,
-      ore
-        ? [0, oreFrame / ORE_FRAMES, 1, 1 / ORE_FRAMES]
-        : scene.world.planeZ !== undefined
-        ? terrainUv(tile, x, y)
-        : FLOOR_UV,
-      surfaceColor(tile, scene.world.planeZ !== undefined, x, y),
+      planar ? terrainUv(tile, x, y) : FLOOR_UV,
+      surfaceColor(tile, planar, x, y),
     );
   }
 

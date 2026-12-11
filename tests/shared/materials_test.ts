@@ -20,6 +20,7 @@ import {
   createChunkData,
   OPEN,
   readTile,
+  setChunkCell,
   STONE,
   UNKNOWN,
   writeTile,
@@ -108,6 +109,18 @@ test("the wire rejects a material no one has defined", () => {
     const data = createChunkData(STONE);
     data[CHUNK_CELLS - 1] = bad;
     assertEquals(decodeChunk(encodeChunk(data)), null, `material ${bad}`);
+  }
+});
+
+test("the wire rejects invalid ore appearance entries", () => {
+  const data = createChunkData(STONE);
+  setChunkCell(data, 1, REDSTONE);
+  const materials = encodeChunk(data);
+  for (const bytes of [[0, 1, 33], [0, 0, 1], [8, 0, 1], [0, 1, 1, 0, 1, 2]]) {
+    assertEquals(
+      decodeChunk(`${materials}.${btoa(String.fromCharCode(...bytes))}`),
+      null,
+    );
   }
 });
 

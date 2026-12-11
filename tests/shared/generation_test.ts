@@ -3,6 +3,7 @@ import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import {
   CHUNK_CELLS,
   chunkIndex,
+  chunkOreStyles,
   OPEN,
   STONE,
 } from "../../src/shared/terrain.js";
@@ -13,6 +14,8 @@ import {
   GOLD_ORE,
   IRON_ORE,
   LAPIS,
+  ORE_FLIPS,
+  ORE_STYLES,
   REDSTONE,
 } from "../../src/shared/materials.js";
 import {
@@ -135,6 +138,29 @@ test("ores come in clusters", () => {
   }
   assert(ores > 100);
   assert(clustered / ores > 0.7, `${clustered} of ${ores} coal tiles touch`);
+});
+
+test("a generated vein shares a pattern and varies its tile flips", () => {
+  const patterns = new Set<number>();
+  const flips = new Set<number>();
+  for (let cx = -12; cx < 12; cx++) {
+    const chunk = generateChunkData(77, cx, 0);
+    const styles = chunkOreStyles(chunk);
+    const vein = [...chunk.keys()].filter((cell) => chunk[cell] === REDSTONE);
+    if (!vein.length) continue;
+    const columns = vein.map((cell) => styles![cell] - 1);
+    assert(columns.every((column) => column >= 0 && column < ORE_STYLES));
+    const pattern = Math.floor(columns[0] / ORE_FLIPS);
+    assert(
+      columns.every((column) => Math.floor(column / ORE_FLIPS) === pattern),
+    );
+    assertEquals(chunkOreStyles(generateChunkData(77, cx, 0)), styles);
+    if (vein.length > 1) assert(new Set(columns).size > 1);
+    patterns.add(pattern);
+    for (const column of columns) flips.add(column % ORE_FLIPS);
+  }
+  assert(patterns.size > 1);
+  assertEquals(flips.size, ORE_FLIPS);
 });
 
 test("generateAround creates missing chunks near a tile, nearest first, within the budget", () => {

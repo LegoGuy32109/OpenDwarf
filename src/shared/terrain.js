@@ -67,6 +67,56 @@ export function createChunkData(material = STONE) {
   return new Uint8Array(CHUNK_CELLS).fill(material);
 }
 
+/** Optional ore appearance bytes, keyed by the lifetime of their material chunk. */
+/** @type {WeakMap<ChunkData,Uint8Array>} */
+const oreStyles = new WeakMap();
+
+/** @param {ChunkData} chunk */
+export function chunkOreStyles(chunk) {
+  return oreStyles.get(chunk);
+}
+
+/** @param {ChunkData} chunk @param {number} index @param {number} material @param {number} [oreStyle] */
+export function setChunkCell(chunk, index, material, oreStyle = 0) {
+  let styles = oreStyles.get(chunk);
+  if (chunk[index] === material && (styles?.[index] ?? 0) === oreStyle) {
+    return false;
+  }
+  chunk[index] = material;
+  if (oreStyle && !styles) {
+    styles = new Uint8Array(CHUNK_CELLS);
+    oreStyles.set(chunk, styles);
+  }
+  if (styles) styles[index] = oreStyle;
+  return true;
+}
+
+/** @param {ChunkData} source @param {ChunkData} target @param {number} index */
+export function copyChunkCell(source, target, index) {
+  return setChunkCell(
+    target,
+    index,
+    source[index],
+    oreStyles.get(source)?.[index],
+  );
+}
+
+/** @param {ChunkData} source */
+export function copyChunkData(source) {
+  const copy = source.slice();
+  const styles = oreStyles.get(source);
+  if (styles) oreStyles.set(copy, styles.slice());
+  return copy;
+}
+
+/** @param {TerrainStore} world @param {number} x @param {number} y @param {number} z */
+export function readOreStyle(world, x, y, z) {
+  const chunk = getChunk(world, chunkCoord(x), chunkCoord(y));
+  return chunk
+    ? oreStyles.get(chunk)?.[chunkIndex(localCoord(x), localCoord(y), z)] ?? 0
+    : 0;
+}
+
 const CACHE_SIZE = 16;
 /** @type {(Map<string,ChunkData>|null)[]} */
 const cacheChunks = Array(CACHE_SIZE + 1).fill(null);
@@ -165,7 +215,9 @@ export function ensureChunk(world, cx, cy) {
   }
   const data = world.generateChunk?.(cx, cy) ?? createChunkData();
   const diff = world.edits?.get(chunkKey(cx, cy));
-  if (diff) { for (const [index, material] of diff) data[index] = material; }
+  if (diff) {
+    for (const [index, material] of diff) setChunkCell(data, index, material);
+  }
   setChunk(world, cx, cy, data);
   return data;
 }
@@ -224,7 +276,7 @@ export function writeTile(world, x, y, z, material) {
   const chunk = ensureChunk(world, chunkCoord(x), chunkCoord(y));
   const index = chunkIndex(localCoord(x), localCoord(y), z);
   if (chunk[index] === material) return false;
-  chunk[index] = material;
+  setChunkCell(chunk, index, material);
   touchChunk(chunk);
   const key = chunkKey(chunkCoord(x), chunkCoord(y));
   // Only in-play edits to a chunk that can unload need a diff.

@@ -1,7 +1,12 @@
 // @ts-check
 
-import { CHUNK_CELLS, parseChunkKey } from "./terrain.js";
-import { MAX_MATERIAL } from "./materials.js";
+import {
+  CHUNK_CELLS,
+  chunkOreStyles,
+  parseChunkKey,
+  setChunkCell,
+} from "./terrain.js";
+import { COAL, MAX_MATERIAL, ORE_STYLES } from "./materials.js";
 
 /** @typedef {import('./terrain.js').ChunkData} ChunkData */
 
@@ -22,16 +27,50 @@ export function encodeChunk(data) {
     bytes.push(data[i - 1], i - run - 1);
     run = i;
   }
-  return btoa(String.fromCharCode(...bytes));
+  const materials = btoa(String.fromCharCode(...bytes));
+  const styles = chunkOreStyles(data);
+  if (!styles) return materials;
+  const entries = [];
+  for (let i = 0; i < styles.length; i++) {
+    if (styles[i]) entries.push(i >> 8, i & 255, styles[i]);
+  }
+  return entries.length
+    ? `${materials}.${btoa(String.fromCharCode(...entries))}`
+    : materials;
+}
+
+/** @param {ChunkData} data @param {string} raw */
+function applyOreStyles(data, raw) {
+  if (!raw.length || raw.length % 3 || raw.length > CHUNK_CELLS * 3) {
+    return false;
+  }
+  let previous = -1;
+  for (let i = 0; i < raw.length; i += 3) {
+    const index = (raw.charCodeAt(i) << 8) | raw.charCodeAt(i + 1);
+    const style = raw.charCodeAt(i + 2);
+    if (
+      index <= previous || index >= CHUNK_CELLS ||
+      data[index] < COAL || data[index] > MAX_MATERIAL || !style ||
+      style > ORE_STYLES
+    ) return false;
+    setChunkCell(data, index, data[index], style);
+    previous = index;
+  }
+  return true;
 }
 
 /** Return the chunk data, or null for a malformed or wrong-sized string. */
 /** @param {unknown} value @returns {ChunkData|null} */
 export function decodeChunk(value) {
-  if (typeof value !== "string" || value.length > CHUNK_CELLS * 3) return null;
-  let raw;
+  if (typeof value !== "string" || value.length > CHUNK_CELLS * 7 + 1) {
+    return null;
+  }
+  const [materials, styles, extra] = value.split(".");
+  if (extra !== undefined || materials.length > CHUNK_CELLS * 3) return null;
+  let raw, oreStyles;
   try {
-    raw = atob(value);
+    raw = atob(materials);
+    oreStyles = styles === undefined ? undefined : atob(styles);
   } catch {
     return null;
   }
@@ -45,7 +84,11 @@ export function decodeChunk(value) {
     data.fill(material, cell, cell + length);
     cell += length;
   }
-  return cell === CHUNK_CELLS ? data : null;
+  if (
+    cell !== CHUNK_CELLS ||
+    (oreStyles !== undefined && !applyOreStyles(data, oreStyles))
+  ) return null;
+  return data;
 }
 
 /** @param {Map<string,ChunkData>} chunks @returns {Record<string,string>} */

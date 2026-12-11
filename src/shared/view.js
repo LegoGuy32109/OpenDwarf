@@ -4,6 +4,7 @@ import {
   chunkCoord,
   chunkIndex,
   chunkKey,
+  copyChunkCell,
   createChunkData,
   getChunk,
   localCoord,
@@ -103,8 +104,7 @@ function rememberVisibleTiles(world, sight, rememberedTerrain, pending) {
     }
     if (!source || !remembered) continue;
     const index = chunkIndex(localCoord(x), localCoord(y), z);
-    if (remembered[index] === source[index]) continue;
-    remembered[index] = source[index];
+    if (!copyChunkCell(source, remembered, index)) continue;
     if (pending) markPending(pending, chunkKey(cx, cy), index);
   }
 }

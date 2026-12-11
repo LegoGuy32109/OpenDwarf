@@ -47,7 +47,7 @@ test("a mesh holds the tiles and edge shading of its chunk", () => {
   }
   assertEquals(mesh.tiles, tiles);
   assertEquals(
-    (mesh.parts.floor.length + mesh.parts.ores.length) / FLOATS_PER_QUAD,
+    mesh.parts.floor.length / FLOATS_PER_QUAD,
     tiles,
   );
   assertEquals(mesh.parts.edge.length / FLOATS_PER_QUAD, edges);

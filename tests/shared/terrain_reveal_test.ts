@@ -3,6 +3,7 @@ import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { createAuthoredWorld } from "../../src/shared/authored-terrain.js";
 import { createChunkGenerator } from "../../src/shared/generation.js";
+import { REDSTONE } from "../../src/shared/materials.js";
 import {
   applyReveal,
   createPendingReveal,
@@ -22,7 +23,9 @@ import {
   drainTileChanges,
   ensureChunk,
   OPEN,
+  readOreStyle,
   readTile,
+  setChunkCell,
   STONE,
   UNKNOWN,
   writeTile,
@@ -93,6 +96,37 @@ test("material 0 leaves the guest's tile unchanged", () => {
   assertEquals(chunk[5], STONE);
   assertEquals(chunk[6], OPEN);
   assertEquals(chunk[CHUNK_CELLS - 1], OPEN);
+});
+
+test("entity and master reveals carry the visible ore style and clear it on mining", () => {
+  for (const mode of ["entity", "master"] as const) {
+    const world = createAuthoredWorld();
+    addPlayer(world, "guest", { x: 7, y: 8, z: 0 });
+    const guest = hostGuest();
+    guest.mode = mode;
+    setChunkCell(ensureChunk(world, 0, 0), chunkIndex(6, 8, 0), REDSTONE, 32);
+    const guestWorld = { chunks: new Map<string, Uint8Array>() };
+    if (mode === "master") {
+      syncLoadedChunks(world, guest.master, guest.pending, 0, 0);
+      applyReveal(
+        guestWorld,
+        decodeChunks(drainReveal(guest.master, guest.pending))!,
+      );
+    } else {
+      applyReveal(guestWorld, nextReveal(world, guest));
+    }
+    assertEquals(readTile(guestWorld, 6, 8, 0), REDSTONE);
+    assertEquals(readOreStyle(guestWorld, 6, 8, 0), 32);
+    assert(writeTile(world, 6, 8, 0, OPEN));
+    assert(revealChanges(guest, drainTileChanges(world)));
+    const remembered = mode === "master" ? guest.master : guest.remembered;
+    applyReveal(
+      guestWorld,
+      decodeChunks(drainReveal(remembered, guest.pending))!,
+    );
+    assertEquals(readTile(guestWorld, 6, 8, 0), OPEN);
+    assertEquals(readOreStyle(guestWorld, 6, 8, 0), 0);
+  }
 });
 
 test("a packet holds at most MAX_REVEAL_CHUNKS chunks and the rest go out next", () => {

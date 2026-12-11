@@ -1,11 +1,11 @@
 // @ts-check
 import { terrainBands } from "../shared/terrain-bands.js";
 
-import { materialInfo, ORE_FRAMES } from "../shared/materials.js";
 import {
   ceilingMask,
   DEPTH_TINTS,
   elevationMask,
+  oreUv,
   shadowMaskToAtlasId,
   surfaceColor,
   surfaceGrid,
@@ -132,36 +132,29 @@ export function meshIsFresh(mesh, world, cx, cy, viewZ) {
 /** @typedef {ReturnType<typeof surfaceGrid>} SurfaceLookup */
 /** @typedef {{world:import('../shared/world.js').World,left:number,top:number,viewZ:number,visibility:import('../shared/visibility.js').Visibility,surface:SurfaceLookup}} MeshFrame */
 
-/** @param {number} left @param {number} top @param {SurfaceLookup} surface @param {QuadBuffer} floor @param {QuadBuffer} ores @param {QuadBuffer} terrain @param {boolean} planar */
-function meshFloor(left, top, surface, floor, ores, terrain, planar) {
+/** @param {MeshFrame} frame @param {QuadBuffer} floor @param {QuadBuffer} ores @param {QuadBuffer} terrain */
+function meshFloor({ world, left, top, surface }, floor, ores, terrain) {
+  const planar = world.planeZ !== undefined;
   let tiles = 0;
   for (let y = top; y < top + SIDE; y++) {
     for (let x = left; x < left + SIDE; x++) {
       const tile = surface(x, y);
       if (!tile) continue;
       tiles++;
-      const oreFrame = materialInfo(tile.material)?.oreFrame;
-      if (oreFrame !== null && oreFrame !== undefined) {
-        quad(
-          ores,
-          x * TILE,
-          y * TILE,
-          TILE,
-          TILE,
-          [0, oreFrame / ORE_FRAMES, 1, 1 / ORE_FRAMES],
-          planar ? surfaceColor(tile, true, x, y) : DEPTH_COLORS[tile.depth],
-        );
-      } else {
-        quad(
-          planar ? terrain : floor,
-          x * TILE,
-          y * TILE,
-          TILE,
-          TILE,
-          planar ? terrainUv(tile, x, y) : FLOOR_UV,
-          planar ? surfaceColor(tile, true, x, y) : DEPTH_COLORS[tile.depth],
-        );
-      }
+      const color = planar
+        ? surfaceColor(tile, true, x, y)
+        : DEPTH_COLORS[tile.depth];
+      const uv = oreUv(world, tile, x, y);
+      quad(
+        planar ? terrain : floor,
+        x * TILE,
+        y * TILE,
+        TILE,
+        TILE,
+        planar ? terrainUv(tile, x, y) : FLOOR_UV,
+        color,
+      );
+      if (uv) quad(ores, x * TILE, y * TILE, TILE, TILE, uv, color);
     }
   }
   return tiles;
@@ -223,15 +216,7 @@ export function buildTerrainMesh(world, cx, cy, viewZ, visibility) {
   const emitBand = (x, y, w, h, alpha) =>
     quad(bands, x, y, w, h, WHITE_UV, alpha === 0.28 ? BAND_DARK : BAND_LIGHT);
   const frame = { world, left, top, viewZ, visibility, surface };
-  const tiles = meshFloor(
-    left,
-    top,
-    surface,
-    floor,
-    ores,
-    terrain,
-    world.planeZ !== undefined,
-  );
+  const tiles = meshFloor(frame, floor, ores, terrain);
   if (world.planeZ === undefined) {
     meshShadow(frame, edge, elevationMask, EDGE_COLOR);
     for (let y = top; y < top + SIDE; y++) {

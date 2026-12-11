@@ -54,8 +54,8 @@ is 0.663, calibrated from broad observed coverage because interpolated noise is
 not uniform. The accent field uses a fixed coordinate offset and measured thirds
 at 0.395 and 0.606. Negative coordinates, chunk boundaries and reloads use the
 same function, independent of load order. These are stone appearance variants;
-mining times and drops do not change. Existing ore frames keep their material
-identity.
+mining times and drops do not change. Ore deposits keep their material palette and draw over the rock texture at each
+tile.
 
 Only the room recipe opts into `floorStyle: "spawn-room"`, which reliable
 snapshots carry to guests. Supporting floors within X=12–20, Y=12–18 retain one
@@ -83,7 +83,8 @@ brightness closer to plain stone. The atlas generator writes both the image
 and its indices. The browser uploads the recolored
 natural frames to the terrain texture. Cached meshes and dynamic tiles share
 that texture, so editing the palette updates both without a mesh rebuild.
-Paving and ores keep their own colors. Floor lighting and remembered color
+Paving and ore deposits keep their own colors. The rock under an ore follows
+the shared stone palette. Floor lighting and remembered color
 still apply.
 
 On desktop, `/palette` opens the shade editor. Select a swatch and enter red,
