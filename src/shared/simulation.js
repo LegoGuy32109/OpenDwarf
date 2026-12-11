@@ -140,14 +140,14 @@ export function createSimulation(definition, options = {}) {
   const combat = options.combat === true && world.planeZ !== undefined;
   const combatAudio = options.combatAudio === true;
   const encounterCombat = combat && options.encounters === true;
-  /** @type {Array<()=>boolean>} */
+  /** @type {Array<(contactHits:import('./world.js').Player[])=>boolean>} */
   const encounters = [];
   if (combat) {
     const roomWorld = world.floorStyle === "spawn-room";
-    for (
-      const [offset, monster]
-        of /** @type {const} */ ([[0, "zombie"], [1, "skeleton"]])
-    ) {
+    const species = encounterCombat && roomWorld
+      ? /** @type {const} */ (["zombie", "skeleton", "spider"])
+      : /** @type {const} */ (["zombie", "skeleton"]);
+    for (const [offset, monster] of species.entries()) {
       const room = encounterCombat && roomWorld
         ? ENCOUNTER_ROOMS[monster]
         : null;
@@ -160,20 +160,21 @@ export function createSimulation(definition, options = {}) {
       const spawn = () => {
         const enemy = enableLocomotion(addPlayer(world, id, home));
         enemy.npc = true;
-        enemy.name = monster === "zombie" ? "Zombie" : "Skeleton";
+        enemy.name = monster[0].toUpperCase() + monster.slice(1);
         enemy.monster = monster;
         enemy.health = MONSTER_HEALTH[monster];
         return enemy;
       };
       const enemy = spawn();
       let step = room
-        ? createEncounterAI(world, enemy, room, combatAudio)
+        ? createEncounterAI(world, enemy, room, combatAudio, options.random)
         : undefined;
       let respawnAt = Infinity;
-      encounters.push(() => {
+      encounters.push((contactHits) => {
         const current = world.players[id];
         if (current && current.health !== 0) {
-          step?.();
+          const target = step?.();
+          if (target) contactHits.push(target);
           return false;
         }
         if (current) {
@@ -191,7 +192,13 @@ export function createSimulation(definition, options = {}) {
             Math.abs(player.y - home.y) < clearance;
         });
         if (occupied) return false;
-        step = createEncounterAI(world, spawn(), room, combatAudio);
+        step = createEncounterAI(
+          world,
+          spawn(),
+          room,
+          combatAudio,
+          options.random,
+        );
         respawnAt = Infinity;
         return true;
       });
@@ -481,8 +488,10 @@ export function createSimulation(definition, options = {}) {
           );
           // Both sides move before the host resolves this tick's strikes.
           let changed = false;
-          for (const step of encounters) if (step()) changed = true;
-          if (stepMelee(world, combatAudio)) changed = true;
+          /** @type {import('./world.js').Player[]} */
+          const contactHits = [];
+          for (const step of encounters) if (step(contactHits)) changed = true;
+          if (stepMelee(world, combatAudio, contactHits)) changed = true;
           for (const player of players) {
             if (player.health !== 0) continue;
             const deathTick = player.hitTick ?? world.tick;

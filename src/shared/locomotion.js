@@ -74,8 +74,8 @@ function reservedAt(other, mover, at, x, y, z) {
 }
 
 /** @param {World} world @param {Player} player @param {number} x @param {number} y @param {number} z */
-function entityBlocked(world, player, x, y, z) {
-  return Object.values(world.players).some((other) => {
+function blockingEntity(world, player, x, y, z) {
+  return Object.values(world.players).find((other) => {
     if (other.id === player.id || other.health === 0) return false;
     if (overlaps(other, player, x, y, z) && !separating(other, player, x, y)) {
       return true;
@@ -83,6 +83,11 @@ function entityBlocked(world, player, x, y, z) {
     return reservedAt(other, player, other.move?.origin, x, y, z) ||
       reservedAt(other, player, other.move?.target, x, y, z);
   });
+}
+
+/** @param {World} world @param {Player} player @param {number} x @param {number} y @param {number} z */
+function entityBlocked(world, player, x, y, z) {
+  return Boolean(blockingEntity(world, player, x, y, z));
 }
 
 /** @param {World} world @param {Player} player @param {number} x @param {number} y @param {number} z @param {Contact} [contact] */
@@ -114,6 +119,7 @@ function supported(world, x, y, z) {
 }
 
 /** Push along one direction, stopping at the first blocked or unsupported position.
+ * Returns the body that stopped the sweep, if terrain did not stop it first.
  * @param {World} world @param {Player} player @param {number} dx @param {number} dy
  */
 export function displaceEntity(world, player, dx, dy) {
@@ -124,9 +130,11 @@ export function displaceEntity(world, player, dx, dy) {
     const x = player.x + dx / steps;
     const y = player.y + dy / steps;
     if (
-      !clear(world, player, x, y, player.z) ||
+      terrainBlocked(world, player, x, y, player.z) ||
       !supported(world, x, y, player.z)
     ) break;
+    const blocker = blockingEntity(world, player, x, y, player.z);
+    if (blocker) return blocker;
     player.x = x;
     player.y = y;
   }

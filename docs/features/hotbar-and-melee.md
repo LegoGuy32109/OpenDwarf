@@ -191,13 +191,15 @@ even when a sprite is recolored or drawn at a different scale.
 ## Monster sprites
 
 The editable `zombie.ase` and `skeleton.ase` in `public/assets/` each contain one indexed,
-front-facing 16×16 frame. The renderer samples the two frames with nearest
+front-facing 16×16 frame. `spider.ase` adds the third 16×16 frame at the
+bottom of the sheet. The renderer samples the frames with nearest
 neighbor filtering. The gameplay hitbox stays separate from the sprite size.
 Regenerate the sheet as RGB from the project root to preserve each sprite's palette.
 
 ```sh
 aseprite -b public/assets/zombie.ase --color-mode rgb \
   public/assets/skeleton.ase --color-mode rgb \
+  public/assets/spider.ase --color-mode rgb \
   --sheet-type vertical --sheet public/assets/monsters.png
 ```
 
@@ -221,6 +223,23 @@ the arc overlaps the edge of its damage box, even if its center is more than
 5 ft away. Manual swings can hit another dwarf inside the arc. Simultaneous
 strikes resolve together. Dwarves start with
 6 HP and return to spawn at full health with their inventory after the fade.
+
+## Spider practice arena
+
+From spawn, follow the east corridor past the skeleton and zombie chambers.
+The third opening, south at x=36, leads into the spider arena. The spider has
+3 HP, deals 1 damage on contact, and respawns in the arena when its home is
+clear. It walks at 4 ft/s and pursues by sprinting at 8 ft/s while it has
+stamina.
+
+The spider stops to charge. The dark overlay switches on at a fixed opacity
+and stays there until it releases or cancels. Guests receive only the crouch
+flag. Charge progress and aim are private. On release, the spider commits
+to an octant and travels at a fixed speed. Charge increases its travel
+from half a tile to 1½ tiles at 700 ms. The first blocking body or wall
+stops the lunge, which always has 500 ms of recovery. A hostile player
+takes damage once. Brief charges are favored at close range, and longer
+charges occur in lunge range when sprint is low.
 
 ## Sword streaks
 

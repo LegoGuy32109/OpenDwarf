@@ -66,7 +66,11 @@ const OCTANT_DIRECTIONS = [
   { x: 0, y: -1 },
   { x: 1, y: -1 },
 ];
-export const MONSTER_HEALTH = Object.freeze({ zombie: 3, skeleton: 2 });
+export const MONSTER_HEALTH = Object.freeze({
+  zombie: 3,
+  skeleton: 2,
+  spider: 3,
+});
 
 /** @param {number} x @param {number} y */
 export function swingOctant(x, y) {
@@ -291,12 +295,15 @@ function resetMelee(player) {
   actions.delete(player);
 }
 
-/** @param {World} world @param {boolean} [combatAudio] */
-export function stepMelee(world, combatAudio = false) {
+/** @param {World} world @param {boolean} [combatAudio] @param {Player[]} [contactHits] */
+export function stepMelee(world, combatAudio = false, contactHits = []) {
   const entities = Object.values(world.players);
   const monsters = entities.filter((player) => player.monster);
   /** @type {Map<Player,number>} */
   const damage = new Map();
+  for (const target of contactHits) {
+    damage.set(target, (damage.get(target) ?? 0) + 1);
+  }
   /** @type {Map<Player,{x:number,y:number}>} */
   const knockbacks = new Map();
   for (const player of entities) {

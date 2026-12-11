@@ -81,7 +81,10 @@ const PLAYER_OPTIONAL = {
   viewMotion: (value) => movement(value, true),
   npc: boolean,
   role: (value) => ROLES.includes(/** @type {string} */ (value)),
-  monster: (value) => value === "zombie" || value === "skeleton",
+  monster: (value) =>
+    value === "zombie" || value === "skeleton" || value === "spider",
+  crouching: boolean,
+  spiderRecoveryUntil: counter,
   hitTick: counter,
   attackHitTick: counter,
   critTick: counter,
@@ -115,6 +118,10 @@ export function encodeMotionPlayers(players) {
       ...(value.npc !== undefined ? { npc: value.npc } : {}),
       ...(value.role !== undefined ? { role: value.role } : {}),
       ...(value.monster ? { monster: value.monster } : {}),
+      ...(value.crouching ? { crouching: true } : {}),
+      ...(value.spiderRecoveryUntil === undefined
+        ? {}
+        : { spiderRecoveryUntil: value.spiderRecoveryUntil }),
       ...(value.health === undefined ? {} : { health: value.health }),
       ...(value.hitTick === undefined ? {} : { hitTick: value.hitTick }),
       ...(value.attackHitTick === undefined

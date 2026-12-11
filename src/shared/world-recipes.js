@@ -162,6 +162,9 @@ export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
     OPEN,
   );
   if (options.encounters) {
+    // Load the authored spider chamber and its approach when the world opens.
+    b.bounds({ ...bounds(32), maxX: ENCOUNTER_ROOMS.spider.maxX + 1 })
+      .pin(2, 0).pin(2, 1);
     for (
       const { minX, maxX, minY, maxY, doorX, doorY } of Object.values(
         ENCOUNTER_ROOMS,
@@ -189,7 +192,10 @@ export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
       [26, 11, GOLD_ORE],
     ]
   ) b.tile({ x, y, z: PLAY_Z }, m);
-  const exit = caveExit(seed, options.encounters ? 34 : 28);
+  const exit = caveExit(
+    seed,
+    options.encounters ? ENCOUNTER_ROOMS.spider.maxX + 2 : 28,
+  );
   b.fill({
     minX: 27,
     maxX: exit.x,

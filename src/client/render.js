@@ -39,6 +39,7 @@ import {
   swingRecoveryStart,
   timedMeleeRelease,
 } from "../shared/melee.js";
+import { SPIDER_RECOVERY_TICKS } from "../shared/spider.js";
 import { directionMarkers, localCursor } from "./cursor.js";
 import { PLAYER_SIZE } from "../shared/locomotion.js";
 import {
@@ -1183,9 +1184,13 @@ export async function createRenderer(canvas, options = {}) {
         : player.facingLeft;
       const uv = /** @type {[number,number,number,number]} */ ([
         facingLeft ? 1 : 0,
-        player.monster === "skeleton" ? 0.5 : 0,
+        player.monster === "spider"
+          ? 2 / 3
+          : player.monster === "skeleton"
+          ? 1 / 3
+          : 0,
         facingLeft ? -1 : 1,
-        player.monster ? 0.5 : 1,
+        player.monster ? 1 / 3 : 1,
       ]);
       const tick = scene.world.tick + alpha;
       const sprite = player.monster ? textures.monsters : textures.sprite;
@@ -1236,7 +1241,13 @@ export async function createRenderer(canvas, options = {}) {
       const stunRecovery = stunRemaining > 0 && stunRemaining <= CRIT_STUN_TICKS
         ? 1 - stunRemaining / CRIT_STUN_TICKS
         : 1;
-      const recovery = Math.min(stunRecovery, swingRecovery);
+      const spiderRemaining = (player.spiderRecoveryUntil ?? 0) - tick;
+      const spiderRecovery = spiderRemaining > 0
+        ? Math.max(0, 1 - spiderRemaining / SPIDER_RECOVERY_TICKS)
+        : 1;
+      const recovery = player.crouching
+        ? 0
+        : Math.min(stunRecovery, swingRecovery, spiderRecovery);
       if (recovery < 1) {
         const drained = Math.floor(recovery * 16) / 16;
         quad(

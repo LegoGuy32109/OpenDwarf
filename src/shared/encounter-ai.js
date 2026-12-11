@@ -1,6 +1,7 @@
 // @ts-check
 import { centerTile, moveEntity, speedTilesPerSecond } from "./locomotion.js";
 import { meleeActionLocked, startEnemySwing } from "./melee.js";
+import { createSpiderAI } from "./spider.js";
 import { recordEntitySound } from "./sound.js";
 import { TICK_MS } from "./world.js";
 import { FOV_RADIUS, hasLineOfSight } from "./visibility.js";
@@ -15,8 +16,17 @@ function inside(room, player) {
   return x >= room.minX && x <= room.maxX && y >= room.minY && y <= room.maxY;
 }
 
-/** @param {World} world @param {Player} enemy @param {Room} room @param {boolean} [combatAudio] */
-export function createEncounterAI(world, enemy, room, combatAudio = false) {
+/** @param {World} world @param {Player} enemy @param {Room} room @param {boolean} [combatAudio] @param {()=>number} [random] */
+export function createEncounterAI(
+  world,
+  enemy,
+  room,
+  combatAudio = false,
+  random = Math.random,
+) {
+  const spider = enemy.monster === "spider"
+    ? createSpiderAI(world, enemy, room, random)
+    : null;
   const speed = speedTilesPerSecond() *
     (enemy.monster === "zombie" ? 2 / 3 : 4 / 5);
   /** @type {string|undefined} */
@@ -51,6 +61,10 @@ export function createEncounterAI(world, enemy, room, combatAudio = false) {
           seen = candidate;
         }
       }
+    }
+    if (spider) {
+      targetId = seen?.id;
+      return spider(seen);
     }
     const spotted = seen && seen.id !== targetId;
     const idleGrowl = enemy.monster === "zombie" && !seen &&

@@ -1,5 +1,5 @@
 // @ts-check
-// Two authored chambers off the east tunnel for the first combat playtest.
+// Authored practice chambers off the east tunnel.
 export const ENCOUNTER_ROOMS = /** @type {const} */ ({
   skeleton: {
     minX: 21,
@@ -10,6 +10,16 @@ export const ENCOUNTER_ROOMS = /** @type {const} */ ({
     doorY: 11,
     x: 24,
     y: 8,
+  },
+  spider: {
+    minX: 34,
+    maxX: 46,
+    minY: 14,
+    maxY: 25,
+    doorX: 36,
+    doorY: 13,
+    x: 40,
+    y: 18,
   },
   zombie: {
     minX: 22,
