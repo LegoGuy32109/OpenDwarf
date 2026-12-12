@@ -4,7 +4,7 @@ import {
   moveEntity,
   speedTilesPerSecond,
 } from "./locomotion.js";
-import { swingOctant } from "./melee.js";
+import { commitEnemySwing, meleeActionLocked, swingOctant } from "./melee.js";
 import { recordEntitySound } from "./sound.js";
 import { createStamina, setSprint, stepStamina } from "./stamina.js";
 import { TICK_MS } from "./world.js";
@@ -14,6 +14,7 @@ import { TICK_MS } from "./world.js";
 const WALK_SPEED = speedTilesPerSecond() * 0.8;
 const LUNGE_STEP = 4 * TICK_MS / 1000;
 const MAX_CHARGE = 700 / TICK_MS;
+const MIN_LUNGE_CHARGE = MAX_CHARGE / 2;
 export const SPIDER_RECOVERY_TICKS = 500 / TICK_MS;
 
 /** @param {number} ticks */
@@ -51,7 +52,12 @@ export function createSpiderLunge(world, spider, canEnter) {
     release(octant) {
       if (!spider.crouching) return;
       delete spider.crouching;
-      remaining = spiderLungeReach(world.tick - chargeStart);
+      const charge = world.tick - chargeStart;
+      if (charge < MIN_LUNGE_CHARGE) {
+        commitEnemySwing(world, spider, octant);
+        return;
+      }
+      remaining = spiderLungeReach(charge);
       const angle = octant * Math.PI / 4;
       dx = Math.cos(angle);
       dy = Math.sin(angle);
@@ -131,7 +137,10 @@ export function createSpiderAI(world, spider, home, random, canEnter) {
     const lowSprint = stamina.locked || stamina.value < 0.2;
     // Bias toward quick bites in contact range. Save long charges for reachable
     // gaps when sprint is low. Roll once per attack.
-    if (target && range <= (lowSprint ? 1.65 : 0.92)) {
+    if (
+      target && range <= (lowSprint ? 1.65 : 0.92) &&
+      !meleeActionLocked(world, spider)
+    ) {
       setSprint(stamina, false);
       const minimum = range <= 0.92 ? 4 : 9;
       const spread = minimum === 4 ? 5 : 6;

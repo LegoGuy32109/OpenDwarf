@@ -300,12 +300,14 @@ the release of a lunge, and play a death cue when defeated.
 
 The spider stops to charge. The dark overlay switches on at a fixed opacity
 and stays there until it releases or cancels. Guests receive only the crouch
-flag. Charge progress and aim are private. On release, the spider commits
-to an octant and travels at a fixed speed. Charge increases its travel
-from one tile to three tiles at 700 ms. The first blocking body or wall
-stops the lunge, which always has 500 ms of recovery. A hostile player
-takes damage once. Brief charges are favored at close range, and longer
-charges occur in lunge range when sprint is low.
+flag. Charge progress and aim are private. Releasing below half charge
+(350 ms) commits to a short bite with the same reach, damage, wind-up, and
+recovery as a zombie punch. It can miss if the target steps out of reach.
+At half charge the spider lunges two tiles, rising to three tiles at full
+charge (700 ms). The first blocking body or wall stops the lunge, which
+always has 500 ms of recovery. A hostile player takes damage once.
+Brief charges are favored at close range, and longer charges occur in
+lunge range when sprint is low.
 
 ## Sword streaks
 

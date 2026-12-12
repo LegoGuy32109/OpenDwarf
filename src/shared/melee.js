@@ -292,9 +292,16 @@ function nearestOctant(world, player, targets, kind) {
 
 /** @param {World} world @param {Player} enemy @param {Player} target */
 export function startEnemySwing(world, enemy, target) {
-  if (!enemy.monster || enemy.monster === "bat") return false;
   const octant = swingOctant(target.x - enemy.x, target.y - enemy.y);
   return hits(world, enemy, target, ENEMY_PUNCH, octant) &&
+    commitEnemySwing(world, enemy, octant);
+}
+
+/** Start an attack that is already aimed, even if the target moved out of reach.
+ * @param {World} world @param {Player} enemy @param {number} octant
+ */
+export function commitEnemySwing(world, enemy, octant) {
+  return Boolean(enemy.monster && enemy.monster !== "bat") &&
     startSwing(world, enemy, ENEMY_PUNCH, octant).ok;
 }
 

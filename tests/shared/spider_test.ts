@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import { ENCOUNTER_ROOMS } from "../../src/shared/encounter-rooms.js";
 import { enableLocomotion, moveEntity } from "../../src/shared/locomotion.js";
+import {
+  ENEMY_PUNCH,
+  MELEE_WEAPONS,
+  meleeActionLocked,
+  swingEntries,
+} from "../../src/shared/melee.js";
 import { createSimulation } from "../../src/shared/simulation.js";
 import { drainSounds } from "../../src/shared/sound.js";
 import {
@@ -21,8 +27,8 @@ function lungeFixture() {
   return { world, spider, action };
 }
 
-test("the spider stays still while charge scales its lunge from one to three tiles", () => {
-  for (const [ticks, reach] of [[0, 1], [7, 2], [14, 3], [20, 3]]) {
+test("the spider stays still while charge scales its lunge from two to three tiles", () => {
+  for (const [ticks, reach] of [[7, 2], [14, 3], [20, 3]]) {
     const { world, spider, action } = lungeFixture();
     action.charge();
     for (let i = 0; i < ticks; i++) {
@@ -88,11 +94,11 @@ test("a half-charged lunge catches a dwarf walking straight away", () => {
   expect(contacts).toEqual([dwarf.id]);
 });
 
-test("the encounter spider charges publicly, bites once and enters recovery", () => {
+test("a spider release just below half charge uses a zombie-length bite and its recovery", () => {
   const sim = createSimulation(roomRecipe(1, { encounters: true }), {
     combat: true,
     encounters: true,
-    random: () => 0,
+    random: () => 0.4,
   });
   const room = ENCOUNTER_ROOMS.spider;
   const spider = sim.world.players["monster-spider"];
@@ -111,12 +117,22 @@ test("the encounter spider charges publicly, bites once and enters recovery", ()
   sim.advanceTicks(3);
   expect(spider).toMatchObject({ x, y, crouching: true });
   expect(player.health).toBe(6);
-  sim.advanceTicks(4);
+  sim.advanceTicks(3);
   expect(spider.crouching).toBeUndefined();
+  expect(spider).toMatchObject({ x, y });
+  expect(spider.spiderRecoveryUntil).toBeUndefined();
+  const bite = swingEntries(sim.world).find((swing) => swing.id === spider.id);
+  expect(bite).toMatchObject({ kind: ENEMY_PUNCH, octant: 0 });
   expect(
     drainSounds(sim.world).filter((event) => event.source === spider.id)
       .map((event) => event.tags),
-  ).toEqual([["spider-lunge"]]);
+  ).toEqual([]);
+  expect(player.health).toBe(6);
+  const windup = MELEE_WEAPONS[ENEMY_PUNCH].windup;
+  sim.advanceTicks(bite!.startTick + windup - sim.world.tick);
   expect(player.health).toBe(5);
-  expect(spider.spiderRecoveryUntil).toBeGreaterThan(sim.world.tick);
+  expect(meleeActionLocked(sim.world, spider)).toBe(true);
+  sim.advanceTicks(5);
+  expect(player.health).toBe(5);
+  expect(spider.crouching).toBeUndefined();
 });
