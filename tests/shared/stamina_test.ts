@@ -36,6 +36,18 @@ test("sprint drains a full reserve over six seconds", () => {
   assert(stamina.sprint);
 });
 
+test("an eighteen-second sprint reserve still refills in six seconds", () => {
+  const stamina = createStamina();
+  setSprint(stamina, true);
+  stepStamina(stamina, true, 6, 18);
+  assertAlmostEquals(stamina.value, 2 / 3);
+  stepStamina(stamina, true, 12, 18);
+  assert(stamina.locked);
+  stepStamina(stamina, false, 6, 18);
+  assertEquals(stamina.value, 1);
+  assertEquals(stamina.locked, false);
+});
+
 test("a sprint request refills at the drain rate while stationary", () => {
   const stamina = createStamina();
   stamina.value = 0.5;

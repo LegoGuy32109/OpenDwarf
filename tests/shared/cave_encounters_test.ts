@@ -13,6 +13,7 @@ import { OPEN, readTile, STONE, writeTile } from "../../src/shared/terrain.js";
 import { buildWorld } from "../../src/shared/world-builder.js";
 import { authoredRecipe, roomRecipe } from "../../src/shared/world-recipes.js";
 import { ensureChunk } from "../../src/shared/terrain.js";
+import { drainSounds } from "../../src/shared/sound.js";
 
 test("the normal cave leaves the approach empty and spawns one hidden, connected pack beyond it", () => {
   const sim = createSimulation(roomRecipe(), {
@@ -22,7 +23,9 @@ test("the normal cave leaves the approach empty and spawns one hidden, connected
   });
   const player = sim.join("dwarf");
   const mobs = () =>
-    Object.values(sim.world.players).filter((entity) => entity.monster);
+    Object.values(sim.world.players).filter((entity) =>
+      entity.monster && entity.monster !== "bat"
+    );
   sim.advanceTicks(80);
   expect(mobs()).toEqual([]);
   expect(player.health).toBe(6);
@@ -91,9 +94,15 @@ test("a pursuing mob follows the last seen position when the dwarf ducks behind 
   for (let x = 39; x <= 45; x++) writeTile(sim.world, x, 10, 1, STONE);
   Object.assign(mob, { x: 40, y: 9, vx: 0, vy: 0 });
   Object.assign(player, { x: 44, y: 9 });
+  drainSounds(sim.world);
   const before = mob.x;
   sim.advanceTicks(3);
   expect(mob.x).toBeGreaterThan(before);
+  expect(
+    drainSounds(sim.world).filter((sound) =>
+      sound.source === mob.id && sound.tags.includes("skeleton-ambient")
+    ),
+  ).toHaveLength(1);
   Object.assign(player, { x: 38, y: 12 });
   expect(hasLineOfSight(sim.world, { x: 40, y: 9, z: 1 }, player)).toBe(false);
   const whenHidden = mob.x;

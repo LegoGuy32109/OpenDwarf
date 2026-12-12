@@ -16,9 +16,9 @@ tests.
   0.5 seconds to come ready by default. Its tile uses a gray version of the
   Sprint fill, rising from bottom to top. Item actions are disabled during
   the switch.
-- A ready sword auto-attacks a hostile monster in reach, even while the player
-  stands still. It turns toward the nearest eligible monster. A sword swing
-  can hit every eligible monster whose body overlaps its arc.
+- A ready sword auto-attacks a hostile monster or the training dummy in reach,
+  even while the player stands still. It turns toward the nearest eligible
+  target. A sword swing can hit every eligible target whose body overlaps its arc.
 - Holding the action control prepares a manual swing. A directional flick or
   drag selects one of eight directions. Releasing without aiming swings in
   the current facing. An aimed drag that returns to center cancels.
@@ -189,18 +189,28 @@ even when a sprite is recolored or drawn at a different scale.
 - The three hotbar tiles and bag fit the small portrait safe area. One finger
   can use the hotbar while the other has an established movement control.
 
-## Monster sprites
+## Spawn-room training dummy
 
-The editable `zombie.ase` and `skeleton.ase` in `public/assets/` each contain one indexed,
-front-facing 16×16 frame. `spider.ase` adds the third 16×16 frame at the
-bottom of the sheet. The renderer samples the frames with nearest
-neighbor filtering. The gameplay hitbox stays separate from the sprite size.
-Regenerate the sheet as RGB from the project root to preserve each sprite's palette.
+The dummy stands one tile in from the west and south walls, so players can
+walk around all four sides. It uses the normal melee reach, hit flash, and
+amber crit stun overlay. The dummy stays in place and survives every hit.
+
+## Entity sprites
+
+The vertical atlas holds one 16×16 frame per entity in this order: zombie,
+skeleton, spider, bat, training dummy. The editable sources live in
+`public/assets/`. The renderer uses nearest-neighbor filtering. The gameplay
+hitbox stays separate from the sprite size.
+The bat and dummy frames were appended to the shipped atlas. A full rebuild
+uses the latest editable artwork for every frame, including unpublished edits
+in the spider source. Run it in RGB mode to preserve each sprite's palette.
 
 ```sh
 aseprite -b public/assets/zombie.ase --color-mode rgb \
   public/assets/skeleton.ase --color-mode rgb \
   public/assets/spider.ase --color-mode rgb \
+  public/assets/bat.ase --color-mode rgb \
+  public/assets/dummy.ase --color-mode rgb \
   --sheet-type vertical --sheet public/assets/monsters.png
 ```
 
@@ -219,6 +229,27 @@ two seconds. They steer directly where their bodies fit and search a bounded
 route through loaded tiles around walls. Dwarves and camera views drive chunk
 loading and retention for this playtest. Add `?harness=1&combat=1&cave-mobs=1&layout=room`
 to exercise this mode with the browser harness.
+
+### Bats
+
+Bats spawn alone, on a separate timer from hostile packs. The host keeps up to
+one bat at a time in the playtest. Bats drift through open cave tiles at one
+sixth of the dwarf's walking speed (about 0.83 ft/s). A startled bat can fly
+at twice the dwarf's sprint speed (20 ft/s). Its reserve lasts 18 seconds of
+sprinting and takes six seconds to refill from empty. A depleted bat flees
+at drift speed until the reserve fills.
+
+Bats hear walking steps up to four tiles away along open passages. Sprint
+steps reach eight tiles, hostile groans reach ten, and breaking a rock
+reaches twelve. Distance follows connected open tiles, so noise can travel
+around a corner. Zombies and skeletons groan on spotting a player in the
+natural cave, with a six-second cooldown. The host reads sound events even
+when effects are muted. Bat flight emits no footsteps.
+
+A startled bat chooses a reachable tile beyond the noise's range when
+possible. It resumes drifting after reaching safety or when terrain or bodies
+block its escape. A bat never attacks. Manual swings can hit it, and it has
+one hit point.
 
 ## Authored encounter fixtures
 

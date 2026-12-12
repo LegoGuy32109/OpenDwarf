@@ -26,10 +26,15 @@ export function setSprint(stamina, on) {
 }
 
 /** Advance the reserve by one simulation tick. */
-/** @param {Stamina} stamina @param {boolean} moving @param {number} [seconds] */
-export function stepStamina(stamina, moving, seconds = TICK_MS / 1000) {
+/** @param {Stamina} stamina @param {boolean} moving @param {number} [seconds] @param {number} [sprintSeconds] */
+export function stepStamina(
+  stamina,
+  moving,
+  seconds = TICK_MS / 1000,
+  sprintSeconds = SPRINT_SECONDS,
+) {
   if (stamina.sprint && moving) {
-    stamina.value = Math.max(0, stamina.value - seconds / SPRINT_SECONDS);
+    stamina.value = Math.max(0, stamina.value - seconds / sprintSeconds);
     if (stamina.value < 1e-9) {
       stamina.value = 0;
       stamina.sprint = false;

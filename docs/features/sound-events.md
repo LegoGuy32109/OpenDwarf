@@ -18,19 +18,22 @@ events recorded since the last drain once per host tick.
 | Break      | `mine`, `break`, material               | `completeMining`, at the tile                           |
 | Place      | `place`, `stone`                        | `placeStone`, when it succeeds                          |
 | Pickup     | `pickup`                                | `pickUp`, when it succeeds, at the tile                 |
+| Groan      | `zombie-ambient` or `skeleton-ambient`  | Cave enemies, on spotting a player                      |
 
 - Steps come from the **step accumulator**: `stepsTaken(tracker, x, y)` adds the
   horizontal distance since its last call and returns the whole steps that
   completes. A jump over 2 tiles only sets the new start. An entity that is not
   walking (no tile move and almost no speed) makes none, so a correction that
   snaps a standing entity is silent. Every entity in `world.players` steps,
-  including the corner NPC. The host and each client use this one rule.
+  including the corner NPC. Flying bats are silent. The host and each client use this one rule.
 - The floor material is the name from `materials.js` of the tile under the
   entity. Air or unknown adds no material tag, so the sound falls back to the
   general step samples.
 - `run` is for an entity that is sprinting. The host knows each guest's stamina,
   and its own through `startHost`'s `running` option.
 - Events wait in a store per world, at most 256 if nobody drains them.
+- Bat AI reads the current tick's events before the host drains them for
+  playback. See [bat hearing](hotbar-and-melee.md#bats).
 
 ## Hearing
 

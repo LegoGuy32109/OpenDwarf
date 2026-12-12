@@ -1,6 +1,6 @@
 // @ts-check
 // Built-in recipes use the same declarative builder as custom worlds.
-import { PLAY_Z, SPAWN_FLOOR } from "./single-plane.js";
+import { PLAY_Z, ROOM_PATROL_ORIGIN, SPAWN_FLOOR } from "./single-plane.js";
 import { worldBuilder } from "./world-builder.js";
 import { isCaveTile, WORLD_SEED } from "./generation.js";
 import { ENCOUNTER_ROOMS } from "./encounter-rooms.js";
@@ -125,6 +125,11 @@ export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
       role: "trader",
       at: { x: 16, y: 12, z: PLAY_Z },
       behavior: { id: "still" },
+    }, {
+      id: "training-dummy",
+      role: "training-dummy",
+      at: { x: SPAWN_FLOOR.minX + 1, y: SPAWN_FLOOR.maxY - 1, z: PLAY_Z },
+      behavior: { id: "still" },
     }],
     spawns: [
       { x: 16, y: 15, z: PLAY_Z },
@@ -141,7 +146,7 @@ export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
   if (options.npc) {
     room.entities?.push({
       id: "npc-corner",
-      at: { x: 12, y: 17, z: PLAY_Z },
+      at: ROOM_PATROL_ORIGIN,
       behavior: {
         id: "patrol",
         params: {

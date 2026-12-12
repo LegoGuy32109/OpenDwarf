@@ -20,8 +20,9 @@ export const WORLD_EDGE = CHUNK_EDGE;
 const EXPANDED_WORLD_EDGE = 32;
 export const Z_LEVELS_BELOW = 5;
 export const TICK_MS = 50;
+/** @typedef {"trader"|"training-dummy"} EntityRole */
 /** The roles an NPC entity may have. A definition and a snapshot accept only these. */
-export const ROLES = Object.freeze(["trader"]);
+export const ROLES = Object.freeze(["trader", "training-dummy"]);
 /** Bubbles that have started and are still up; waiting ones do not count. */
 export const MAX_BUBBLES = 3;
 /** Waiting messages per speaker; message pieces count as one message. */
@@ -44,7 +45,7 @@ const MOVE_TICKS = 10;
 /** @typedef {{from:Tile,to:Tile,startTick:number,durationTicks:number,sequence:number,entering:boolean}} ViewMotion */
 /** `start` is the tick its speech begins; a later start means it waits in the queue (ADR 0006). A bubble without one has started. */
 /** @typedef {{text:string,until:number,start?:number,group?:number,part?:number,parts?:number,softHyphen?:boolean}} Bubble */
-/** @typedef {{id:string,name:string,x:number,y:number,z:number,facingLeft:boolean,facing?:import('./single-plane.js').Direction,move:Move|null,typing:boolean,message:string,messageUntil:number,messages?:Bubble[],messageSequence?:number,viewMotion?:ViewMotion,free?:boolean,size?:number,vx?:number,vy?:number,previousX?:number,previousY?:number,npc?:boolean,role?:'trader',held?:string,hotbar?:import('./hotbar.js').Hotbar,monster?:'zombie'|'skeleton'|'spider',crouching?:boolean,spiderRecoveryUntil?:number,health?:number,hitTick?:number,attackHitTick?:number,critTick?:number,stunUntil?:number}} Player */
+/** @typedef {{id:string,name:string,x:number,y:number,z:number,facingLeft:boolean,facing?:import('./single-plane.js').Direction,move:Move|null,typing:boolean,message:string,messageUntil:number,messages?:Bubble[],messageSequence?:number,viewMotion?:ViewMotion,free?:boolean,size?:number,vx?:number,vy?:number,previousX?:number,previousY?:number,npc?:boolean,role?:EntityRole,held?:string,hotbar?:import('./hotbar.js').Hotbar,monster?:'zombie'|'skeleton'|'spider'|'bat',crouching?:boolean,spiderRecoveryUntil?:number,health?:number,hitTick?:number,attackHitTick?:number,critTick?:number,stunUntil?:number}} Player */
 /** @typedef {import('./terrain.js').ChunkData} ChunkData */
 /** @typedef {{tick:number,chunks:Map<string,ChunkData>,players:Record<string,Player>,generateChunk?:((cx:number,cy:number)=>ChunkData)|null,changes?:Map<string,import('./terrain.js').TileChange>,pinned?:Set<string>,edits?:Map<string,Map<number,number>>,limits?:WorldBounds,planeZ?:number,floorStyle?:'spawn-room',throws?:import('./single-plane.js').ThrownItem[]}} World */
 

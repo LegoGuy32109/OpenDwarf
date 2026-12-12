@@ -79,6 +79,14 @@ export function drainSounds(world) {
   return events;
 }
 
+/** Read the current tick's sounds before the host sends or drains them. @param {World} world */
+export function soundsThisTick(world) {
+  const events = storeOf(world).events;
+  let first = events.length;
+  while (first > 0 && events[first - 1].tick === world.tick) first--;
+  return events.slice(first);
+}
+
 /** A new step tracker. Every client and the host count steps with the same one. @returns {StepTracker} */
 export function createStepTracker() {
   return { x: NaN, y: NaN, distance: 0 };
@@ -140,6 +148,7 @@ export function recordSteps(world, isRunning) {
     if (!world.players[id]) trackers.delete(id);
   }
   for (const player of Object.values(world.players)) {
+    if (player.monster === "bat") continue;
     let tracker = trackers.get(player.id);
     if (!tracker) {
       tracker = createStepTracker();

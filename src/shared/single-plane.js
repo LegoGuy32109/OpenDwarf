@@ -5,6 +5,12 @@ export const PLAY_Z = 1;
 export const FLOOR_Z = 0;
 /** The authored room floor alone uses fixed dark square paving. */
 export const SPAWN_FLOOR = { minX: 12, maxX: 20, minY: 12, maxY: 18 };
+/** Keep the optional 2×2 patrol clear of the training dummy. */
+export const ROOM_PATROL_ORIGIN = {
+  x: SPAWN_FLOOR.minX,
+  y: SPAWN_FLOOR.maxY - 3,
+  z: PLAY_Z,
+};
 export const THROW_RANGE = 4;
 export const THROW_SPEED = 10;
 export const ACTION_DEADZONE_PX = 16;

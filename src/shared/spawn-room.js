@@ -19,8 +19,6 @@ export const DOORWAY = { x: 16, y: ROOM.maxY + 1, z: ROOM_Z };
 export const TUNNEL = { y: ROOM.minY, z: ROOM_Z, minX: 21, maxX: 26 };
 /** Tile reserved for the shopkeeper, against the north wall. */
 export const SHOPKEEPER_TILE = { x: 16, y: ROOM.minY, z: ROOM_Z };
-/** Where the corner NPC starts; it walks a 2×2 square in the south west corner. */
-export const NPC_ORIGIN = { x: ROOM.minX, y: ROOM.maxY - 1, z: ROOM_Z };
 /** Tiles that joining players spawn on, centre first. Several may share one. */
 const SPAWN_TILES = [
   { x: 16, y: 15, z: ROOM_Z },

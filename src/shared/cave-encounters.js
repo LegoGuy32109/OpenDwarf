@@ -3,6 +3,7 @@ import {
   beyondSafeApproach,
   caveRoutes,
   caveSteering,
+  hiddenCaveSpawn,
 } from "./cave-navigation.js";
 import {
   centerTile,
@@ -17,11 +18,8 @@ import {
   startEnemySwing,
 } from "./melee.js";
 import { createSpiderAI } from "./spider.js";
-import {
-  FOV_RADIUS,
-  hasLineOfSight,
-  visibilityPosition,
-} from "./visibility.js";
+import { recordEntitySound } from "./sound.js";
+import { FOV_RADIUS, hasLineOfSight } from "./visibility.js";
 import { addPlayer, removePlayer, TICK_MS } from "./world.js";
 
 /** @typedef {import('./world.js').World} World */
@@ -56,6 +54,8 @@ function caveMob(world, enemy, home, random) {
   let forgetAt = 0;
   let patrolAt = world.tick + 3 * 1000 / TICK_MS;
   let patrol = home;
+  let noticedPlayer = false;
+  let nextGroan = 0;
   /** @param {Player[]} players */
   return (players) => {
     /** @type {Player|undefined} */
@@ -69,6 +69,14 @@ function caveMob(world, enemy, home, random) {
       ) continue;
       target = player;
     }
+    if (
+      target && !noticedPlayer && world.tick >= nextGroan &&
+      (enemy.monster === "zombie" || enemy.monster === "skeleton")
+    ) {
+      recordEntitySound(world, enemy, [`${enemy.monster}-ambient`]);
+      nextGroan = world.tick + 6000 / TICK_MS;
+    }
+    noticedPlayer = Boolean(target);
     if (target) {
       lastSeen = { x: target.x, y: target.y, z: target.z };
       forgetAt = world.tick + SIGHT_MEMORY;
@@ -95,18 +103,6 @@ function caveMob(world, enemy, home, random) {
       startEnemySwing(world, enemy, target);
     }
   };
-}
-
-/** @param {World} world @param {Tile} at @param {Player[]} players */
-function hiddenSpawn(world, at, players) {
-  return !players.some((player) => {
-    if (player.z !== at.z) return false;
-    const gap = distance(player, at);
-    return gap < 8 || (gap <= FOV_RADIUS &&
-      hasLineOfSight(world, visibilityPosition(player, world.tick), at));
-  }) && !Object.values(world.players).some((entity) =>
-    entity.health !== 0 && entity.z === at.z && distance(entity, at) < 0.8
-  );
 }
 
 /** @param {World} world @param {()=>number} [random] */
@@ -162,13 +158,13 @@ export function createCaveEncounters(world, random = Math.random) {
     const player = explorers[Math.floor(random() * explorers.length)];
     const candidates = caveRoutes(world, tile(player), 28, 1800).filter((at) =>
       at.steps >= 10 && distance(at, player) <= 22 &&
-      hiddenSpawn(world, at, players)
+      hiddenCaveSpawn(world, at, players)
     );
     if (!candidates.length) return changed;
     const home = candidates[Math.floor(random() * candidates.length)];
     spawn(home, random() < 0.5 ? "skeleton" : "zombie");
     const partners = caveRoutes(world, home, 3, 30).filter((at) =>
-      at.steps >= 2 && hiddenSpawn(world, at, players)
+      at.steps >= 2 && hiddenCaveSpawn(world, at, players)
     );
     if (partners.length) {
       const partner = partners[Math.floor(random() * partners.length)];

@@ -972,7 +972,7 @@ export function startHost(scene, session, sounds = {}) {
       headers: { "content-type": "application/json", "x-host-key": hostKey },
       body: JSON.stringify({
         players: Object.values(scene.world.players).filter((player) =>
-          !player.monster && !player.id.startsWith("npc-")
+          !player.npc && !player.monster
         ).length,
         ...build.identity,
       }),

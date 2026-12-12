@@ -4,7 +4,6 @@ import {
   createSpawnRoomWorld,
   DOORWAY,
   layoutFromParams,
-  NPC_ORIGIN,
   ROOM,
   ROOM_Z,
   roomSpawnTile,
@@ -21,6 +20,7 @@ import {
 } from "../../src/shared/generation.js";
 import { GOLD_ORE } from "../../src/shared/materials.js";
 import { createCornerNpc } from "../../src/shared/npc.js";
+import { ROOM_PATROL_ORIGIN } from "../../src/shared/single-plane.js";
 import {
   addPlayer,
   advanceTicks,
@@ -186,7 +186,7 @@ test("several players may spawn on one tile", () => {
 
 test("the corner NPC walks its square inside the room", () => {
   const world = createSpawnRoomWorld();
-  const tick = createCornerNpc(world, NPC_ORIGIN);
+  const tick = createCornerNpc(world, ROOM_PATROL_ORIGIN);
   const npc = world.players["npc-corner"];
   let moved = false;
   for (let i = 0; i < 400; i++) {
@@ -195,9 +195,22 @@ test("the corner NPC walks its square inside the room", () => {
     assert(npc.x >= ROOM.minX && npc.x <= ROOM.maxX, `x ${npc.x}`);
     assert(npc.y >= ROOM.minY && npc.y <= ROOM.maxY, `y ${npc.y}`);
     assertEquals(npc.z, ROOM_Z);
-    moved ||= npc.x !== NPC_ORIGIN.x || npc.y !== NPC_ORIGIN.y;
+    moved ||= npc.x !== ROOM_PATROL_ORIGIN.x || npc.y !== ROOM_PATROL_ORIGIN.y;
   }
   assert(moved);
+});
+
+test("a player can walk around all four sides of the training dummy", () => {
+  const world = createSpawnRoomWorld();
+  const start = { x: ROOM.minX, y: ROOM.maxY - 2, z: ROOM_Z };
+  addPlayer(world, "player", start);
+  assertEquals(
+    walk(world, "player", [[1, 0], [1, 0], [0, 1], [0, 1], [-1, 0], [-1, 0], [
+      0,
+      -1,
+    ], [0, -1]]),
+    start,
+  );
 });
 
 test("harness pages keep the test layout unless they ask for the room", () => {

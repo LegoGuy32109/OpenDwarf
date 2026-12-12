@@ -253,14 +253,14 @@ export function releaseSwing(world, player, octant) {
   );
 }
 
-/** @param {World} world @param {Player} player @param {Player[]} monsters @param {string} kind */
-function nearestOctant(world, player, monsters, kind) {
+/** @param {World} world @param {Player} player @param {Player[]} targets @param {string} kind */
+function nearestOctant(world, player, targets, kind) {
   let best = Infinity;
   /** @type {string|null} */
   let id = null;
   let octant = -1;
-  for (const target of monsters) {
-    if (!target.health) continue;
+  for (const target of targets) {
+    if (!canHit(player, target, false)) continue;
     const x = target.x - player.x, y = target.y - player.y;
     if (target.z !== player.z) continue;
     const squared = x * x + y * y;
@@ -276,7 +276,7 @@ function nearestOctant(world, player, monsters, kind) {
 
 /** @param {World} world @param {Player} enemy @param {Player} target */
 export function startEnemySwing(world, enemy, target) {
-  if (!enemy.monster) return false;
+  if (!enemy.monster || enemy.monster === "bat") return false;
   const octant = swingOctant(target.x - enemy.x, target.y - enemy.y);
   return hits(world, enemy, target, ENEMY_PUNCH, octant) &&
     startSwing(world, enemy, ENEMY_PUNCH, octant).ok;
@@ -284,8 +284,11 @@ export function startEnemySwing(world, enemy, target) {
 
 /** @param {Player} attacker @param {Player} target @param {boolean} manual */
 function canHit(attacker, target, manual) {
-  if (attacker === target || !target.health) return false;
+  if (attacker === target) return false;
+  if (target.role === "training-dummy") return !attacker.npc;
+  if (!target.health) return false;
   if (attacker.monster) return !target.npc;
+  if (target.monster === "bat") return manual;
   // Auto-attacks acquire monsters. PvP requires a manual swing.
   return Boolean(target.monster || (manual && !target.npc));
 }
@@ -298,7 +301,9 @@ function resetMelee(player) {
 /** @param {World} world @param {boolean} [combatAudio] @param {Player[]} [contactHits] */
 export function stepMelee(world, combatAudio = false, contactHits = []) {
   const entities = Object.values(world.players);
-  const monsters = entities.filter((player) => player.monster);
+  const targets = entities.filter((player) =>
+    player.monster || player.role === "training-dummy"
+  );
   /** @type {Map<Player,number>} */
   const damage = new Map();
   for (const target of contactHits) {
@@ -361,15 +366,16 @@ export function stepMelee(world, combatAudio = false, contactHits = []) {
       (state?.preparation?.until ?? 0) > world.tick || world.tick % 2 ||
       !MELEE_WEAPONS[kind].auto
     ) continue;
-    const octant = nearestOctant(world, player, monsters, kind);
+    const octant = nearestOctant(world, player, targets, kind);
     if (octant >= 0) startSwing(world, player, kind, octant);
   }
 
   // Resolve both sides of simultaneous strikes before marking bodies defeated.
   for (const [target, amount] of damage) {
-    target.health = Math.max(0, (target.health ?? 0) - amount);
     target.hitTick = world.tick;
-    if (combatAudio) {
+    if (target.role === "training-dummy") continue;
+    target.health = Math.max(0, (target.health ?? 0) - amount);
+    if (combatAudio && target.monster !== "bat") {
       const cue = target.monster
         ? `${target.monster}-${target.health ? "hurt" : "death"}`
         : "dwarf-hurt";
@@ -382,6 +388,10 @@ export function stepMelee(world, combatAudio = false, contactHits = []) {
     }
   }
   for (const [target, direction] of knockbacks) {
+    if (target.role === "training-dummy") {
+      target.stunUntil = world.tick + CRIT_STUN_TICKS;
+      continue;
+    }
     if (target.health) target.stunUntil = world.tick + CRIT_STUN_TICKS;
     const scale = CRIT_KNOCKBACK_DISTANCE /
       Math.hypot(direction.x, direction.y);

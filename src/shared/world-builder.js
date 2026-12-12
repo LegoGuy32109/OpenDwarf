@@ -24,7 +24,7 @@ import {
 /** @typedef {import('./world.js').Tile} Tile */
 /** @typedef {{minX:number,minY:number,minZ:number,maxX:number,maxY:number,maxZ:number}} Box */
 /** @typedef {{id:string,params?:Record<string,unknown>}} Component */
-/** @typedef {{id:string,at:Tile,name?:string,role?:'trader',behavior?:Component,inventory?:import('./items.js').Stack[],held?:string,free?:boolean}} EntityDefinition */
+/** @typedef {{id:string,at:Tile,name?:string,role?:import('./world.js').EntityRole,behavior?:Component,inventory?:import('./items.js').Stack[],held?:string,free?:boolean}} EntityDefinition */
 /** @typedef {{bounds:Box,material:number}} Paint */
 /** @typedef {{version:1,planeZ?:number,floorStyle?:'spawn-room',seed:number,base:number,bounds:Box,generator:Component|null,paints:Paint[],entities:EntityDefinition[],spawns:Tile[],drops:{at:Tile,kind:string,count:number}[],pinned:{cx:number,cy:number}[],unloadGraceTicks:number}} WorldDefinition */
 /** @typedef {{paints?:Paint[],entities?:EntityDefinition[],spawns?:Tile[]}} Structure */

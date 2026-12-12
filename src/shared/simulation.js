@@ -2,6 +2,7 @@
 // Authoritative fixed ticks. No DOM, networking, scheduling, or renderer.
 import { acceptMoveIntent } from "./protocol.js";
 import { createCaveEncounters } from "./cave-encounters.js";
+import { createCaveBats } from "./cave-bats.js";
 import { createEncounterAI } from "./encounter-ai.js";
 import { ENCOUNTER_ROOMS } from "./encounter-rooms.js";
 import { buildWorld } from "./world-builder.js";
@@ -145,6 +146,7 @@ export function createSimulation(definition, options = {}) {
     combat && options.caveMobs && world.floorStyle === "spawn-room"
       ? createCaveEncounters(world, options.random)
       : null;
+  const caveBats = caveMobs ? createCaveBats(world, options.random) : null;
   /** @type {Array<(contactHits:import('./world.js').Player[])=>boolean>} */
   const encounters = [];
   if (combat && !caveMobs) {
@@ -487,17 +489,23 @@ export function createSimulation(definition, options = {}) {
           );
         }
         stepMining(world, sees);
+        const players = combat
+          ? [...actors.keys()].flatMap((id) => world.players[id] ?? [])
+          : [];
+        /** @type {import('./world.js').Player[]} */
+        const contactHits = [];
+        let combatChanged = false;
         if (combat) {
-          const players = [...actors.keys()].flatMap((id) =>
-            world.players[id] ?? []
-          );
-          // Both sides move before the host resolves this tick's strikes.
-          let changed = false;
-          /** @type {import('./world.js').Player[]} */
-          const contactHits = [];
-          for (const step of encounters) if (step(contactHits)) changed = true;
-          if (caveMobs?.(players, contactHits)) changed = true;
-          if (stepMelee(world, combatAudio, contactHits)) changed = true;
+          for (const step of encounters) {
+            if (step(contactHits)) combatChanged = true;
+          }
+          if (caveMobs?.(players, contactHits)) combatChanged = true;
+        }
+        recordSteps(world, (id) => actors.get(id)?.stamina.sprint ?? false);
+        if (combat) {
+          // Bats hear the movement from this tick, then move before melee impact.
+          if (caveBats?.(players)) combatChanged = true;
+          if (stepMelee(world, combatAudio, contactHits)) combatChanged = true;
           for (const player of players) {
             if (player.health !== 0) continue;
             const deathTick = player.hitTick ?? world.tick;
@@ -516,7 +524,6 @@ export function createSimulation(definition, options = {}) {
             state.visibility.sample = "";
             state.direction = { x: 0, y: 0 };
           }
-          if (changed) options.onCombatChange?.();
         }
         stepThrows(world);
         if (world.planeZ !== undefined) {
@@ -547,7 +554,7 @@ export function createSimulation(definition, options = {}) {
             views,
           );
         }
-        recordSteps(world, (id) => actors.get(id)?.stamina.sprint ?? false);
+        if (combatChanged) options.onCombatChange?.();
       }
     },
   };

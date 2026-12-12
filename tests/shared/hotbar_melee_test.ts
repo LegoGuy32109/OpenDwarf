@@ -128,6 +128,46 @@ test("action presses are discarded through the full recovery even after changing
   expect(swingEntries(sim.world)).toEqual([]);
 });
 
+test("spawn-room dummy takes repeated automatic hits and flashes without losing health", () => {
+  const sim = createSimulation(roomRecipe(), { combat: true, caveMobs: true });
+  const player = sim.join("dwarf");
+  const dummy = sim.world.players["training-dummy"];
+  const home = { x: 13, y: 17, z: 1 };
+  expect(dummy).toMatchObject(home);
+  Object.assign(player, { x: 14, y: 17 });
+  sim.enqueue(player.id, { type: "hotbar-select", slot: 0 });
+  sim.advanceTicks(25);
+  const firstHit = dummy.hitTick ?? 0;
+  expect(firstHit).toBeGreaterThan(0);
+  sim.advanceTicks(80);
+  expect(dummy.hitTick).toBeGreaterThan(firstHit);
+  expect(dummy).toMatchObject(home);
+  expect(dummy.health).toBeUndefined();
+  expect(sim.world.players[dummy.id]).toBe(dummy);
+});
+
+test("an amber crit animates the dummy's stun without knocking it back", () => {
+  const sim = createSimulation(roomRecipe(), { combat: true, caveMobs: true });
+  const player = sim.join("dwarf");
+  const dummy = sim.world.players["training-dummy"];
+  sim.enqueue(player.id, { type: "hotbar-select", slot: 0 });
+  sim.advanceTicks(11);
+  for (let elapsed = 0; elapsed < 11; elapsed++) {
+    if (elapsed % 4 === 0) {
+      sim.enqueue(player.id, { type: "sword-prepare" });
+    }
+    sim.advanceTicks();
+  }
+  Object.assign(player, { x: 14, y: 17 });
+  sim.enqueue(player.id, { type: "sword-release", octant: 4 });
+  sim.advanceTicks(1 + MELEE_WEAPONS["stone sword"].windup);
+  expect(player.critTick).toBe(sim.world.tick);
+  expect(dummy.hitTick).toBe(sim.world.tick);
+  expect(dummy.stunUntil).toBe(sim.world.tick + CRIT_STUN_TICKS);
+  expect(dummy).toMatchObject({ x: 13, y: 17, z: 1 });
+  expect(dummy.health).toBeUndefined();
+});
+
 test("a sword hits the edge of the damage box even when the movement box is out of reach", () => {
   const { sim, player, zombie, skeleton } = encounter();
   const windup = MELEE_WEAPONS["stone sword"].windup;

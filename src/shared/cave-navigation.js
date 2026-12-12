@@ -1,7 +1,12 @@
 // @ts-check
 import { centerTile, PLAYER_SIZE } from "./locomotion.js";
 import { isSolid } from "./world.js";
-import { tileKey } from "./visibility.js";
+import {
+  FOV_RADIUS,
+  hasLineOfSight,
+  tileKey,
+  visibilityPosition,
+} from "./visibility.js";
 
 /** @typedef {import('./world.js').World} World */
 /** @typedef {import('./world.js').Tile} Tile */
@@ -13,19 +18,21 @@ export function beyondSafeApproach(x, y) {
   return (x - 16) ** 2 + (y - 15) ** 2 >= 16 ** 2;
 }
 
-/** @param {World} world @param {Tile} at */
-function walkable(world, { x, y, z }) {
-  return beyondSafeApproach(x, y) && !isSolid(world, x, y, z) &&
-    isSolid(world, x, y, z - 1);
-}
-
 /**
  * Search cardinal steps in loaded, supported cave floor. Collision with
  * moving bodies is handled by locomotion.
  * @param {World} world @param {Tile} from @param {number} maxSteps
  * @param {number} budget @param {(node:Route)=>boolean} [done]
+ * @param {boolean} [throughApproach] Sound can travel through the safe approach.
  */
-export function caveRoutes(world, from, maxSteps, budget, done) {
+export function caveRoutes(
+  world,
+  from,
+  maxSteps,
+  budget,
+  done,
+  throughApproach = false,
+) {
   /** @type {Route[]} */
   const queue = [{ ...from, steps: 0, first: null }];
   const visited = new Set([tileKey(from.x, from.y, from.z)]);
@@ -40,11 +47,27 @@ export function caveRoutes(world, from, maxSteps, budget, done) {
       if (visited.has(key)) continue;
       visited.add(key);
       const at = { x, y, z };
-      if (!walkable(world, at)) continue;
+      if (
+        (!throughApproach && !beyondSafeApproach(x, y)) ||
+        isSolid(world, x, y, z) || !isSolid(world, x, y, z - 1)
+      ) continue;
       queue.push({ ...at, steps: node.steps + 1, first: node.first ?? at });
     }
   }
   return queue;
+}
+
+/** @param {World} world @param {Tile} at @param {import('./world.js').Player[]} players */
+export function hiddenCaveSpawn(world, at, players) {
+  return !players.some((player) => {
+    if (player.z !== at.z) return false;
+    const distance = Math.hypot(player.x - at.x, player.y - at.y);
+    return distance < 8 || (distance <= FOV_RADIUS &&
+      hasLineOfSight(world, visibilityPosition(player, world.tick), at));
+  }) && !Object.values(world.players).some((entity) =>
+    entity.health !== 0 && entity.z === at.z &&
+    Math.hypot(entity.x - at.x, entity.y - at.y) < 0.8
+  );
 }
 
 /** @param {World} world @param {Tile} from @param {Tile} to */

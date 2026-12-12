@@ -10,6 +10,77 @@ import { holdTicks, waitFor, waitTicks } from "./time.ts";
 import { ready, tapUi, uiCenter, uiRect } from "./ui.ts";
 import { facePlayer, openWorld, placePlayer, readWorld } from "./world.ts";
 
+test("the spawn-room dummy flashes when the ready sword hits it", async ({ page }) => {
+  await openWorld(page, "/?harness=1&combat=1&layout=room");
+  await ready(page);
+  await placePlayer(page, 14, 17, 1);
+  await page.keyboard.press("1");
+  await waitFor(
+    page,
+    () =>
+      readWorld(
+        page,
+        (w) => Boolean(w.scene.world.players["training-dummy"].hitTick),
+      ),
+  );
+  await evidenceShot(page, "spawn-training-dummy", false);
+  const dummy = await readWorld(
+    page,
+    (w) => w.scene.world.players["training-dummy"],
+  );
+  expect(dummy).toMatchObject({ x: 13, y: 17, role: "training-dummy" });
+  expect(dummy.health).toBeUndefined();
+});
+
+test("a cave bat flees when it hears sprinting", async ({ page }) => {
+  await openWorld(page, "/?harness=1&combat=1&cave-mobs=1&layout=room");
+  await ready(page);
+  await placePlayer(page, 36, 12, 1);
+  await waitFor(
+    page,
+    () =>
+      readWorld(
+        page,
+        (w) =>
+          Object.values(w.scene.world.players).some((p) => p.monster === "bat"),
+      ),
+  );
+  const batId = await readWorld(page, (w) => {
+    const bat = Object.values(w.scene.world.players).find((p) =>
+      p.monster === "bat"
+    )!;
+    const { x, y, z } = bat;
+    w.edit({
+      tiles: [{
+        material: w.materials.OPEN,
+        bounds: {
+          minX: Math.floor(x) - 2,
+          maxX: Math.ceil(x) + 6,
+          minY: Math.floor(y) - 3,
+          maxY: Math.ceil(y) + 3,
+          minZ: z,
+          maxZ: z,
+        },
+      }],
+      players: [{ id: w.scene.localId, at: { x, y: y + 1, z } }],
+    });
+    return bat.id;
+  });
+  await page.keyboard.down("ShiftLeft");
+  await page.keyboard.down("d");
+  try {
+    await waitFor(page, () =>
+      readWorld(page, (w, id) => {
+        const bat = w.scene.world.players[id];
+        return Math.hypot(bat.vx ?? 0, bat.vy ?? 0) > 2;
+      }, batId));
+    await evidenceShot(page, "cave-bat-fleeing", false);
+  } finally {
+    await page.keyboard.up("d");
+    await page.keyboard.up("ShiftLeft");
+  }
+});
+
 test("number keys swap through a gray fill and the ready sword attacks while standing still", async ({ page }) => {
   await openWorld(page, "/?harness=1&combat=1");
   await ready(page);

@@ -1178,18 +1178,26 @@ export async function createRenderer(canvas, options = {}) {
       const facingLeft = swing && swing.octant !== 2 && swing.octant !== 6
         ? swing.octant > 2 && swing.octant < 6
         : player.facingLeft;
+      const spriteFrame = player.role === "training-dummy"
+        ? 4
+        : player.monster === "bat"
+        ? 3
+        : player.monster === "spider"
+        ? 2
+        : player.monster === "skeleton"
+        ? 1
+        : 0;
+      const usesMonsterSheet = Boolean(player.monster) ||
+        player.role === "training-dummy";
+      const frameHeight = usesMonsterSheet ? 1 / 5 : 1;
       const uv = /** @type {[number,number,number,number]} */ ([
         facingLeft ? 1 : 0,
-        player.monster === "spider"
-          ? 2 / 3
-          : player.monster === "skeleton"
-          ? 1 / 3
-          : 0,
+        spriteFrame * frameHeight,
         facingLeft ? -1 : 1,
-        player.monster ? 1 / 3 : 1,
+        frameHeight,
       ]);
       const tick = scene.world.tick + alpha;
-      const sprite = player.monster ? textures.monsters : textures.sprite;
+      const sprite = usesMonsterSheet ? textures.monsters : textures.sprite;
       if (player.health === 0) {
         const elapsed = Math.max(0, tick - (player.hitTick ?? tick));
         const fade = visible * Math.max(0, 1 - elapsed / DEATH_FADE_TICKS);
@@ -1247,7 +1255,7 @@ export async function createRenderer(canvas, options = {}) {
       if (recovery < 1) {
         const drained = Math.floor(recovery * 16) / 16;
         quad(
-          player.monster ? textures.monsterRecovery : textures.recovery,
+          usesMonsterSheet ? textures.monsterRecovery : textures.recovery,
           false,
           x,
           y + TILE * drained,

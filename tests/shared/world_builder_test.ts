@@ -284,7 +284,10 @@ test("built-in recipes preserve terrain and build Ulgar as an NPC", () => {
     { name: "Ulgar", npc: true, role: "trader", free: true },
   );
   assertEquals({ x: ulgar.x, y: ulgar.y, z: ulgar.z }, { x: 16, y: 12, z: 1 });
-  assertEquals(Object.keys(room.world.players), ["npc-ulgar"]);
+  assertEquals(Object.keys(room.world.players), [
+    "npc-ulgar",
+    "training-dummy",
+  ]);
   assertEquals(readTile(room.world, 16, 15, 1), OPEN);
   const test = buildWorld(authoredRecipe());
   assertEquals(Object.keys(test.world.players), []);
@@ -292,6 +295,10 @@ test("built-in recipes preserve terrain and build Ulgar as an NPC", () => {
   assertEquals(
     encodeWorld(room.world).players["npc-ulgar"].role,
     "trader",
+  );
+  assertEquals(
+    encodeWorld(room.world).players["training-dummy"].role,
+    "training-dummy",
   );
 });
 test("Ulgar blocks movement: a move onto its tile is refused as occupied", () => {
