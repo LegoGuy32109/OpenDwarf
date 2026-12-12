@@ -44,6 +44,7 @@ export function createSpiderLunge(world, spider, canEnter) {
       chargeStart = world.tick;
       spider.crouching = true;
       stop();
+      recordEntitySound(world, spider, ["spider-charge"]);
     },
     cancel,
     /** @param {number} octant */
@@ -55,6 +56,7 @@ export function createSpiderLunge(world, spider, canEnter) {
       dx = Math.cos(angle);
       dy = Math.sin(angle);
       if (octant !== 2 && octant !== 6) spider.facingLeft = dx < 0;
+      recordEntitySound(world, spider, ["spider-lunge"]);
     },
     step() {
       if (remaining <= 0) return;

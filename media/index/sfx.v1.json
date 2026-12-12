@@ -1001,11 +1001,11 @@
     },
     {
       "key": "sfx/combat/spider/step1.ogg",
-      "hash": "7715200964ee",
+      "hash": "65a4fb02cb0b",
       "tags": [
         "spider-step"
       ],
-      "note": "User-supplied Minecraft modpack sample (Spider_step1.ogg), used with permission. Trimmed to 140 ms, filtered and reduced by 8 dB."
+      "note": "User-supplied Minecraft modpack sample (Spider_step1.ogg), used with permission. Trimmed to 140 ms, filtered and reduced by 2 dB."
     },
     {
       "key": "sfx/combat/spider/idle2.ogg",
@@ -1017,43 +1017,43 @@
     },
     {
       "key": "sfx/combat/spider/step2.ogg",
-      "hash": "d6d4d301709a",
+      "hash": "076f3fde5ece",
       "tags": [
         "spider-step"
       ],
-      "note": "User-supplied Minecraft modpack sample (Spider_step2.ogg), used with permission. Trimmed to 140 ms, filtered and reduced by 8 dB."
+      "note": "User-supplied Minecraft modpack sample (Spider_step2.ogg), used with permission. Trimmed to 140 ms, filtered and reduced by 2 dB."
     },
     {
-      "key": "sfx/combat/spider/idle3.ogg",
+      "key": "sfx/combat/spider/lunge.ogg",
       "hash": "174ef55134e7",
       "tags": [
-        "spider-ambient"
+        "spider-lunge"
       ],
       "note": "User-supplied Minecraft modpack sample (Spider_idle3.ogg), used with permission."
     },
     {
       "key": "sfx/combat/spider/step3.ogg",
-      "hash": "a292ccebd85b",
+      "hash": "b0368ce48a9c",
       "tags": [
         "spider-step"
       ],
-      "note": "User-supplied Minecraft modpack sample (Spider_step3.ogg), used with permission. Trimmed to 140 ms, filtered and reduced by 8 dB."
+      "note": "User-supplied Minecraft modpack sample (Spider_step3.ogg), used with permission. Trimmed to 140 ms, filtered and reduced by 2 dB."
     },
     {
-      "key": "sfx/combat/spider/idle4.ogg",
+      "key": "sfx/combat/spider/charge.ogg",
       "hash": "1b4ceac27dd7",
       "tags": [
-        "spider-ambient"
+        "spider-charge"
       ],
       "note": "User-supplied Minecraft modpack sample (Spider_idle4.ogg), used with permission."
     },
     {
       "key": "sfx/combat/spider/step4.ogg",
-      "hash": "88aac14f4c5c",
+      "hash": "6bc14209a5dc",
       "tags": [
         "spider-step"
       ],
-      "note": "User-supplied Minecraft modpack sample (Spider_step4.ogg), used with permission. Trimmed to 140 ms, filtered and reduced by 8 dB."
+      "note": "User-supplied Minecraft modpack sample (Spider_step4.ogg), used with permission. Trimmed to 140 ms, filtered and reduced by 2 dB."
     }
   ]
 }

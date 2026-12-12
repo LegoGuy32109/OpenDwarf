@@ -106,13 +106,17 @@ test("the encounter spider charges publicly, bites once and enters recovery", ()
   expect(
     drainSounds(sim.world).filter((event) => event.source === spider.id)
       .map((event) => event.tags),
-  ).toEqual([["spider-ambient"]]);
+  ).toEqual([["spider-ambient"], ["spider-charge"]]);
   const { x, y } = spider;
   sim.advanceTicks(3);
   expect(spider).toMatchObject({ x, y, crouching: true });
   expect(player.health).toBe(6);
   sim.advanceTicks(4);
   expect(spider.crouching).toBeUndefined();
+  expect(
+    drainSounds(sim.world).filter((event) => event.source === spider.id)
+      .map((event) => event.tags),
+  ).toEqual([["spider-lunge"]]);
   expect(player.health).toBe(5);
   expect(spider.spiderRecoveryUntil).toBeGreaterThan(sim.world.tick);
 });

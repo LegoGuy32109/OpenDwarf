@@ -294,8 +294,9 @@ The third opening, south at x=36, leads into the spider arena. The spider has
 clear. It walks at 4 ft/s and pursues by sprinting at 8 ft/s while it has
 stamina.
 
-Spiders use their own short, quiet footstep samples. They call on spotting
-a player and occasionally while idle, and play a death cue when defeated.
+Spiders use short footstep samples. They call on spotting a player and
+occasionally while idle, play distinct cues at the start of a charge and
+the release of a lunge, and play a death cue when defeated.
 
 The spider stops to charge. The dark overlay switches on at a fixed opacity
 and stays there until it releases or cancels. Guests receive only the crouch
