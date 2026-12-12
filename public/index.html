@@ -33,7 +33,9 @@
     #boot-log { list-style: none; padding: 0; margin: 0; color: #9d9a90; }
     #boot-log li, #boot-current { margin: 0 0 8px; }
     #boot-current { color: #f0e6d2; display: flex; align-items: baseline; gap: .5ch; }
-    .boot-spinner { display: none; flex: 0 0 1ch; text-align: center; color: #e0b45a; }
+    .boot-spinner { display: none; flex: 0 0 1ch; text-align: center; color: #e0b45a;
+      /* The Braille font sits higher than the bitmap letterforms. */
+      transform: translateY(.3em); }
     html[data-boot-stage]:not([data-boot-stage="failed"]) .boot-spinner { display: inline-block; }
     .boot-spinner::before { content: "⠋"; animation: boot-spin 1s steps(1, end) infinite; }
     @keyframes boot-spin {
