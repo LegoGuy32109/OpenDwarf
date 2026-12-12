@@ -69,6 +69,79 @@ test("keyboard stone taps place once and focus changes cancel aim", async ({ pag
   await evidenceShot(page, "simple-keyboard-tap-with-stone");
 });
 
+test("the blocked placement square draws over an overlapping shopkeeper sprite", async ({ page }) => {
+  await openWorld(page, "/?harness=1&layout=room");
+  await ready(page);
+  await placePlayer(page, 15, 12, 1);
+  await placePlayer(page, 16.45, 12.45, 1, "npc-ulgar");
+  await equip(page, "stone");
+  await page.keyboard.down("l");
+  await waitFor(
+    page,
+    () =>
+      readWorld(
+        page,
+        (w) =>
+          w.scene.tileAimMarker === true && w.scene.tileAim?.x === 16 &&
+          w.scene.tileAim.y === 12,
+      ),
+  );
+  expect(await readWorld(page, (w) => w.cursor()?.preview)).not.toBe("place");
+  await evidenceShot(page, "placement-marker-over-shopkeeper");
+  const overlap = await readWorld(page, async (w) => {
+    const { createRenderer } = await import("../../src/client/render.js");
+    const canvas = document.createElement("canvas");
+    canvas.style.cssText = "position:fixed;width:320px;height:240px;opacity:0";
+    document.body.append(canvas);
+    const renderer = await createRenderer(canvas);
+    await renderer.ready;
+    const gl = canvas.getContext("webgl2")!;
+    const scene = {
+      ...w.scene,
+      camera: { x: 16.5 * 64, y: 12.5 * 64 },
+      ui: undefined,
+      zoom: 1,
+    };
+    const capture = (options: typeof scene) => {
+      renderer.render(options, 0);
+      const pixels = new Uint8Array(64 * 64 * 4);
+      gl.readPixels(
+        canvas.width / 2 - 32,
+        canvas.height / 2 - 32,
+        64,
+        64,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        pixels,
+      );
+      return pixels;
+    };
+    const withMarker = capture(scene);
+    const withoutMarker = capture({ ...scene, tileAimMarker: false });
+    const players = { ...scene.world.players };
+    delete players["npc-ulgar"];
+    const floor = capture({
+      ...scene,
+      tileAimMarker: false,
+      world: { ...scene.world, players },
+    });
+    canvas.remove();
+    let count = 0;
+    for (let i = 0; i < floor.length; i += 4) {
+      const sprite = Math.abs(withoutMarker[i] - floor[i]) +
+        Math.abs(withoutMarker[i + 1] - floor[i + 1]) +
+        Math.abs(withoutMarker[i + 2] - floor[i + 2]);
+      const marker = Math.abs(withMarker[i] - withoutMarker[i]) +
+        Math.abs(withMarker[i + 1] - withoutMarker[i + 1]) +
+        Math.abs(withMarker[i + 2] - withoutMarker[i + 2]);
+      if (sprite > 20 && marker > 20) count++;
+    }
+    return count;
+  });
+  expect(overlap).toBeGreaterThan(0);
+  await page.keyboard.up("l");
+});
+
 test("keyboard aim is temporary, independent of walking, and cancels at neutral", async ({ page }) => {
   await setup(page);
   await equip(page, "coin");

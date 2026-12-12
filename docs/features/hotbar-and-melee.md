@@ -119,6 +119,8 @@ the initial preparation and release. Aim stays on the last selected octant
 through neutral input, and a manual release during recovery starts no new
 swing. Movement remains available, with the arc anchored to the player's
 position on the hit tick.
+While a direction is held, the aim circle stays above sprites after release.
+The recovery or stun overlay drains down the circle along with the sprite.
 
 Press F2 to replace the progress circle with the aiming arc and show cyan
 movement boxes, purple damage boxes, and wind-up arcs.

@@ -3,6 +3,8 @@
 With stone equipped, IJKL shows the grid-snapped square and previews the
 block at 50% opacity on an eligible tile. Press Space to place one stone
 at that target. A neutral press uses the facing tile.
+The square draws over sprites, including the player. It stays visible at
+reduced opacity on occupied tiles.
 On touch, hold and drag the action control to see the square and preview.
 Lift to place one stone. Returning an aimed drag to center cancels placement.
 An NPC or pickup interaction can consume the initial press.

@@ -213,11 +213,12 @@ function cancelMovementMining(ctx) {
 /** @param {Context} ctx */
 function updateIdleAim(ctx) {
   const { scene } = ctx;
+  const player = scene.world.players[scene.localId];
   scene.tileAim = null;
   scene.tileAimMarker = false;
   if (
     scene.chatOpen || openLevel(ctx) !== null || scene.viewMode !== "entity" ||
-    !scene.world.players[scene.localId] ||
+    !player || player.health === 0 ||
     displayedSwitch(ctx)
   ) {
     updateAimLease(ctx, false);
@@ -228,15 +229,11 @@ function updateIdleAim(ctx) {
   const aim = idleAimDirection(ctx);
   const preview = Boolean(aim.x || aim.y);
   updateAimLease(ctx, capabilities.melee && preview);
-  if (attackLocked(ctx)) {
-    scene.swordAim = null;
-    return;
-  }
   if (!capabilities.melee) {
     scene.swordAim = null;
     if (
       (capabilities.mine || capabilities.place) && preview &&
-      !ctx.confirmKeyHeld
+      !ctx.confirmKeyHeld && !attackLocked(ctx)
     ) {
       scene.tileAim = targetOf(ctx, aim);
       scene.tileAimMarker = true;
@@ -414,7 +411,7 @@ export function releaseAction(ctx, source) {
       type: "sword-release",
       octant: ctx.scene.swordAim?.octant ?? null,
     });
-    ctx.scene.swordAim = null;
+    updateIdleAim(ctx);
   } else if (capabilities.place && tile) placeAt(ctx, tile);
   else if (release.result === "throw" && capabilities.throwable) {
     sendAction(ctx, {

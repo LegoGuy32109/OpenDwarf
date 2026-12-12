@@ -1055,40 +1055,37 @@ export async function createRenderer(canvas, options = {}) {
   }
 
   /** @param {Frame} frame */
-  function drawTileAim({ scene }) {
-    if (!scene.tileAim) return;
+  function visibleTileAim({ scene }) {
+    if (!scene.tileAim) return null;
     const cursor = localCursor(scene);
-    if (!cursor) return;
+    if (!cursor) return null;
     const { x, y, z } = cursor.tile;
     if (
       z !== scene.viewZ ||
       tileVisibility(scene.visibility, x, y, z) !== "visible"
-    ) return;
+    ) return null;
     const pickaxe = hasItemTag(cursor.held, "mineable-tool");
     const square = scene.tileAimMarker &&
       (!pickaxe || miningTicks(readTile(scene.world, x, y, z)) === null);
-    if (cursor.preview === "place") {
-      const planar = scene.world.planeZ !== undefined;
-      const surface = { z, depth: 0, seen: "visible", material: STONE };
-      quad(
-        planar ? textures.terrain : textures.floor,
-        false,
-        x * TILE,
-        y * TILE,
-        TILE,
-        TILE,
-        planar ? terrainUv(surface, x, y) : FLOOR_UV,
-        [1, 1, 1, 0.5],
-      );
-    }
-    if (square) {
-      quad(textures.progressSquare, false, x * TILE, y * TILE, TILE, TILE, [
-        0,
-        0,
-        1,
-        1,
-      ], [1, 1, 1, pickaxe || cursor.preview === "place" ? 0.8 : 0.35]);
-    }
+    const place = cursor.preview === "place";
+    const opacity = pickaxe || place ? 0.8 : 0.35;
+    return { x, y, z, place, opacity: square ? opacity : 0 };
+  }
+
+  /** @param {Frame} frame @param {NonNullable<ReturnType<typeof visibleTileAim>>} aim */
+  function drawPlacementPreview({ scene }, { x, y, z }) {
+    const planar = scene.world.planeZ !== undefined;
+    const surface = { z, depth: 0, seen: "visible", material: STONE };
+    quad(
+      planar ? textures.terrain : textures.floor,
+      false,
+      x * TILE,
+      y * TILE,
+      TILE,
+      TILE,
+      planar ? terrainUv(surface, x, y) : FLOOR_UV,
+      [1, 1, 1, 0.5],
+    );
   }
 
   /** @param {Frame} frame */
@@ -1167,6 +1164,8 @@ export async function createRenderer(canvas, options = {}) {
     );
     /** @type {Map<string,number>} */
     const opacity = new Map();
+    /** @type {{x:number,y:number,visible:number,recovery:number}|null} */
+    let swordAim = null;
     for (const { player, pos, opacity: sightOpacity } of players) {
       const visible = spriteOpacity(scene, player, pos, sightOpacity, alpha);
       opacity.set(player.id, visible);
@@ -1253,16 +1252,13 @@ export async function createRenderer(canvas, options = {}) {
         ? 0
         : Math.min(stunRecovery, swingRecovery, spiderRecovery);
       if (recovery < 1) {
-        const drained = Math.floor(recovery * 16) / 16;
-        quad(
+        drawRecoveryMask(
           usesMonsterSheet ? textures.monsterRecovery : textures.recovery,
-          false,
           x,
-          y + TILE * drained,
-          TILE,
-          TILE * (1 - drained),
-          [uv[0], uv[1] + uv[3] * drained, uv[2], uv[3] * (1 - drained)],
-          [...RECOVERY_TINT, visible * 0.55],
+          y,
+          uv,
+          recovery,
+          visible,
         );
       }
       if (swing) {
@@ -1276,8 +1272,8 @@ export async function createRenderer(canvas, options = {}) {
       }
       if (player.id === scene.localId) {
         const kind = scene.heldFeed ?? heldItem(player);
-        if (MELEE_WEAPONS[kind]) {
-          drawSwordAim(frame, x, y, visible);
+        if (MELEE_WEAPONS[kind] && scene.swordAim?.preview) {
+          swordAim = { x, y, visible, recovery };
         } else if (hasItemTag(kind, "throwable")) {
           for (const marker of directionMarkers(scene, player)) {
             const octant = swingOctant(marker.x, marker.y);
@@ -1298,16 +1294,32 @@ export async function createRenderer(canvas, options = {}) {
         }
       }
     }
+    if (swordAim) drawSwordAim(frame, swordAim);
     flush();
     return { players, opacity };
   }
 
-  /** @param {Frame} frame @param {number} x @param {number} y @param {number} opacity */
-  function drawSwordAim(frame, x, y, opacity) {
+  /** @param {WebGLTexture} mask @param {number} x @param {number} y @param {[number,number,number,number]} uv @param {number} recovery @param {number} opacity */
+  function drawRecoveryMask(mask, x, y, uv, recovery, opacity) {
+    const drained = Math.floor(recovery * 16) / 16;
+    quad(
+      mask,
+      false,
+      x,
+      y + TILE * drained,
+      TILE,
+      TILE * (1 - drained),
+      [uv[0], uv[1] + uv[3] * drained, uv[2], uv[3] * (1 - drained)],
+      [...RECOVERY_TINT, opacity * 0.55],
+    );
+  }
+
+  /** @param {Frame} frame @param {{x:number,y:number,visible:number,recovery:number}} anchor */
+  function drawSwordAim(frame, { x, y, visible, recovery }) {
     const { scene, snap, cameraX, cameraY, width, height } = frame;
     const aim = scene.swordAim;
     if (scene.showHitboxes || !aim?.preview) return;
-    const elapsed = aim.startTick === null
+    const elapsed = aim.startTick === null || recovery < 1
       ? 0
       : scene.world.tick - aim.startTick;
     const index = Math.min(
@@ -1315,18 +1327,36 @@ export async function createRenderer(canvas, options = {}) {
       Math.floor(elapsed / MELEE_CHARGE_FRAME_TICKS),
     );
     const angle = aim.octant * Math.PI / 4;
+    const left = snap(x + Math.cos(angle) * SWORD_AIM_OFFSET, cameraX, width);
+    const top = snap(y + Math.sin(angle) * SWORD_AIM_OFFSET, cameraY, height);
+    const uv = /** @type {[number,number,number,number]} */ ([
+      index / MELEE_CHARGE_FRAMES,
+      0,
+      1 / MELEE_CHARGE_FRAMES,
+      1,
+    ]);
     quad(
       textures.progressCircle,
       false,
-      snap(x + Math.cos(angle) * SWORD_AIM_OFFSET, cameraX, width),
-      snap(y + Math.sin(angle) * SWORD_AIM_OFFSET, cameraY, height),
+      left,
+      top,
       TILE,
       TILE,
-      [index / MELEE_CHARGE_FRAMES, 0, 1 / MELEE_CHARGE_FRAMES, 1],
+      uv,
       timedMeleeRelease(elapsed)
-        ? [...TIMED_SWING_TINT, opacity * 0.5]
-        : [1, 1, 1, opacity * 0.5],
+        ? [...TIMED_SWING_TINT, visible * 0.5]
+        : [1, 1, 1, visible * 0.5],
     );
+    if (recovery < 1) {
+      drawRecoveryMask(
+        textures.progressCircle,
+        left,
+        top,
+        uv,
+        recovery,
+        visible * 0.6,
+      );
+    }
   }
 
   /** @param {WorldFrame} frame */
@@ -1873,9 +1903,22 @@ export async function createRenderer(canvas, options = {}) {
     gl.uniform1f(locationZoom, zoom);
     drawTerrain(frame);
     drawMining(frame);
-    drawTileAim(frame);
+    const tileAim = visibleTileAim(frame);
+    if (tileAim?.place) drawPlacementPreview(frame, tileAim);
     const drops = drawDrops(frame);
     const entities = drawSprites(frame);
+    if (tileAim?.opacity) {
+      quad(
+        textures.progressSquare,
+        false,
+        tileAim.x * TILE,
+        tileAim.y * TILE,
+        TILE,
+        TILE,
+        [0, 0, 1, 1],
+        [1, 1, 1, tileAim.opacity],
+      );
+    }
     const worldFrame = { ...frame, ...drops, ...entities };
     drawPickup(frame);
     drawItemCounts(worldFrame);

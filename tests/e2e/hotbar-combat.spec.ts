@@ -356,7 +356,7 @@ test("a guest sees another guest swing even when their clocks drift", async ({ p
   await evidenceShot(observer, "peer-sword-swing", false);
 });
 
-test("the action key stays disarmed in recovery and works on a fresh press afterward", async ({ page }) => {
+test("held aim remains visible in recovery and a fresh press charges again afterward", async ({ page }) => {
   await openWorld(page, "/?harness=1&combat=1");
   await ready(page);
   await page.keyboard.press("1");
@@ -368,6 +368,7 @@ test("the action key stays disarmed in recovery and works on a fresh press after
         (w) => w.ui.layout().byId.get("icon:held")?.item === "stone sword",
       ),
   );
+  await page.keyboard.down("l");
   await page.keyboard.press("Space");
   const swing = () =>
     readWorld(
@@ -378,15 +379,38 @@ test("the action key stays disarmed in recovery and works on a fresh press after
   const recovery = swingRecoveryStart((await swing())!);
   await waitFor(
     page,
-    () => readWorld(page, (w, tick) => w.scene.world.tick >= tick, recovery),
+    () =>
+      readWorld(
+        page,
+        (w, tick) =>
+          w.scene.world.tick >= tick && w.scene.swordAim?.preview === true &&
+          w.scene.swordAim.octant === 0 && w.scene.swordAim.startTick === null,
+        recovery,
+      ),
   );
   await page.keyboard.down("Space");
   expect(await readWorld(page, (w) => w.scene.actionGesture?.down)).toBe(false);
+  await evidenceShot(page, "sword-aim-recovery", false);
   await waitFor(page, async () => !await swing());
   expect(await readWorld(page, (w) => w.scene.actionGesture?.down)).toBe(false);
   await page.keyboard.up("Space");
-  await page.keyboard.press("Space");
+  await page.keyboard.down("Space");
+  await waitFor(
+    page,
+    () =>
+      readWorld(
+        page,
+        (w) =>
+          w.scene.swordAim?.octant === 0 && w.scene.swordAim?.startTick != null,
+      ),
+  );
+  await page.keyboard.up("Space");
   await waitFor(page, async () => Boolean(await swing()));
+  await page.keyboard.up("l");
+  await waitFor(
+    page,
+    () => readWorld(page, (w) => w.scene.swordAim?.preview === false),
+  );
 });
 
 test("a guest sees the skeleton move while swinging and receives host-owned damage", async ({ page: host, context }) => {
