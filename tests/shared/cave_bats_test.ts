@@ -61,7 +61,7 @@ test("bats stay still behind a sealed wall and sprint if sound reaches them arou
   }
 });
 
-test("a bat perches out of sight and takes off again on the next audible noise", () => {
+test("breaking line of sight keeps the bat in flight until the timer ends", () => {
   const { world, bat, act } = passage(true);
   addPlayer(world, "dwarf", { x: 42, y: 9, z: 1 });
   function step() {
@@ -81,26 +81,27 @@ test("a bat perches out of sight and takes off again on the next audible noise",
   });
   act();
   for (let i = 0; i < 40; i++) step();
-  expect(bat.x).toBeLessThan(39);
+  expect(cues()).toContain("bat-chirp");
+  for (let i = 0; i < 125; i++) step();
   expect(bat.vx).toBe(0);
-  expect(cues()).toEqual(["bat-takeoff", "bat-flap"]);
+  expect(bat.vy).toBe(0);
+  cues();
   const perch = bat.x;
   for (let i = 0; i < 20; i++) step();
   expect(bat.x).toBe(perch);
   expect(cues()).toEqual([]);
   recordSound(world, {
-    x: 40,
-    y: 9,
+    x: Math.round(bat.x),
+    y: Math.round(bat.y),
     z: 1,
     source: "dwarf",
     tags: ["step", "walk"],
   });
   act();
-  expect(bat.x).toBeLessThan(perch);
   expect(cues()).toEqual(["bat-takeoff"]);
 });
 
-function flightRoom(wide: boolean) {
+function flightRoom(layout: "wide" | "corridor" | "cage") {
   const { world } = worldBuilder().planar().base(STONE).bounds({
     minX: 32,
     maxX: 79,
@@ -109,8 +110,9 @@ function flightRoom(wide: boolean) {
     minZ: 0,
     maxZ: 7,
   }).build();
-  for (let y = wide ? 2 : 9; y <= (wide ? 14 : 9); y++) {
-    for (let x = 33; x <= (wide ? 75 : 40); x++) {
+  const yRadius = layout === "wide" ? 5 : layout === "cage" ? 2 : 0;
+  for (let y = 9 - yRadius; y <= 9 + yRadius; y++) {
+    for (let x = 33; x <= (layout === "wide" ? 75 : 40); x++) {
       writeTile(world, x, y, 1, OPEN);
     }
   }
@@ -122,7 +124,7 @@ function flightRoom(wide: boolean) {
 
 test("walking and sprinting footsteps set the same escape distance", () => {
   for (const gait of ["walk", "run"]) {
-    const { world, bat, act } = flightRoom(true);
+    const { world, bat, act } = flightRoom("wide");
     recordSound(world, {
       x: 34,
       y: 9,
@@ -142,7 +144,7 @@ test("walking and sprinting footsteps set the same escape distance", () => {
 
 test("a visible bat reverses at the wall and keeps flying longer after louder noise", () => {
   for (const gait of ["walk", "run"]) {
-    const { world, bat, act } = flightRoom(false);
+    const { world, bat, act } = flightRoom("corridor");
     recordSound(world, {
       x: 34,
       y: 9,
@@ -170,6 +172,45 @@ test("a visible bat reverses at the wall and keeps flying longer after louder no
     expect(bat.vx).toBe(0);
   }
 });
+
+test.each(["wall", "repeat sound"])(
+  "a bat in a cage changes axis on a %s",
+  (trigger) => {
+    const { world, bat, act } = flightRoom("cage");
+    function startle() {
+      recordSound(world, {
+        x: 34,
+        y: 9,
+        z: 1,
+        source: "dwarf",
+        tags: ["step", "run"],
+      });
+    }
+    startle();
+    act();
+    for (let i = 1; i <= 11; i++) {
+      advanceTicks(world);
+      if (i === 11 && trigger === "repeat sound") startle();
+      act();
+    }
+    expect(bat.x).toBeLessThan(39);
+    if (trigger === "repeat sound") {
+      expect(Math.abs(bat.vy ?? 0)).toBeGreaterThan(1);
+    } else {
+      expect(bat.y).toBe(9);
+      let changedAxis = false;
+      for (let i = 0; i < 24; i++) {
+        advanceTicks(world);
+        act();
+        changedAxis ||= Math.abs(bat.vy ?? 0) > 1;
+      }
+      expect(changedAxis).toBe(true);
+    }
+    expect(
+      drainSounds(world).filter((sound) => sound.tags[0] === "bat-takeoff"),
+    ).toHaveLength(1);
+  },
+);
 
 test("a bat spawns independently of the hostile pack beyond the spawn approach", () => {
   const sim = createSimulation(roomRecipe(), {
