@@ -12,15 +12,15 @@ import {
   speedTilesPerSecond,
 } from "./locomotion.js";
 import { DEATH_FADE_TICKS } from "./melee.js";
-import { soundsThisTick } from "./sound.js";
+import { recordEntitySound, soundsThisTick } from "./sound.js";
 import {
   createStamina,
   setSprint,
   SPRINT_SECONDS,
   stepStamina,
 } from "./stamina.js";
-import { tileKey } from "./visibility.js";
-import { addPlayer, removePlayer, TICK_MS } from "./world.js";
+import { FOV_RADIUS, hasLineOfSight, tileKey } from "./visibility.js";
+import { addPlayer, isSolid, removePlayer, TICK_MS } from "./world.js";
 
 /** @typedef {import('./world.js').World} World */
 /** @typedef {import('./world.js').Tile} Tile */
@@ -31,8 +31,13 @@ const REPLAN_TICKS = 500 / TICK_MS;
 const WALK_SPEED = speedTilesPerSecond() / 6;
 const FLIGHT_SPEED = speedTilesPerSecond(true) * 2;
 const HEARING_LIMIT = 12;
-// Enough entries for a full open diamond at the hearing limit.
-const HEARING_BUDGET = 1 + 2 * HEARING_LIMIT * (HEARING_LIMIT + 1);
+const ESCAPE_DISTANCE = 24;
+const CARDINALS = [
+  { x: 1, y: 0 },
+  { x: 0, y: 1 },
+  { x: -1, y: 0 },
+  { x: 0, y: -1 },
+];
 
 /** @param {Tile} a @param {Tile} b */
 function gap(a, b) {
@@ -47,6 +52,11 @@ function tile(at) {
 /** @param {Tile} at */
 function key(at) {
   return tileKey(at.x, at.y, at.z);
+}
+
+/** @param {number} radius */
+function routeBudget(radius) {
+  return 1 + 2 * radius * (radius + 1);
 }
 
 /** @param {string[]} tags */
@@ -67,7 +77,14 @@ function heardNoise(world, bat) {
   });
   if (!noises.length) return null;
   const steps = new Map(
-    caveRoutes(world, tile(bat), HEARING_LIMIT, HEARING_BUDGET, undefined, true)
+    caveRoutes(
+      world,
+      tile(bat),
+      HEARING_LIMIT,
+      routeBudget(HEARING_LIMIT),
+      undefined,
+      true,
+    )
       .map((node) => [key(node), node.steps]),
   );
   let strength = -1;
@@ -81,22 +98,72 @@ function heardNoise(world, bat) {
   return loudest;
 }
 
-/** @param {World} world @param {Tile} from @param {{at:Tile,range:number}} noise */
-function refuge(world, from, { at, range }) {
-  const sound = new Map(
-    caveRoutes(world, at, range, HEARING_BUDGET, undefined, true)
+/** @param {World} world @param {Tile} source */
+function escapeDistances(world, source) {
+  return new Map(
+    caveRoutes(
+      world,
+      source,
+      ESCAPE_DISTANCE,
+      routeBudget(ESCAPE_DISTANCE),
+      undefined,
+      true,
+    )
       .map((node) => [key(node), node.steps]),
   );
-  let distance = sound.get(key(from)) ?? Infinity;
-  let best = null;
-  for (const node of caveRoutes(world, from, HEARING_LIMIT, HEARING_BUDGET)) {
-    const steps = sound.get(key(node)) ?? Infinity;
-    if (steps <= distance) continue;
-    distance = steps;
-    best = node;
-    if (steps === Infinity) break;
+}
+
+/** @param {World} world @param {Tile} from @param {Map<string,number>} distances */
+function escapeGoal(world, from, distances) {
+  /** @type {Tile|null} */
+  let goal = null;
+  caveRoutes(
+    world,
+    from,
+    ESCAPE_DISTANCE,
+    routeBudget(ESCAPE_DISTANCE),
+    (at) => {
+      if (!at.steps || (distances.get(key(at)) ?? Infinity) < ESCAPE_DISTANCE) {
+        return false;
+      }
+      goal = at;
+      return true;
+    },
+  );
+  return goal;
+}
+
+/** @param {World} world @param {Tile} from @param {Map<string,number>} distances @param {{x:number,y:number}|null} avoid */
+function bounceDirection(world, from, distances, avoid) {
+  let heading = null;
+  let best = -1;
+  for (const direction of CARDINALS) {
+    const at = { x: from.x + direction.x, y: from.y + direction.y, z: from.z };
+    if (
+      direction === avoid || !beyondSafeApproach(at.x, at.y) ||
+      isSolid(world, at.x, at.y, at.z)
+    ) continue;
+    const distance = distances.get(key(at)) ?? Infinity;
+    if (distance <= best) continue;
+    best = distance;
+    heading = direction;
   }
-  return best;
+  return heading;
+}
+
+/** @param {World} world @param {Player} bat */
+function canPerch(world, bat, reachedDistance = false) {
+  const at = tile(bat);
+  const observers = Object.values(world.players).filter((entity) =>
+    entity !== bat && entity.health !== 0 && entity.z === at.z &&
+    (!entity.npc || (entity.monster && entity.monster !== "bat")) &&
+    gap(entity, at) <= FOV_RADIUS
+  );
+  if (observers.length) {
+    return !observers.some((entity) => hasLineOfSight(world, tile(entity), at));
+  }
+  return reachedDistance ||
+    CARDINALS.some(({ x, y }) => isSolid(world, at.x + x, at.y + y, at.z));
 }
 
 /** @param {World} world @param {Player} bat @param {()=>number} random */
@@ -104,46 +171,102 @@ export function createBatAI(world, bat, random) {
   const steer = caveSteering(world, bat);
   const stamina = createStamina();
   /** @type {Tile|null} */
+  let takeoff = null;
+  /** @type {Tile|null} */
+  let source = null;
+  /** @type {Tile|null} */
   let goal = null;
+  /** @type {{x:number,y:number}|null} */
+  let heading = null;
   /** @type {ReturnType<typeof heardNoise>} */
   let pendingNoise = null;
-  let fleeing = false;
-  let nextFleePlan = 0;
-  let stalled = 0;
+  /** @type {Map<string,number>} */
+  let distances = new Map();
+  let spookedUntil = 0;
+  let nextPlan = 0;
+  let nextChirp = 0;
+  let nextFlap = 0;
+
+  function perch() {
+    takeoff = null;
+    source = null;
+    goal = null;
+    heading = null;
+    pendingNoise = null;
+    spookedUntil = 0;
+    bat.vx = bat.vy = 0;
+    setSprint(stamina, false);
+  }
+
   return () => {
-    pendingNoise = heardNoise(world, bat) ?? pendingNoise;
-    if (pendingNoise && world.tick >= nextFleePlan) {
-      const escape = refuge(world, tile(bat), pendingNoise);
+    const noise = heardNoise(world, bat);
+    if (noise) {
+      const duration = (4_000 + 500 * noise.range) / TICK_MS;
+      spookedUntil = Math.max(spookedUntil, world.tick + duration);
+      pendingNoise = noise;
+      if (!takeoff) {
+        takeoff = { x: bat.x, y: bat.y, z: bat.z };
+        nextPlan = world.tick;
+        recordEntitySound(world, bat, ["bat-takeoff"]);
+        nextChirp = world.tick + (1_500 + random() * 1_500) / TICK_MS;
+        nextFlap = world.tick + 3;
+      }
+    } else if (
+      takeoff && (world.tick >= spookedUntil ||
+        (gap(bat, takeoff) >= 1 &&
+          canPerch(world, bat, Boolean(goal && gap(bat, goal) < 0.12))))
+    ) {
+      perch();
+    }
+    if (!takeoff) {
+      stepStamina(stamina, false);
+      return;
+    }
+    const at = tile(bat);
+    if (pendingNoise && world.tick >= nextPlan) {
+      const origin = pendingNoise.at;
       pendingNoise = null;
-      nextFleePlan = world.tick + REPLAN_TICKS;
-      if (escape) {
-        goal = escape;
-        fleeing = true;
-        stalled = 0;
+      nextPlan = world.tick + REPLAN_TICKS;
+      if (!source || key(source) !== key(origin)) {
+        source = origin;
+        distances = escapeDistances(world, source);
+        goal = escapeGoal(world, at, distances);
+        heading = null;
       }
     }
-    if ((goal && gap(bat, goal) < 0.12) || stalled >= REPLAN_TICKS) {
-      goal = null;
-      fleeing = false;
-      stalled = 0;
-    }
-    if (!goal) {
-      const routes = caveRoutes(world, tile(bat), 2, 13).slice(1);
-      goal = routes[Math.floor(random() * routes.length)] ?? null;
-    }
+    if (goal && gap(bat, goal) < 0.12) goal = null;
     const target = goal ? steer(goal) : null;
+    if (!target) {
+      goal = null;
+      heading ??= bounceDirection(world, at, distances, null);
+    }
+    const direction = target
+      ? { x: target.x - bat.x, y: target.y - bat.y }
+      : heading;
     const { x, y } = bat;
-    setSprint(stamina, Boolean(fleeing && target));
+    setSprint(stamina, Boolean(direction));
+    const sprinting = stamina.sprint;
     moveEntity(
       world,
       bat.id,
-      target ? target.x - x : 0,
-      target ? target.y - y : 0,
-      stamina.sprint ? FLIGHT_SPEED : WALK_SPEED,
+      direction?.x ?? 0,
+      direction?.y ?? 0,
+      sprinting ? FLIGHT_SPEED : WALK_SPEED,
     );
     const moved = x !== bat.x || y !== bat.y;
-    stalled = goal && !moved ? stalled + 1 : 0;
+    if (!moved && direction) {
+      goal = null;
+      heading = bounceDirection(world, at, distances, heading);
+    } else if (moved && world.tick >= nextChirp) {
+      recordEntitySound(world, bat, ["bat-chirp"]);
+      nextChirp = world.tick + (1_500 + random() * 1_500) / TICK_MS;
+    }
+    if (moved && world.tick >= nextFlap) {
+      recordEntitySound(world, bat, ["bat-flap"]);
+      nextFlap = world.tick + 350 / TICK_MS;
+    }
     stepStamina(stamina, moved, undefined, SPRINT_SECONDS * 3);
+    if (sprinting && stamina.locked) perch();
   };
 }
 

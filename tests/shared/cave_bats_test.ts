@@ -31,7 +31,7 @@ function passage(aroundCorner: boolean) {
   return { world, bat, act };
 }
 
-test("bats drift if a wall seals off a sound and sprint if it reaches them around a corner", () => {
+test("bats stay still behind a sealed wall and sprint if sound reaches them around a corner", () => {
   for (const aroundCorner of [false, true]) {
     const { world, bat, act } = passage(aroundCorner);
     advanceTicks(world);
@@ -43,18 +43,131 @@ test("bats drift if a wall seals off a sound and sprint if it reaches them aroun
       tags: ["step", "run"],
     });
     act();
-    expect(drainSounds(world)).toHaveLength(1);
+    expect(drainSounds(world).filter((event) => event.source === "dwarf"))
+      .toHaveLength(1);
+    let velocity = 0;
     for (let i = 0; i < 7; i++) {
       advanceTicks(world);
       act();
+      velocity = Math.max(velocity, Math.hypot(bat.vx ?? 0, bat.vy ?? 0));
     }
-    const velocity = Math.hypot(bat.vx ?? 0, bat.vy ?? 0);
     if (aroundCorner) {
       expect(bat.x).toBeLessThan(39.6);
-      expect(velocity).toBeCloseTo(speedTilesPerSecond(true) * 2);
+      expect(velocity).toBeCloseTo(speedTilesPerSecond(true) * 2, 1);
     } else {
-      expect(velocity).toBeCloseTo(speedTilesPerSecond() / 6);
+      expect(velocity).toBe(0);
+      expect(bat.x).toBe(40);
     }
+  }
+});
+
+test("a bat perches out of sight and takes off again on the next audible noise", () => {
+  const { world, bat, act } = passage(true);
+  addPlayer(world, "dwarf", { x: 42, y: 9, z: 1 });
+  function step() {
+    advanceTicks(world);
+    act();
+  }
+  const cues = () =>
+    drainSounds(world).filter((event) => event.source === bat.id).map((event) =>
+      event.tags[0]
+    );
+  recordSound(world, {
+    x: 42,
+    y: 9,
+    z: 1,
+    source: "dwarf",
+    tags: ["step", "run"],
+  });
+  act();
+  for (let i = 0; i < 40; i++) step();
+  expect(bat.x).toBeLessThan(39);
+  expect(bat.vx).toBe(0);
+  expect(cues()).toEqual(["bat-takeoff", "bat-flap"]);
+  const perch = bat.x;
+  for (let i = 0; i < 20; i++) step();
+  expect(bat.x).toBe(perch);
+  expect(cues()).toEqual([]);
+  recordSound(world, {
+    x: 40,
+    y: 9,
+    z: 1,
+    source: "dwarf",
+    tags: ["step", "walk"],
+  });
+  act();
+  expect(bat.x).toBeLessThan(perch);
+  expect(cues()).toEqual(["bat-takeoff"]);
+});
+
+function flightRoom(wide: boolean) {
+  const { world } = worldBuilder().planar().base(STONE).bounds({
+    minX: 32,
+    maxX: 79,
+    minY: 0,
+    maxY: 15,
+    minZ: 0,
+    maxZ: 7,
+  }).build();
+  for (let y = wide ? 2 : 9; y <= (wide ? 14 : 9); y++) {
+    for (let x = 33; x <= (wide ? 75 : 40); x++) {
+      writeTile(world, x, y, 1, OPEN);
+    }
+  }
+  addPlayer(world, "dwarf", { x: 34, y: 9, z: 1 });
+  const bat = enableLocomotion(addPlayer(world, "bat", { x: 36, y: 9, z: 1 }));
+  bat.monster = "bat";
+  return { world, bat, act: createBatAI(world, bat, () => 0) };
+}
+
+test("walking and sprinting footsteps set the same escape distance", () => {
+  for (const gait of ["walk", "run"]) {
+    const { world, bat, act } = flightRoom(true);
+    recordSound(world, {
+      x: 34,
+      y: 9,
+      z: 1,
+      source: "dwarf",
+      tags: ["step", gait],
+    });
+    act();
+    for (let i = 0; i < 200; i++) {
+      advanceTicks(world);
+      act();
+    }
+    expect(bat.x).toBeCloseTo(58, 0);
+    expect(bat.vx).toBe(0);
+  }
+});
+
+test("a visible bat reverses at the wall and keeps flying longer after louder noise", () => {
+  for (const gait of ["walk", "run"]) {
+    const { world, bat, act } = flightRoom(false);
+    recordSound(world, {
+      x: 34,
+      y: 9,
+      z: 1,
+      source: "dwarf",
+      tags: ["step", gait],
+    });
+    act();
+    let reversed = false;
+    for (let i = 0; i < 122; i++) {
+      advanceTicks(world);
+      act();
+      reversed ||= (bat.vx ?? 0) < -1;
+    }
+    expect(reversed).toBe(true);
+    const cues = drainSounds(world).filter((event) => event.source === bat.id);
+    expect(cues.filter((event) => event.tags[0] === "bat-chirp").length)
+      .toBeGreaterThan(1);
+    if (gait === "walk") expect(bat.vx).toBe(0);
+    else expect(Math.abs(bat.vx ?? 0)).toBeGreaterThan(0);
+    for (let i = 0; i < 45; i++) {
+      advanceTicks(world);
+      act();
+    }
+    expect(bat.vx).toBe(0);
   }
 });
 
@@ -82,19 +195,29 @@ test("a bat spawns independently of the hostile pack beyond the spawn approach",
   ).toBe(true);
 });
 
-test("a ready sword ignores a bat until the player swings manually", () => {
-  const sim = createSimulation(authoredRecipe(), { combat: true });
-  const player = sim.join("dwarf");
-  const bat = enableLocomotion(
-    addPlayer(sim.world, "bat", { x: 7, y: 6, z: 1 }),
-  );
-  Object.assign(bat, { monster: "bat", npc: true, health: 1 });
-  sim.enqueue(player.id, { type: "hotbar-select", slot: 0 });
-  sim.advanceTicks(50);
-  expect(bat.health).toBe(1);
-  expect(player.attackHitTick).toBeUndefined();
-  sim.enqueue(player.id, { type: "sword-prepare" });
-  sim.enqueue(player.id, { type: "sword-release", octant: 6 });
-  sim.advanceTicks(10);
-  expect(bat.health).toBe(0);
-});
+test.each([[1, "bat-death"], [2, "bat-hurt"]] as const)(
+  "a swing against a bat with %i HP plays %s",
+  (health, cue) => {
+    const sim = createSimulation(authoredRecipe(), {
+      combat: true,
+      combatAudio: true,
+    });
+    const player = sim.join("dwarf");
+    const bat = enableLocomotion(
+      addPlayer(sim.world, "bat", { x: 7, y: 6, z: 1 }),
+    );
+    Object.assign(bat, { monster: "bat", npc: true, health });
+    sim.enqueue(player.id, { type: "hotbar-select", slot: 0 });
+    sim.advanceTicks(50);
+    expect(bat.health).toBe(health);
+    expect(player.attackHitTick).toBeUndefined();
+    sim.enqueue(player.id, { type: "sword-prepare" });
+    sim.enqueue(player.id, { type: "sword-release", octant: 6 });
+    sim.advanceTicks(10);
+    expect(bat.health).toBe(health - 1);
+    expect(
+      drainSounds(sim.world).filter((event) => event.source === bat.id)
+        .map((event) => event.tags),
+    ).toEqual([[cue]]);
+  },
+);

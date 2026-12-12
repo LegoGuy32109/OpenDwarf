@@ -396,7 +396,7 @@ export function stepMelee(world, combatAudio = false, contactHits = []) {
     target.hitTick = world.tick;
     if (target.role === "training-dummy") continue;
     target.health = Math.max(0, (target.health ?? 0) - amount);
-    if (combatAudio && target.monster !== "bat") {
+    if (combatAudio) {
       const cue = target.monster
         ? `${target.monster}-${target.health ? "hurt" : "death"}`
         : "dwarf-hurt";

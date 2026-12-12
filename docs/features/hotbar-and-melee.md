@@ -234,23 +234,31 @@ to exercise this mode with the browser harness.
 ### Bats
 
 Bats spawn alone, on a separate timer from hostile packs. The host keeps up to
-one bat at a time in the playtest. Bats drift through open cave tiles at one
-sixth of the dwarf's walking speed (about 0.83 ft/s). A startled bat can fly
-at twice the dwarf's sprint speed (20 ft/s). Its reserve lasts 18 seconds of
-sprinting and takes six seconds to refill from empty. A depleted bat flees
-at drift speed until the reserve fills.
+one bat at a time. A resting bat stays still. A spooked bat flies at twice
+the dwarf's sprint speed (20 ft/s). Its reserve lasts 18 seconds of sprinting
+and takes six seconds to refill from empty. If an exhausted bat hears
+another noise before it refills, it takes off at one sixth of the dwarf's
+walking speed (about 0.83 ft/s).
 
-Bats hear walking steps up to four tiles away along open passages. Sprint
-steps reach eight tiles, hostile groans reach ten, and breaking a rock
-reaches twelve. Distance follows connected open tiles, so noise can travel
-around a corner. Zombies and skeletons groan on spotting a player in the
-natural cave, with a six-second cooldown. The host reads sound events even
-when effects are muted. Bat flight emits no footsteps.
+| Noise           | Hearing range along open passages | Time spooked |
+| --------------- | --------------------------------- | ------------ |
+| Walking steps   | 4 tiles                           | 6 seconds    |
+| Sprinting steps | 8 tiles                           | 8 seconds    |
+| Hostile groans  | 10 tiles                          | 9 seconds    |
+| Breaking rock   | 12 tiles                          | 10 seconds   |
 
-A startled bat chooses a reachable tile beyond the noise's range when
-possible. It resumes drifting after reaching safety or when terrain or bodies
-block its escape. A bat never attacks. Manual swings can hit it, and it has
-one hit point.
+A bat aims for a spot 24 tiles by open passage from the source, regardless
+of the sound type. If there is no route far enough away, it flies in an open
+direction and turns when a wall or body blocks it. It can settle early
+in cover out of sight of nearby dwarves and hostile mobs. Another audible
+noise can draw it back out. If it cannot find cover, it settles when the
+timer ends or when it exhausts its stamina.
+
+The bat chirps on takeoff and occasionally in flight. Short wing flaps play
+while it moves, and it stays silent when perched. Bat cues are positional
+and do not trigger fleeing. The host reads world sound events even when
+client effects are muted. Bats never attack. They currently have one HP,
+take hits from manual swings, and use separate hurt and death cues.
 
 ## Authored encounter fixtures
 

@@ -878,6 +878,110 @@
         "sword-hit"
       ],
       "note": "Excalibur V1.21.10 by Maffhew, used with permission. Trimmed wooden-door close."
+    },
+    {
+      "key": "sfx/combat/bat/takeoff.ogg",
+      "hash": "e66771d85302",
+      "tags": [
+        "bat-takeoff"
+      ],
+      "note": "User-supplied Minecraft modpack sample (Bat_takeoff.ogg), used with permission."
+    },
+    {
+      "key": "sfx/combat/bat/death.ogg",
+      "hash": "dabc1c0b3ccc",
+      "tags": [
+        "bat-death"
+      ],
+      "note": "User-supplied Minecraft modpack sample (Bat_death.ogg), used with permission."
+    },
+    {
+      "key": "sfx/combat/bat/idle1.ogg",
+      "hash": "c5d1ad270160",
+      "tags": [
+        "bat-chirp"
+      ],
+      "note": "User-supplied Minecraft modpack sample (Bat_idle1.ogg), used with permission."
+    },
+    {
+      "key": "sfx/combat/bat/idle2.ogg",
+      "hash": "87ae2e211607",
+      "tags": [
+        "bat-chirp"
+      ],
+      "note": "User-supplied Minecraft modpack sample (Bat_idle2.ogg.mp3), used with permission."
+    },
+    {
+      "key": "sfx/combat/bat/idle3.ogg",
+      "hash": "a5d569bebba1",
+      "tags": [
+        "bat-chirp"
+      ],
+      "note": "User-supplied Minecraft modpack sample (Bat_idle3.ogg.mp3), used with permission."
+    },
+    {
+      "key": "sfx/combat/bat/idle4.ogg",
+      "hash": "e18634b43f4d",
+      "tags": [
+        "bat-chirp"
+      ],
+      "note": "User-supplied Minecraft modpack sample (Bat_idle4.ogg), used with permission."
+    },
+    {
+      "key": "sfx/combat/bat/hurt1.ogg",
+      "hash": "e8aadc5da04e",
+      "tags": [
+        "bat-hurt"
+      ],
+      "note": "User-supplied Minecraft modpack sample (Bat_hurt1.ogg.mp3), used with permission."
+    },
+    {
+      "key": "sfx/combat/bat/hurt2.ogg",
+      "hash": "cf75958c5c87",
+      "tags": [
+        "bat-hurt"
+      ],
+      "note": "User-supplied Minecraft modpack sample (Bat_hurt2.ogg.mp3), used with permission."
+    },
+    {
+      "key": "sfx/combat/bat/hurt3.ogg",
+      "hash": "682f25520224",
+      "tags": [
+        "bat-hurt"
+      ],
+      "note": "User-supplied Minecraft modpack sample (Bat_hurt3.ogg.mp3), used with permission."
+    },
+    {
+      "key": "sfx/combat/bat/hurt4.ogg",
+      "hash": "957d830e429e",
+      "tags": [
+        "bat-hurt"
+      ],
+      "note": "User-supplied Minecraft modpack sample (Bat_hurt4.ogg.mp3), used with permission."
+    },
+    {
+      "key": "sfx/combat/bat/flap1.ogg",
+      "hash": "5b25aae5f336",
+      "tags": [
+        "bat-flap"
+      ],
+      "note": "User-supplied Minecraft modpack sample (Bat_loop.ogg, isolated wingbeat), used with permission."
+    },
+    {
+      "key": "sfx/combat/bat/flap2.ogg",
+      "hash": "be1989b5682d",
+      "tags": [
+        "bat-flap"
+      ],
+      "note": "User-supplied Minecraft modpack sample (Bat_loop.ogg, isolated wingbeat), used with permission."
+    },
+    {
+      "key": "sfx/combat/bat/flap3.ogg",
+      "hash": "e2001791bcbb",
+      "tags": [
+        "bat-flap"
+      ],
+      "note": "User-supplied Minecraft modpack sample (Bat_loop.ogg, isolated wingbeat), used with permission."
     }
   ]
 }
