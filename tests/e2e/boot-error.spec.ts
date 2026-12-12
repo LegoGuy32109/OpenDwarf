@@ -53,9 +53,30 @@ test("files that take longer keep the terminal visible with a retry", async ({ p
   await expect(page.locator("#boot-current")).toContainText(
     "Loading game code",
   );
+  const spinner = page.locator("#boot-current .boot-spinner");
+  await expect(spinner).toBeVisible();
+  await expect(spinner).toHaveAttribute("aria-hidden", "true");
+  const frames = await spinner.evaluate((element) => {
+    const animation = document.getAnimations().find((entry) =>
+      entry instanceof CSSAnimation && entry.animationName === "boot-spin"
+    )!;
+    const frames = [0, 350].map((time) => {
+      animation.currentTime = time;
+      return getComputedStyle(element, "::before").content;
+    });
+    return frames;
+  });
+  expect(frames).toEqual(['"⠋"', '"⠸"']);
   await expect(page.locator("#boot-detail")).toContainText(
     "Taking longer than usual",
   );
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await evidenceShot(page, "boot-loading-waiting");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(spinner).toBeVisible();
+  expect(
+    await spinner.evaluate((element) =>
+      getComputedStyle(element, "::before").animationName
+    ),
+  ).toBe("none");
 });

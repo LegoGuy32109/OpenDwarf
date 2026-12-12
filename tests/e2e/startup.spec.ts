@@ -27,6 +27,8 @@ for (const phone of [false, true]) {
         return progress && Number(progress[1]) + 1 === Number(progress[2]);
       }).toBe(true);
       await expect(page.locator("#boot-loading")).toBeVisible();
+      await expect(page.locator("#boot-current .boot-spinner")).toBeVisible();
+      await expect(page.locator("#boot-log .boot-spinner")).toHaveCount(0);
       await expect(page.locator("#boot-log")).toContainText(
         "[ok] Preparing the world",
       );
@@ -64,6 +66,7 @@ test("a failed texture stays in the HTML terminal and can be retried", async ({ 
     "Cannot load assets/floor.png",
   );
   await expect(page.locator("#boot-loading")).toBeVisible();
+  await expect(page.locator("#boot-current .boot-spinner")).toBeHidden();
   await expect(page.locator("html")).toHaveAttribute(
     "data-boot-stage",
     "failed",
@@ -86,6 +89,7 @@ test("the terminal paints while the shell resolves a build and preserves its pag
       "Finding the game build",
     );
     await expect(page.locator("#boot-loading")).toBeVisible();
+    await expect(page.locator("#boot-current .boot-spinner")).toBeVisible();
     await evidenceShot(page, "startup-build-wait");
     await fetch(`${origin}/test/release`).then((response) =>
       response.body?.cancel()

@@ -7,8 +7,10 @@ external stylesheet, or WebGL context to paint. Each line retains real text for
 screen readers. Without JavaScript, the initial text and a requirement message
 remain visible.
 
-The screen has a title, completed steps marked `[ok]`, and a current line marked
-`>`. It has no progress bar or estimated percentage. The renderer reports the
+The screen has a title, completed steps marked `[ok]`, and a Braille spinner
+beside the current step. CSS animates the spinner during a wait, including
+slow module downloads. Reduced-motion settings display a static glyph, and
+assistive technology reads only the step text. The renderer reports the
 actual count of eight required textures. Optional music and sound effects do not
 hold the screen open.
 

@@ -32,7 +32,24 @@
     #boot-loading h1 { font: inherit; margin: 0 0 32px; color: #e0b45a; }
     #boot-log { list-style: none; padding: 0; margin: 0; color: #9d9a90; }
     #boot-log li, #boot-current { margin: 0 0 8px; }
-    #boot-current { color: #f0e6d2; }
+    #boot-current { color: #f0e6d2; display: flex; align-items: baseline; gap: .5ch; }
+    .boot-spinner { display: none; flex: 0 0 1ch; text-align: center; color: #e0b45a; }
+    html[data-boot-stage]:not([data-boot-stage="failed"]) .boot-spinner { display: inline-block; }
+    .boot-spinner::before { content: "⠋"; animation: boot-spin 1s steps(1, end) infinite; }
+    @keyframes boot-spin {
+      10% { content: "⠙"; }
+      20% { content: "⠹"; }
+      30% { content: "⠸"; }
+      40% { content: "⠼"; }
+      50% { content: "⠴"; }
+      60% { content: "⠦"; }
+      70% { content: "⠧"; }
+      80% { content: "⠇"; }
+      90% { content: "⠏"; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .boot-spinner::before { animation: none; }
+    }
     #boot-detail { color: #b5ad99; min-height: 32px; margin: 16px 0 0; }
     #boot-retry { color: #e0b45a; background: transparent; border: 1px solid #726341;
       padding: 10px 14px; font: inherit; cursor: pointer; margin-top: 16px; }
@@ -91,7 +108,7 @@
       };
       const report = (next, detail = "") => {
         if (failed || root.dataset.booted === "true") return;
-        const current = document.getElementById("boot-current");
+        const current = document.getElementById("boot-message");
         if (next !== stage && current) {
           const done = document.createElement("li");
           text(done, `[ok] ${labels[stage].replace(/\.\.\.$/, "")}`);
@@ -99,7 +116,7 @@
         }
         stage = next;
         root.dataset.bootStage = next;
-        text(current, `> ${labels[next]}`);
+        text(current, labels[next]);
         text(document.getElementById("boot-detail"), detail);
       };
       const complete = () => {
@@ -115,7 +132,7 @@
         failed = true;
         root.dataset.bootStage = "failed";
         if (line) lines.push(line);
-        text(document.getElementById("boot-current"), "[fail] The game could not start.");
+        text(document.getElementById("boot-message"), "[fail] The game could not start.");
         text(document.getElementById("boot-detail"), "Check your connection, then try again.");
         document.getElementById("boot-retry")?.removeAttribute("hidden");
         const panel = document.getElementById("boot-error");
@@ -224,7 +241,8 @@
           <li data-boot-text>[ok] Loading screen ready</li>
         </ol>
         <div role="status" aria-live="polite" aria-atomic="true">
-          <p id="boot-current" data-boot-text>&gt; Starting Open Dwarf...</p>
+          <p id="boot-current"><span class="boot-spinner" aria-hidden="true"></span><span
+              id="boot-message" data-boot-text>Starting Open Dwarf...</span></p>
           <p id="boot-detail"></p>
         </div>
         <button id="boot-retry" data-boot-text hidden>Try again</button>
