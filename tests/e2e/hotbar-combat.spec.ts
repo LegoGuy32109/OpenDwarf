@@ -253,11 +253,18 @@ test("a guest holding IJKL aim suppresses auto-attacks until returning to neutra
   await ready(host);
   const session = await readWorld(host, (w) => w.scene.sessionId);
   const guest = await context.newPage();
+  await guest.bringToFront();
   await openWorld(guest, `/join/${session}?harness=1`);
   await ready(guest);
   await waitFor(
     guest,
-    () => readWorld(guest, (w) => w.scene.localId.startsWith("peer-")),
+    () =>
+      readWorld(guest, (w) =>
+        w.scene.localId.startsWith("peer-") &&
+        w.scene.hotbarFeed?.slots[0] === "stone sword" &&
+        w.scene.inventoryFeed?.some((stack) => stack.kind === "stone sword") ===
+          true),
+    { message: "guest received the initial hotbar and inventory" },
   );
   const id = await readWorld(guest, (w) => w.scene.localId);
   await placePlayer(host, 9, 9, 1, id);
@@ -265,6 +272,7 @@ test("a guest holding IJKL aim suppresses auto-attacks until returning to neutra
   await waitFor(
     guest,
     () => readWorld(guest, (w) => w.scene.heldFeed === "stone sword"),
+    { message: "host equipped the guest sword" },
   );
   await guest.keyboard.down("i");
   try {
@@ -272,7 +280,22 @@ test("a guest holding IJKL aim suppresses auto-attacks until returning to neutra
       guest,
       () => readWorld(guest, (w) => w.scene.swordAim?.preview === true),
     );
-    await waitTicks(host, 3);
+    // The ordered channel delivers the aim input before this message.
+    expect(
+      await readWorld(
+        guest,
+        (w) => w.send({ type: "message", text: "Aim ready" }),
+      ),
+    ).toBe(true);
+    await waitFor(
+      host,
+      () =>
+        readWorld(
+          host,
+          (w) => w.scene.chatFeed.some((entry) => entry.text === "Aim ready"),
+        ),
+      { message: "host received the input after the aim command" },
+    );
     await placePlayer(host, 9, 7.75, 1, id);
     await waitTicks(host, 15);
     expect(
