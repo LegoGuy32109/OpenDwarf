@@ -5,6 +5,7 @@ import {
   speedTilesPerSecond,
 } from "./locomotion.js";
 import { swingOctant } from "./melee.js";
+import { recordEntitySound } from "./sound.js";
 import { createStamina, setSprint, stepStamina } from "./stamina.js";
 import { TICK_MS } from "./world.js";
 
@@ -84,8 +85,21 @@ export function createSpiderAI(world, spider, home, random, canEnter) {
   let releaseAt = 0;
   let nextPatrol = 0;
   let patrolX = home.x;
+  let sawTarget = false;
+  let nextCall = world.tick + 9_000 / TICK_MS;
+  let lastCall = -Infinity;
   /** @param {Player|undefined} target @param {{x:number,y:number}} [waypoint] */
   return (target, waypoint) => {
+    const spotted = Boolean(target) && !sawTarget;
+    sawTarget = Boolean(target);
+    if (
+      (spotted && world.tick - lastCall >= 6_000 / TICK_MS) ||
+      (!target && world.tick >= nextCall)
+    ) {
+      recordEntitySound(world, spider, ["spider-ambient"]);
+      lastCall = world.tick;
+      nextCall = world.tick + 9_000 / TICK_MS;
+    }
     if (world.tick < (spider.stunUntil ?? 0)) {
       lunge.cancel();
       stepStamina(stamina, false);

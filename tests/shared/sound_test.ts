@@ -143,6 +143,16 @@ test("an entity that is not a person steps like one, with its own source", () =>
   ]);
 });
 
+test("spider steps use a species cue instead of the floor material cue", () => {
+  const { world, player } = walker();
+  player.monster = "spider";
+  recordSteps(world, () => false);
+  player.x += STEP_DISTANCE;
+  player.vx = 1;
+  recordSteps(world, () => false);
+  assertEquals(drainSounds(world)[0]?.tags, ["spider-step", "walk"]);
+});
+
 /** A miner at (5, 5, 1) with stone at (6, 5, 1). */
 function miner() {
   const world = field();

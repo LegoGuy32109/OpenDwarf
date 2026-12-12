@@ -259,7 +259,8 @@ the timer ends, or it exhausts its stamina. Another audible noise can start
 a new flight.
 
 The bat chirps on takeoff and occasionally in flight. Short wing flaps play
-while it moves, and it stays silent when perched. Bat cues are positional
+in flight. An exhausted bat makes floor footsteps when walking. A perched
+bat stays silent. Bat cues are positional
 and do not trigger fleeing. The host reads world sound events even when
 client effects are muted. Bats never attack. They currently have one HP,
 take hits from manual swings, and use separate hurt and death cues.
@@ -292,6 +293,9 @@ The third opening, south at x=36, leads into the spider arena. The spider has
 3 HP, deals 1 damage on contact, and respawns in the arena when its home is
 clear. It walks at 4 ft/s and pursues by sprinting at 8 ft/s while it has
 stamina.
+
+Spiders use their own short, quiet footstep samples. They call on spotting
+a player and occasionally while idle, and play a death cue when defeated.
 
 The spider stops to charge. The dark overlay switches on at a fixed opacity
 and stays there until it releases or cancels. Guests receive only the crouch

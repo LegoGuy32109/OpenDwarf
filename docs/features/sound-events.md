@@ -25,7 +25,8 @@ events recorded since the last drain once per host tick.
   completes. A jump over 2 tiles only sets the new start. An entity that is not
   walking (no tile move and almost no speed) makes none, so a correction that
   snaps a standing entity is silent. Every entity in `world.players` steps,
-  including the corner NPC. Flying bats are silent. The host and each client use this one rule.
+  including the corner NPC. Spiders use the `spider-step` sample family.
+  Bats use floor samples while walking and flap samples while flying.
 - The floor material is the name from `materials.js` of the tile under the
   entity. Air or unknown adds no material tag, so the sound falls back to the
   general step samples.

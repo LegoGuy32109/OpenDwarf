@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { ENCOUNTER_ROOMS } from "../../src/shared/encounter-rooms.js";
 import { enableLocomotion, moveEntity } from "../../src/shared/locomotion.js";
 import { createSimulation } from "../../src/shared/simulation.js";
+import { drainSounds } from "../../src/shared/sound.js";
 import {
   createSpiderLunge,
   SPIDER_RECOVERY_TICKS,
@@ -102,6 +103,10 @@ test("the encounter spider charges publicly, bites once and enters recovery", ()
   Object.assign(player, { x: spider.x + 0.8, y: spider.y });
   sim.advanceTicks(4);
   expect(spider.crouching).toBe(true);
+  expect(
+    drainSounds(sim.world).filter((event) => event.source === spider.id)
+      .map((event) => event.tags),
+  ).toEqual([["spider-ambient"]]);
   const { x, y } = spider;
   sim.advanceTicks(3);
   expect(spider).toMatchObject({ x, y, crouching: true });

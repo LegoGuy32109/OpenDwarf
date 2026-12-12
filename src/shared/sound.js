@@ -138,6 +138,25 @@ export function stepTags(world, x, y, z, running) {
   return tags;
 }
 
+/** @param {World} world @param {import('./world.js').Player} player @param {StepTracker} tracker @param {boolean} running */
+export function recordEntitySteps(world, player, tracker, running) {
+  const at = player.move ? renderPosition(player, world.tick) : player;
+  const count = stepsTaken(tracker, at.x, at.y);
+  if (!count || !isWalking(player)) return;
+  const tags = player.monster === "spider"
+    ? ["spider-step", running ? "run" : "walk"]
+    : stepTags(world, at.x, at.y, player.z, running);
+  for (let i = 0; i < count; i++) {
+    recordSound(world, {
+      tags,
+      x: Math.round(at.x * 100) / 100,
+      y: Math.round(at.y * 100) / 100,
+      z: player.z,
+      source: player.id,
+    });
+  }
+}
+
 /**
  * Records the steps every entity took this tick. Call once per host tick.
  * @param {World} world @param {(id:string) => boolean} isRunning whether an entity is sprinting
@@ -154,19 +173,7 @@ export function recordSteps(world, isRunning) {
       tracker = createStepTracker();
       trackers.set(player.id, tracker);
     }
-    const at = player.move ? renderPosition(player, world.tick) : player;
-    const count = stepsTaken(tracker, at.x, at.y);
-    if (!count || !isWalking(player)) continue;
-    const tags = stepTags(world, at.x, at.y, player.z, isRunning(player.id));
-    for (let i = 0; i < count; i++) {
-      recordSound(world, {
-        tags,
-        x: Math.round(at.x * 100) / 100,
-        y: Math.round(at.y * 100) / 100,
-        z: player.z,
-        source: player.id,
-      });
-    }
+    recordEntitySteps(world, player, tracker, isRunning(player.id));
   }
 }
 

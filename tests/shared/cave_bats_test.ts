@@ -90,15 +90,6 @@ test("breaking line of sight keeps the bat in flight until the timer ends", () =
   for (let i = 0; i < 20; i++) step();
   expect(bat.x).toBe(perch);
   expect(cues()).toEqual([]);
-  recordSound(world, {
-    x: Math.round(bat.x),
-    y: Math.round(bat.y),
-    z: 1,
-    source: "dwarf",
-    tags: ["step", "walk"],
-  });
-  act();
-  expect(cues()).toEqual(["bat-takeoff"]);
 });
 
 function flightRoom(layout: "wide" | "corridor" | "cage") {
@@ -121,6 +112,37 @@ function flightRoom(layout: "wide" | "corridor" | "cage") {
   bat.monster = "bat";
   return { world, bat, act: createBatAI(world, bat, () => 0) };
 }
+
+test("exhausted bats make floor footsteps instead of flight sounds", () => {
+  const { world, bat, act } = flightRoom("cage");
+  let groundSteps = 0;
+  let flaps = 0;
+  for (let i = 0; i < 900 && !groundSteps; i++) {
+    advanceTicks(world);
+    if (i % 8 === 0) {
+      recordSound(world, {
+        x: Math.round(bat.x),
+        y: Math.round(bat.y),
+        z: bat.z,
+        source: "dwarf",
+        tags: ["step", "run"],
+      });
+    }
+    act();
+    const cues = drainSounds(world)
+      .filter((event) => event.source === bat.id)
+      .map((event) => event.tags[0]);
+    if (cues.includes("bat-flap")) flaps++;
+    if (cues.includes("step")) {
+      groundSteps++;
+      expect(cues).not.toContain("bat-flap");
+      expect(cues).not.toContain("bat-takeoff");
+      expect(Math.hypot(bat.vx ?? 0, bat.vy ?? 0)).toBeLessThan(0.2);
+    }
+  }
+  expect(flaps).toBeGreaterThan(0);
+  expect(groundSteps).toBeGreaterThan(0);
+});
 
 test("walking and sprinting footsteps set the same escape distance", () => {
   for (const gait of ["walk", "run"]) {

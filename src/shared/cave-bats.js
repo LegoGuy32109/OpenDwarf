@@ -12,7 +12,12 @@ import {
   speedTilesPerSecond,
 } from "./locomotion.js";
 import { DEATH_FADE_TICKS } from "./melee.js";
-import { recordEntitySound, soundsThisTick } from "./sound.js";
+import {
+  createStepTracker,
+  recordEntitySound,
+  recordEntitySteps,
+  soundsThisTick,
+} from "./sound.js";
 import {
   createStamina,
   setSprint,
@@ -65,9 +70,14 @@ function routeBudget(radius) {
 
 /** @param {string[]} tags */
 function noiseRange([kind, detail]) {
-  if (kind === "step") return detail === "run" ? 8 : 4;
+  if (kind === "step" || kind === "spider-step") {
+    return detail === "run" ? 8 : 4;
+  }
   if (kind === "mine" && detail === "break") return HEARING_LIMIT;
-  if (kind === "zombie-ambient" || kind === "skeleton-ambient") return 10;
+  if (
+    kind === "zombie-ambient" || kind === "skeleton-ambient" ||
+    kind === "spider-ambient"
+  ) return 10;
   return 0;
 }
 
@@ -166,6 +176,7 @@ function chooseFlightDirection(world, from, distances, previous, random) {
 export function createBatAI(world, bat, random) {
   const steer = caveSteering(world, bat);
   const stamina = createStamina();
+  const groundSteps = createStepTracker();
   /** @type {Tile|null} */
   let source = null;
   /** @type {Tile|null} */
@@ -181,6 +192,7 @@ export function createBatAI(world, bat, random) {
   let turnUntil = 0;
   let nextChirp = 0;
   let nextFlap = 0;
+  let flying = false;
 
   function perch() {
     source = null;
@@ -189,6 +201,8 @@ export function createBatAI(world, bat, random) {
     pendingNoise = null;
     spookedUntil = 0;
     turnUntil = 0;
+    flying = false;
+    groundSteps.x = NaN;
     bat.vx = bat.vy = 0;
     setSprint(stamina, false);
   }
@@ -200,9 +214,6 @@ export function createBatAI(world, bat, random) {
       pendingNoise = noise;
       if (!spookedUntil) {
         nextPlan = world.tick;
-        recordEntitySound(world, bat, ["bat-takeoff"]);
-        nextChirp = world.tick + (1_500 + random() * 1_500) / TICK_MS;
-        nextFlap = world.tick + 3;
       }
       spookedUntil = Math.max(spookedUntil, world.tick + duration);
     } else if (
@@ -267,13 +278,24 @@ export function createBatAI(world, bat, random) {
     if (hitObstacle) {
       goal = null;
       heading = chooseFlightDirection(world, at, distances, bat.facing, random);
-    } else if (moved && world.tick >= nextChirp) {
-      recordEntitySound(world, bat, ["bat-chirp"]);
-      nextChirp = world.tick + (1_500 + random() * 1_500) / TICK_MS;
     }
-    if (moved && world.tick >= nextFlap) {
-      recordEntitySound(world, bat, ["bat-flap"]);
-      nextFlap = world.tick + 350 / TICK_MS;
+    if (sprinting && moved) {
+      if (!flying) {
+        flying = true;
+        groundSteps.x = NaN;
+        recordEntitySound(world, bat, ["bat-takeoff"]);
+        nextChirp = world.tick + (1_500 + random() * 1_500) / TICK_MS;
+        nextFlap = world.tick + 3;
+      } else if (world.tick >= nextChirp) {
+        recordEntitySound(world, bat, ["bat-chirp"]);
+        nextChirp = world.tick + (1_500 + random() * 1_500) / TICK_MS;
+      }
+      if (world.tick >= nextFlap) {
+        recordEntitySound(world, bat, ["bat-flap"]);
+        nextFlap = world.tick + 350 / TICK_MS;
+      }
+    } else if (stamina.locked) {
+      recordEntitySteps(world, bat, groundSteps, false);
     }
     stepStamina(stamina, moved, undefined, SPRINT_SECONDS * 3);
     if (sprinting && stamina.locked) perch();
