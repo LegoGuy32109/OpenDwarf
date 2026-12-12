@@ -35,7 +35,6 @@ async function fakePad(page: Page) {
     }).__pad = pad;
   });
 }
-/** Hold a button for a few frames, then release it, so the frame loop reads both edges. */
 /**
  * Press a button for exactly one drawn frame, then let it go. A held D-pad
  * repeats after a real-time delay, so a longer hold can count twice on a slow
@@ -116,10 +115,14 @@ test("the world buttons: ZR interacts, ZL sprints, A and B zoom, Y bags", async 
   // ZL toggles sprint.
   const sprint = () => readWorld(page, (__world) => __world.stamina.sprint);
   expect(await sprint()).toBe(false);
-  await tap(page, ZL);
-  expect(await sprint()).toBe(true);
-  await tap(page, ZL);
-  expect(await sprint()).toBe(false);
+  // Keep each edge available until the game has processed it.
+  await hold(page, ZL, true);
+  await expect.poll(sprint).toBe(true);
+  await hold(page, ZL, false);
+  await waitFrames(page);
+  await hold(page, ZL, true);
+  await expect.poll(sprint).toBe(false);
+  await hold(page, ZL, false);
   // A zooms in while held, B zooms out.
   const zoom = () => scene(page, (s) => s.zoomTarget);
   const start = await zoom();
