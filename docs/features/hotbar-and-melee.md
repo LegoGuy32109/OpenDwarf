@@ -100,9 +100,10 @@ Friendly NPCs, including Ulgar, take no damage.
 If a monster moves out before the hit tick, the swing misses it. If another
 monster moves into the arc in time, that monster can be hit.
 
-With a sword equipped, IJKL shows an empty progress circle in the aim
-direction. Holding the action control also shows the circle, pauses
-auto-attacks, and fills its nine frames in about 550 ms. The circle stays
+With a sword equipped, IJKL shows an empty progress circle and pauses new
+auto-attacks while a direction is held. Holding the action control or aiming
+with a touch drag also keeps auto-attacks paused and starts filling the
+circle's nine frames in about 550 ms. The circle stays
 at half opacity throughout. It flashes amber for 200 ms on reaching full,
 then stays white. Releasing while amber adds one damage and colors the swing
 streak amber. Earlier and later releases deal the standard damage.
@@ -139,9 +140,9 @@ hitbox, target list, damage, or elapsed swap time. The host derives the weapon
 and shape from the ready item. Guests can predict a slot highlight or wind-up
 for responsiveness, then reconcile to the host tick.
 
-The host needs a short lease on manual preparation so it can pause
-auto-attack even when the sword user is a guest. Follow the existing mining
-renewal pattern. Release, cancel, item change, or expiry ends the lease.
+The host uses short leases for directional preview and manual preparation,
+including for guests. Preview pauses auto-attacks and leaves the charge timer
+idle. Release, cancel, item change, or expiry ends the corresponding lease.
 A valid manual release takes priority over a new auto-swing on that tick.
 Both attack modes share the same recovery interval.
 

@@ -357,6 +357,7 @@ export function startHost(scene, session, sounds = {}) {
           "hotbar-select",
           "hotbar-assign",
           "sword-prepare",
+          "sword-aim",
           "sword-cancel",
           "sword-release",
           "pickup",
@@ -398,6 +399,7 @@ export function startHost(scene, session, sounds = {}) {
             }
             if (
               message.type !== "sword-prepare" &&
+              message.type !== "sword-aim" &&
               message.type !== "sword-cancel"
             ) publish();
           },

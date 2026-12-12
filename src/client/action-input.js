@@ -36,6 +36,8 @@ import {
 /** @typedef {MiningState & {source:string,item:string,startedTick:number|null}} ActionState */
 /** @type {WeakMap<Context,ActionState>} */
 const states = new WeakMap();
+/** @type {WeakMap<Context,number>} */
+const aimLeases = new WeakMap();
 /** @type {WeakMap<Context,MiningState>} */
 const movementMining = new WeakMap();
 
@@ -84,6 +86,20 @@ function sendAction(ctx, message, done) {
   if (ctx.isAdmin) return ctx.guest?.send(message) ?? false;
   ctx.simulation?.enqueue(ctx.scene.localId, message, done);
   return Boolean(ctx.simulation);
+}
+
+/** @param {Context} ctx @param {boolean} active */
+function updateAimLease(ctx, active) {
+  const last = aimLeases.get(ctx);
+  if (!active) {
+    if (aimLeases.delete(ctx)) sendAction(ctx, { type: "sword-aim", active });
+    return;
+  }
+  const tick = ctx.scene.world.tick;
+  if (
+    last !== undefined && tick >= last && tick - last < MINING_REFRESH_TICKS
+  ) return;
+  if (sendAction(ctx, { type: "sword-aim", active })) aimLeases.set(ctx, tick);
 }
 
 /** @param {Context} ctx @param {{x:number,y:number}} [aim] */
@@ -159,6 +175,7 @@ export function cancelAction(ctx) {
   const state = states.get(ctx);
   cancelMovementMining(ctx);
   states.delete(ctx);
+  updateAimLease(ctx, false);
   ctx.scene.swordAim = null;
   ctx.scene.tileAim = null;
   ctx.scene.tileAimMarker = false;
@@ -200,15 +217,21 @@ function updateIdleAim(ctx) {
   scene.tileAimMarker = false;
   if (
     scene.chatOpen || openLevel(ctx) !== null || scene.viewMode !== "entity" ||
-    !scene.world.players[scene.localId] || attackLocked(ctx) ||
+    !scene.world.players[scene.localId] ||
     displayedSwitch(ctx)
   ) {
+    updateAimLease(ctx, false);
     scene.swordAim = null;
     return;
   }
   const capabilities = actionCapabilities(heldDisplay(ctx));
   const aim = idleAimDirection(ctx);
   const preview = Boolean(aim.x || aim.y);
+  updateAimLease(ctx, capabilities.melee && preview);
+  if (attackLocked(ctx)) {
+    scene.swordAim = null;
+    return;
+  }
   if (!capabilities.melee) {
     scene.swordAim = null;
     if (

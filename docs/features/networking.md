@@ -74,6 +74,7 @@ and visible `world.throws` in reliable state. It accepts `mine-hold` and
 octant-only `throw` intents; the host owns leases, inventory consumption,
 flight, and landing. Version 9 carries generated ore appearances in terrain
 reveals. Version 10 adds the bat species and the training dummy role.
+Version 11 adds the sword aim control that pauses automatic attacks.
 Complete snapshots are validated before scene mutation.
 Motion packets carry attempt, view, and sight revisions so delayed updates
 cannot restore an older view; motion is fenced by connection attempt, view

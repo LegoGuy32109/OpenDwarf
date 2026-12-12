@@ -192,7 +192,13 @@ test.describe("portrait guest", () => {
     await evidenceShot(guest, "touch-attack-guide-north");
     await waitTicks(host, 2);
     await placePlayer(host, 9, 7.75, 1, id);
-    await waitTicks(host, 6);
+    await waitTicks(host, 12);
+    expect(
+      await readWorld(host, (w, id) =>
+        w.scene.swings?.some(
+          (swing) => swing.id === id,
+        ), id),
+    ).toBe(false);
     expect(
       await readWorld(
         host,
@@ -240,6 +246,60 @@ test.describe("portrait guest", () => {
     );
     await waitTicks(guest, 2);
   });
+});
+
+test("a guest holding IJKL aim suppresses auto-attacks until returning to neutral", async ({ page: host, context }) => {
+  await openWorld(host, "/?harness=1&combat=1");
+  await ready(host);
+  const session = await readWorld(host, (w) => w.scene.sessionId);
+  const guest = await context.newPage();
+  await openWorld(guest, `/join/${session}?harness=1`);
+  await ready(guest);
+  await waitFor(
+    guest,
+    () => readWorld(guest, (w) => w.scene.localId.startsWith("peer-")),
+  );
+  const id = await readWorld(guest, (w) => w.scene.localId);
+  await placePlayer(host, 9, 9, 1, id);
+  await guest.keyboard.press("1");
+  await waitFor(
+    guest,
+    () => readWorld(guest, (w) => w.scene.heldFeed === "stone sword"),
+  );
+  await guest.keyboard.down("i");
+  try {
+    await waitFor(
+      guest,
+      () => readWorld(guest, (w) => w.scene.swordAim?.preview === true),
+    );
+    await waitTicks(host, 3);
+    await placePlayer(host, 9, 7.75, 1, id);
+    await waitTicks(host, 15);
+    expect(
+      await readWorld(
+        host,
+        (w) => w.scene.world.players["monster-zombie"]?.health,
+      ),
+    )
+      .toBe(3);
+    expect(
+      await readWorld(host, (w, id) =>
+        w.scene.swings?.some(
+          (swing) => swing.id === id,
+        ), id),
+    ).toBe(false);
+    await evidenceShot(guest, "guest-sword-aim", false);
+  } finally {
+    await guest.keyboard.up("i");
+  }
+  await waitFor(
+    host,
+    () =>
+      readWorld(
+        host,
+        (w) => w.scene.world.players["monster-zombie"]?.health === 2,
+      ),
+  );
 });
 
 test("a guest sees another guest swing even when their clocks drift", async ({ page: host, context }) => {

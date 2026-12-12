@@ -168,6 +168,42 @@ test("an amber crit animates the dummy's stun without knocking it back", () => {
   expect(dummy.health).toBeUndefined();
 });
 
+test("directional aim pauses auto-attacks without charging a manual swing", () => {
+  const { sim, player, zombie } = encounter();
+  sim.enqueue(player.id, { type: "hotbar-select", slot: 0 });
+  sim.advanceTicks(11);
+  Object.assign(zombie, { x: player.x + 0.85, y: player.y });
+  for (let i = 0; i < 4; i++) {
+    sim.enqueue(player.id, { type: "sword-aim", active: true });
+    sim.advanceTicks(5);
+  }
+  expect(swingEntries(sim.world)).toEqual([]);
+  sim.enqueue(player.id, { type: "sword-release", octant: 0 });
+  sim.advanceTicks();
+  expect(swingEntries(sim.world)).toEqual([]);
+  sim.enqueue(player.id, { type: "sword-prepare" });
+  sim.advanceTicks();
+  sim.enqueue(player.id, { type: "sword-release", octant: 0 });
+  sim.advanceTicks(1 + MELEE_WEAPONS["stone sword"].windup);
+  expect(zombie.health).toBe(2);
+  expect(player.critTick).toBeUndefined();
+});
+
+test("auto-attacks resume when directional aim is canceled or its lease expires", () => {
+  for (const cancel of [true, false]) {
+    const { sim, player, zombie } = encounter();
+    sim.enqueue(player.id, { type: "hotbar-select", slot: 0 });
+    sim.advanceTicks(11);
+    Object.assign(zombie, { x: player.x + 0.85, y: player.y });
+    sim.enqueue(player.id, { type: "sword-aim", active: true });
+    sim.advanceTicks(3);
+    expect(swingEntries(sim.world)).toEqual([]);
+    if (cancel) sim.enqueue(player.id, { type: "sword-aim", active: false });
+    sim.advanceTicks(cancel ? 2 : 10);
+    expect(swingEntries(sim.world)).toHaveLength(1);
+  }
+});
+
 test("a sword hits the edge of the damage box even when the movement box is out of reach", () => {
   const { sim, player, zombie, skeleton } = encounter();
   const windup = MELEE_WEAPONS["stone sword"].windup;

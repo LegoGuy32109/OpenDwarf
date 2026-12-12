@@ -201,7 +201,7 @@ test("malformed and unavailable actions are atomic and state carries facing and 
     world: encodeWorld(world),
   };
   const decoded = decodeState(packet)!;
-  assertEquals(PROTOCOL_VERSION, 10);
+  assertEquals(PROTOCOL_VERSION, 11);
   assertEquals(decoded.world.planeZ, 1);
   assertEquals(decoded.world.players.self.facing, player.facing);
   assertEquals(decoded.world.throws, world.throws);

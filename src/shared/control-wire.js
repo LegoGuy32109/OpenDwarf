@@ -51,6 +51,7 @@ const RULES = {
   "hotbar-assign": (value) =>
     integer(value.slot, 0, MAX_HOTBAR_SLOTS - 1) && isItemKind(value.kind),
   "sword-prepare": () => true,
+  "sword-aim": (value) => typeof value.active === "boolean",
   "sword-cancel": () => true,
   "sword-release": (value) =>
     value.octant === null || integer(value.octant, 0, 7),

@@ -26,6 +26,7 @@ export const MELEE_CHARGE_WINDOW_TICKS = 200 / TICK_MS;
 const CHARGE_FULL_TICKS = Math.ceil(
   (MELEE_CHARGE_FRAMES - 1) * MELEE_CHARGE_FRAME_TICKS,
 );
+const AIM_LEASE_TICKS = 10;
 
 /** @param {number} elapsedTicks */
 export function timedMeleeRelease(elapsedTicks) {
@@ -173,14 +174,14 @@ export function meleeActionLocked(world, player) {
 }
 
 /** @typedef {"auto"|"manual"|"timed"} SwingMode */
-/** @type {WeakMap<Player,{preparation:{startTick:number,until:number}|null,swing:Swing|null,mode:SwingMode}>} */
+/** @type {WeakMap<Player,{aimUntil:number,preparation:{startTick:number,until:number}|null,swing:Swing|null,mode:SwingMode}>} */
 const actions = new WeakMap();
 
 /** @param {Player} player */
 function stateOf(player) {
   let state = actions.get(player);
   if (!state) {
-    state = { preparation: null, swing: null, mode: "auto" };
+    state = { aimUntil: 0, preparation: null, swing: null, mode: "auto" };
     actions.set(player, state);
   }
   return state;
@@ -195,6 +196,18 @@ function readyWeapon(world, player) {
   return Object.hasOwn(MELEE_WEAPONS, kind) ? kind : null;
 }
 
+/** @param {World} world @param {Player} player @param {boolean} active */
+export function setMeleeAim(world, player, active) {
+  if (active) {
+    if (!readyWeapon(world, player)) return { ok: false };
+    stateOf(player).aimUntil = world.tick + AIM_LEASE_TICKS;
+  } else {
+    const state = actions.get(player);
+    if (state) state.aimUntil = 0;
+  }
+  return { ok: true };
+}
+
 /** @param {World} world @param {Player} player */
 export function prepareSwing(world, player) {
   if (!readyWeapon(world, player) || meleeActionLocked(world, player)) {
@@ -202,9 +215,12 @@ export function prepareSwing(world, player) {
   }
   const state = stateOf(player);
   if (!state.preparation || state.preparation.until <= world.tick) {
-    state.preparation = { startTick: world.tick, until: world.tick + 10 };
+    state.preparation = {
+      startTick: world.tick,
+      until: world.tick + AIM_LEASE_TICKS,
+    };
   } else {
-    state.preparation.until = world.tick + 10;
+    state.preparation.until = world.tick + AIM_LEASE_TICKS;
   }
   return { ok: true };
 }
@@ -359,11 +375,16 @@ export function stepMelee(world, combatAudio = false, contactHits = []) {
     if (player.npc) continue;
     const kind = readyWeapon(world, player);
     if (!kind) {
-      if (state) state.preparation = null;
+      if (state) {
+        state.aimUntil = 0;
+        state.preparation = null;
+      }
       continue;
     }
     if (
-      (state?.preparation?.until ?? 0) > world.tick || world.tick % 2 ||
+      (state && Math.max(state.aimUntil, state.preparation?.until ?? 0) >
+          world.tick) ||
+      world.tick % 2 ||
       !MELEE_WEAPONS[kind].auto
     ) continue;
     const octant = nearestOctant(world, player, targets, kind);

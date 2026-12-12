@@ -54,6 +54,7 @@ import {
   MONSTER_HEALTH,
   prepareSwing,
   releaseSwing,
+  setMeleeAim,
   stepMelee,
 } from "./melee.js";
 
@@ -315,6 +316,8 @@ export function createSimulation(definition, options = {}) {
         String(message.kind),
       ),
     "sword-prepare": (id) => prepareSwing(world, world.players[id]),
+    "sword-aim": (id, message) =>
+      setMeleeAim(world, world.players[id], message.active === true),
     "sword-cancel": (id) => cancelPreparation(world.players[id]),
     "sword-release": (id, message) =>
       releaseSwing(
@@ -368,6 +371,7 @@ export function createSimulation(definition, options = {}) {
         "hotbar-select",
         "hotbar-assign",
         "sword-prepare",
+        "sword-aim",
         "sword-cancel",
         "sword-release",
       ].includes(
