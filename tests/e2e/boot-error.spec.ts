@@ -80,3 +80,35 @@ test("files that take longer keep the terminal visible with a retry", async ({ p
     ),
   ).toBe("none");
 });
+
+test("a private script error during startup allows the first game frame to complete", async ({ page }) => {
+  await page.clock.install();
+  let releaseEntry!: () => void;
+  const entry = new Promise<void>((resolve) => releaseEntry = resolve);
+  await page.route("**/js/app.js", async (route) => {
+    await entry;
+    await route.continue();
+  });
+  await page.goto("/?harness=1", { waitUntil: "commit" });
+  await page.locator("#boot-loading").waitFor();
+  try {
+    // A classic script from another origin throws. The browser hides its
+    // source and stack from the game's window error listener.
+    const source = "https://other-origin.invalid/extra.js";
+    await page.route(source, (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: 'throw Error("private script detail")',
+      }));
+    await page.addScriptTag({ url: source });
+    await page.clock.fastForward(16000);
+    await expect(page.locator("#boot-detail")).toContainText(
+      "without a source or stack",
+    );
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  } finally {
+    releaseEntry();
+  }
+  await expect(page.locator("html")).toHaveAttribute("data-booted", "true");
+  await expect(page.locator("#boot-error")).toBeHidden();
+});

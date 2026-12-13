@@ -80,6 +80,7 @@
       const lines = [];
       let failed = false;
       let stage = "code";
+      let privateScriptError = "";
       const labels = {
         build: "Finding the game build...",
         code: "Loading game code...",
@@ -151,7 +152,9 @@
           "Open Dwarf could not start.",
           "",
           ...lines,
+          ...(privateScriptError ? [privateScriptError] : []),
           "",
+          `Stage: ${stage}`,
           `Build: ${String(build).slice(0, 7)}`,
           `After: ${((Date.now() - started) / 1000).toFixed(1)} s`,
           `Browser: ${navigator.userAgent}`,
@@ -168,6 +171,13 @@
         const target = event.target;
         if (target && target !== window && target.tagName) {
           show(`Could not load ${target.src || target.href || target.tagName}`);
+        } else if (event.message === "Script error." && !event.filename && !event.error) {
+          // The browser withholds the origin and cause. Game entry reports
+          // its own import and startup failures through __odBootError.
+          privateScriptError = `The browser reported a script error during ${stage} without a source or stack.`;
+          if (!failed && root.dataset.booted !== "true" && Date.now() - started >= 15000) {
+            text(document.getElementById("boot-detail"), privateScriptError);
+          }
         } else {
           show(
             `${event.message || "Error"}${
@@ -215,7 +225,7 @@
       });
       const slowTimer = setTimeout(() => {
         if (root.dataset.booted === "true" || failed) return;
-        text(document.getElementById("boot-detail"), "Taking longer than usual. Still working...");
+        text(document.getElementById("boot-detail"), privateScriptError || "Taking longer than usual. Still working...");
         document.getElementById("boot-retry")?.removeAttribute("hidden");
       }, 15000);
     })();

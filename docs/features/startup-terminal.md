@@ -52,7 +52,10 @@ Guest connection and snapshot status continue through the existing game UI.
 After 15 seconds, a pending stage says it is taking longer and offers retry. A
 slow request keeps running. A module, asset, WebGL, or build request failure
 shows a failure line, diagnostic details, and retry. Retry reloads the original
-route. A late completion cannot dismiss a failed startup screen.
+route. A browser can also report a bare “Script error.” while hiding its
+source and stack. Startup continues in that case. If the game stalls, the
+terminal shows the stage of that report and offers retry. An explicit game
+startup failure still shows immediately.
 
 The shell must be running before it can return the terminal. Platform startup or
 connection delays before any response still cannot display custom HTML. The
