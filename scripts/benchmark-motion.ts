@@ -30,6 +30,7 @@ type Harness = {
     chatFeed?: ChatRecord[];
     world: {
       tick: number;
+      planeZ?: number;
       chunks: Map<string, Uint8Array>;
       players: Record<string, Position & Record<string, unknown>>;
     };
@@ -64,6 +65,7 @@ const allowed = new Set([
   "seed",
   "view",
   "label",
+  "drops",
 ]);
 for (const key of args.keys()) {
   if (!allowed.has(key)) throw new Error(`Unknown argument --${key}`);
@@ -79,6 +81,7 @@ const config = {
   count: Number(args.get("count") ?? 20),
   world: Number(args.get("world") ?? 16),
   rendered: Number(args.get("rendered") ?? 4),
+  drops: Number(args.get("drops") ?? 0),
   duration: Number(args.get("duration") ?? 60),
   rate: Number(args.get("rate") ?? 10),
   delay: Number(args.get("delay") ?? 50),
@@ -91,6 +94,8 @@ const config = {
 if (
   !Number.isInteger(config.count) || config.count < 1 || config.count > 20 ||
   ![16, 32].includes(config.world) ||
+  !Number.isInteger(config.drops) || config.drops < 0 ||
+  config.drops > config.world ** 2 ||
   !Number.isInteger(config.rendered) || config.rendered < 0 ||
   config.rendered > config.count ||
   !Number.isFinite(config.duration) || config.duration < 1 ||
@@ -132,9 +137,13 @@ const browser = await chromium.launch({
   args: ["--use-gl=angle", "--use-angle=swiftshader"],
 });
 async function harness(page: Page) {
-  await page.waitForFunction(() => Boolean((globalThis as PageHarness).__od), {
-    timeout: 30_000,
-  });
+  await page.waitForFunction(
+    () => Boolean((globalThis as PageHarness).__od),
+    undefined,
+    {
+      timeout: 30_000,
+    },
+  );
 }
 async function trace(page: Page, authoritative: boolean) {
   await page.evaluate(({ authoritative }) => {
@@ -263,6 +272,7 @@ try {
     await harness(page);
     await page.waitForFunction(
       () => (globalThis as PageHarness).__od.scene.localId.startsWith("peer-"),
+      undefined,
       { timeout: 30_000 },
     );
     const id = await page.evaluate(() =>
@@ -277,12 +287,14 @@ try {
     const world = (globalThis as PageHarness).__od.scene.world;
     delete world.players["npc-corner"];
     const cells: { id: string; x: number; y: number }[] = [];
+    const playZ = world.planeZ ?? 0;
+    const chunk = world.chunks.get("0,0");
     const safePath = (x: number, y: number) => {
       let safe = true;
-      for (let cy = Math.floor(y - .25); cy <= Math.ceil(y + 1.4); cy++) {
-        for (let cx = Math.floor(x - .25); cx <= Math.ceil(x + 1.4); cx++) {
-          // The search stays inside chunk 0,0, level 0.
-          if (world.chunks.get("0,0")?.[cy * 16 + cx] !== 1) safe = false;
+      for (let cy = Math.floor(y - .25); cy <= Math.ceil(y + .75); cy++) {
+        for (let cx = Math.floor(x - .25); cx <= Math.ceil(x + .75); cx++) {
+          // The search stays inside the first chunk on the walkable plane.
+          if (chunk?.[playZ * 256 + cy * 16 + cx] !== 1) safe = false;
         }
       }
       return safe;
@@ -293,14 +305,14 @@ try {
       }
       return cells;
     };
-    for (let y = 1; y < 12 && cells.length < ids.length; y += 2.5) {
-      for (let x = 1; x < 14 && cells.length < ids.length; x += 2.5) {
+    for (let y = 2; y < 13 && cells.length < ids.length; y += 2) {
+      for (let x = 2; x < 15 && cells.length < ids.length; x += 2) {
         if (!safePath(x, y)) continue;
         const id = ids[cells.length];
         Object.assign(world.players[id], {
           x,
           y,
-          z: 0,
+          z: playZ,
           previousX: x,
           previousY: y,
           move: null,
@@ -312,6 +324,21 @@ try {
     }
     return complete();
   }, ["self", ...guests.map((guest) => guest.id)]);
+  if (config.drops) {
+    await host.evaluate(async ({ drops, world: edge }) => {
+      const { dropItem } = await import(
+        new URL("../src/shared/items.js", document.baseURI).href
+      );
+      const { world } = (globalThis as PageHarness).__od.scene;
+      for (let i = 0; i < drops; i++) {
+        dropItem(world, {
+          x: i % edge,
+          y: Math.floor(i / edge),
+          z: world.planeZ ?? 0,
+        }, "coal");
+      }
+    }, config);
+  }
   await sleep(1_200);
   if (config.view === "master") {
     for (const page of [host, ...guests.map((guest) => guest.page)]) {
@@ -321,6 +348,7 @@ try {
       await page.keyboard.press("Enter");
       await page.waitForFunction(
         () => (globalThis as PageHarness).__od.scene.viewMode === "master",
+        undefined,
         { timeout: 10_000 },
       );
     }
@@ -341,7 +369,7 @@ try {
   );
   await collect(host);
   const began = Date.now();
-  const directions = ["f", "d", "s", "e"];
+  const directions = ["d", "s", "a", "w"];
   const active = [host, ...guests.map((guest) => guest.page)];
   let turn = 0;
   let lastProgress = began;
@@ -463,7 +491,7 @@ try {
   const markdown =
     `# Motion benchmark ${runId}\n\nLabel: ${config.label}; revision: ${revision}${
       dirty ? " (dirty)" : ""
-    }.\n\n${guests.length} guests, host plus ${config.rendered} rendered guests, ${config.world}×${config.world}, ${config.view} view, requested ${config.rate} Hz. Hold ${
+    }.\n\n${guests.length} guests, host plus ${config.rendered} rendered guests, ${config.world}×${config.world}, ${config.view} view, requested ${config.rate} Hz, ${config.drops} initial dropped stacks. Hold ${
       elapsed.toFixed(1)
     } s; delay ${config.delay} ms, jitter ±${config.jitter} ms, application-message loss ${config.loss}, seed ${config.seed}.\n\nPayload ${
       (report.payloadBytesPerSecond / 1_000).toFixed(1)
@@ -483,7 +511,7 @@ try {
       chatChecks.filter((check) => check.ok).length
     }/${chatChecks.length}. Failures: ${
       failures.length ? failures.join("; ") : "none"
-    }.\n\nRaw lag includes intended presentation delay and transport delay. Pauses and fast steps are diagnostic counts, not pass/fail thresholds; frame sampling gaps above 200 ms are excluded. This same-machine test measures data-channel payload and application delivery loss, not physical uplink or SCTP packet loss. The requested rate requires the server's motionHz harness support; baseline ignores it. Raw traces, channel counters, and build timings are in report.json.\n`;
+    }.\n\nRaw lag includes intended presentation delay and transport delay. Pauses and fast steps are diagnostic counts, not pass/fail thresholds; frame sampling gaps above 200 ms are excluded. This same-machine test measures data-channel payload and application delivery loss, not physical uplink or SCTP packet loss. The requested rate uses the server's motionHz harness setting. Raw traces, channel counters, and build timings are in report.json.\n`;
   await writeFile(`${output}/report.md`, markdown);
   console.log(
     `${config.label}: ${

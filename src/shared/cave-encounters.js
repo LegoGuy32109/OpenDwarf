@@ -2,8 +2,8 @@
 import {
   beyondSafeApproach,
   caveRoutes,
+  caveSpawnFilter,
   caveSteering,
-  hiddenCaveSpawn,
 } from "./cave-navigation.js";
 import {
   centerTile,
@@ -156,15 +156,17 @@ export function createCaveEncounters(world, random = Math.random) {
     );
     if (!explorers.length) return changed;
     const player = explorers[Math.floor(random() * explorers.length)];
+    const hidden = caveSpawnFilter(world, players);
     const candidates = caveRoutes(world, tile(player), 28, 1800).filter((at) =>
       at.steps >= 10 && distance(at, player) <= 22 &&
-      hiddenCaveSpawn(world, at, players)
+      hidden(at)
     );
     if (!candidates.length) return changed;
     const home = candidates[Math.floor(random() * candidates.length)];
     spawn(home, random() < 0.5 ? "skeleton" : "zombie");
+    const hiddenPartner = caveSpawnFilter(world, players);
     const partners = caveRoutes(world, home, 3, 30).filter((at) =>
-      at.steps >= 2 && hiddenCaveSpawn(world, at, players)
+      at.steps >= 2 && hiddenPartner(at)
     );
     if (partners.length) {
       const partner = partners[Math.floor(random() * partners.length)];

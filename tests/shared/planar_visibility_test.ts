@@ -32,3 +32,16 @@ test("planar sight reveals play cells and support without upper-level or floor-r
   assert(sight.memory.has("4,4,1"));
   assertEquals(sight.visible.has("6,4,1"), true);
 });
+
+test("a wall seen from an adjacent open cell reveals its own floor without revealing the cell beyond", () => {
+  const { world } = worldBuilder().planar().base(OPEN)
+    .tile({ x: 4, y: 3, z: 1 }, STONE)
+    .tile({ x: 4, y: 4, z: 1 }, STONE).build();
+  const sight = createVisibility();
+  recomputeVisibility(world, sight, { x: 3, y: 3, z: 1 });
+  assert(sight.visible.has("3,4,1"));
+  assert(sight.visible.has("4,4,1"));
+  assert(sight.visible.has("4,4,0"));
+  assert(!sight.visible.has("5,5,1"));
+  assert(!sight.visible.has("5,5,0"));
+});

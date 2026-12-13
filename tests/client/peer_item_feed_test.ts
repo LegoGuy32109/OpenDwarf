@@ -81,3 +81,33 @@ test("retry sends the remaining item updates after an interrupted publication", 
   publish(world, visible, false, channel);
   expect(delivered).toEqual(["items", "inventory", "held", "hotbar"]);
 });
+
+test("a visible stack change retries after a failed send; a hidden change sends nothing", () => {
+  const world = createOpenField();
+  const viewer = addPlayer(world, "viewer");
+  const publish = createPeerItemFeed(viewer.id);
+  const tile = { x: 5, y: 5, z: 1 };
+  const sight = new Set(["5,5,0"]);
+  const packets: string[] = [];
+  const channel = { send: (data: string) => packets.push(data) };
+  dropItem(world, tile, "coal");
+  publish(world, sight, false, channel);
+  packets.length = 0;
+
+  dropItem(world, { ...tile, x: 9 }, "diamond");
+  publish(world, sight, false, channel);
+  expect(packets).toEqual([]);
+  dropItem(world, tile, "coal");
+  expect(() =>
+    publish(world, sight, false, {
+      send() {
+        throw new Error("channel closed");
+      },
+    })
+  ).toThrow("channel closed");
+  publish(world, sight, false, channel);
+  expect(packets.map((packet) => JSON.parse(packet))).toEqual([{
+    type: "items",
+    entries: [{ ...tile, stacks: [{ kind: "coal", count: 2 }] }],
+  }]);
+});

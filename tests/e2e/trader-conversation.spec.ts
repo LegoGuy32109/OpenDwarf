@@ -29,18 +29,30 @@ const thinking = (host: Page, id: string) =>
     (__world, id) => __world.scene.world.players[id]?.typing === true,
     id,
   );
-/** Open the conversation by aiming at Ulgar from the tile the player stands on. */
-async function talkToUlgar(page: Page, aim: string[]) {
-  // A hidden tab draws no frames, so the menu would not see the key release.
-  await page.bringToFront();
-  const movement = aim.map((k) => ({ i: "w", k: "s", j: "a", l: "d" }[k]!));
-  for (const key of movement) await page.keyboard.down(key);
-  await waitTicks(page, 1);
-  for (const key of movement) await page.keyboard.up(key);
-  await waitTicks(page, 1);
-  await page.keyboard.press("Space");
-  for (const key of aim) await page.keyboard.up(key);
-  await expect.poll(() => shopOpen(page)).toBe(true);
+/** Put the speaker next to Ulgar and wait until their own tab sees the setup. */
+async function talkToUlgar(host: Page, speaker: Page, x: number) {
+  const id = await localId(speaker);
+  const facing = { x: 16 - x, y: -1 };
+  await readWorld(
+    host,
+    (world, { id, x, facing }) =>
+      world.edit({ players: [{ id, at: { x, y: 13, z: 1 }, facing }] }),
+    { id, x, facing },
+  );
+  await speaker.bringToFront();
+  await waitFor(
+    speaker,
+    () =>
+      readWorld(speaker, (world, { id, x, facing }) => {
+        const player = world.scene.world.players[id];
+        return player?.x === x && player.y === 13 &&
+          player.facing?.x === facing.x && player.facing?.y === facing.y &&
+          Boolean(world.scene.world.players["npc-ulgar"]);
+      }, { id, x, facing }),
+    { message: "speaker in place facing Ulgar" },
+  );
+  await speaker.keyboard.press("Space");
+  await expect.poll(() => shopOpen(speaker)).toBe(true);
 }
 /** Choose "What do you buy?" and confirm it. */
 async function askWhatYouBuy(page: Page) {
@@ -71,13 +83,9 @@ test("two players ask what Ulgar buys, and Ulgar answers each in order by name",
     const guestId = await localId(guest);
     await say(host, "/nick Hana");
     await say(guest, "/nick Gus");
-    await placePlayer(host, 16, 13, 1);
-    await placePlayer(host, 17, 13, 1, guestId);
     await placePlayer(host, 16, 16, 1, await localId(watcher));
-    await waitFrames(host, 3);
-    await waitFrames(guest, 3);
-    await talkToUlgar(host, ["i"]);
-    await talkToUlgar(guest, ["i", "j"]);
+    await talkToUlgar(host, host, 16);
+    await talkToUlgar(host, guest, 17);
     // Choices are private and the thought icon shows while a menu is open.
     await expect.poll(() => thinking(host, "self")).toBe(true);
     await expect.poll(() => thinking(host, guestId)).toBe(true);
@@ -122,10 +130,8 @@ test("walking out of range closes the menu, and the pending reply still arrives"
   const watcher = await joinGuest();
   try {
     await say(host, "/nick Hana");
-    await placePlayer(host, 16, 13, 1);
     await placePlayer(host, 15, 15, 1, await localId(watcher));
-    await waitFrames(host, 3);
-    await talkToUlgar(host, ["i"]);
+    await talkToUlgar(host, host, 16);
     await askWhatYouBuy(host);
     await expect.poll(() => heard(watcher)).toContain(`Hana: ${ASK}`);
     // Out of range: the menu closes and the thought icon goes with it.
@@ -150,9 +156,7 @@ test("a conversation with Ulgar shows both thought icons and a reply that names 
   await openWorld(page, "/?harness=1&layout=room");
   await ready(page);
   await say(page, "/nick Hana");
-  await placePlayer(page, 16, 13, 1);
-  await waitFrames(page, 3);
-  await talkToUlgar(page, ["i"]);
+  await talkToUlgar(page, page, 16);
   await expect.poll(() => thinking(page, "self")).toBe(true);
   await evidenceShot(page, "trader-conversation-menu");
   // Highlighting is silent: nothing is spoken until the choice is confirmed.

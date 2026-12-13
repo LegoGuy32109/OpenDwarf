@@ -1,6 +1,7 @@
 import { test } from "bun:test";
 import { assertEquals, assertExists } from "@std/assert";
 import {
+  guestActionNeedsSnapshot,
   type HostPeer,
   routeGuestControl,
 } from "../../src/client/host-messages.js";
@@ -65,4 +66,15 @@ test("connection controls maintain sequence, view and publication without world 
     "publish",
     "resync",
   ]);
+});
+
+test("only an accepted sword release publishes facing to the room", () => {
+  assertEquals(guestActionNeedsSnapshot("sword-release", false), false);
+  assertEquals(guestActionNeedsSnapshot("sword-release", true), true);
+  for (const accepted of [true, false]) {
+    for (const type of ["sword-aim", "sword-prepare", "sword-cancel"]) {
+      assertEquals(guestActionNeedsSnapshot(type, accepted), false);
+    }
+    assertEquals(guestActionNeedsSnapshot("pickup", accepted), true);
+  }
 });

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   beyondSafeApproach,
   caveRoutes,
+  caveSpawnFilter,
   caveSteering,
 } from "../../src/shared/cave-navigation.js";
 import { createSimulation } from "../../src/shared/simulation.js";
@@ -13,6 +14,7 @@ import { OPEN, readTile, STONE, writeTile } from "../../src/shared/terrain.js";
 import { buildWorld } from "../../src/shared/world-builder.js";
 import { authoredRecipe, roomRecipe } from "../../src/shared/world-recipes.js";
 import { ensureChunk } from "../../src/shared/terrain.js";
+import { addPlayer } from "../../src/shared/world.js";
 import { drainSounds } from "../../src/shared/sound.js";
 
 test("the normal cave leaves the approach empty and spawns one hidden, connected pack beyond it", () => {
@@ -109,4 +111,28 @@ test("a pursuing mob follows the last seen position when the dwarf ducks behind 
   sim.advanceTicks(12);
   expect(mob.x).toBeGreaterThan(whenHidden + 0.3);
   expect(mob.y).toBeCloseTo(9);
+});
+
+test("spawn searches use current sight, distance and occupancy for each group member", () => {
+  const { world } = buildWorld(authoredRecipe(16));
+  const viewer = addPlayer(world, "dwarf", { x: 1, y: 4, z: 1 });
+  const canSpawn = () => caveSpawnFilter(world, [viewer]);
+  const tile = { x: 10, y: 4, z: 1 };
+  expect(canSpawn()(tile)).toBe(false); // In sight.
+  writeTile(world, 5, 4, 1, STONE);
+  expect(canSpawn()(tile)).toBe(true);
+  viewer.x = 3;
+  expect(canSpawn()(tile)).toBe(false); // Too close even behind stone.
+  viewer.x = 2;
+  expect(canSpawn()(tile)).toBe(true); // Exactly eight tiles, out of sight.
+
+  const partner = addPlayer(world, "first-pack-member", { ...tile, x: 10.5 });
+  expect(canSpawn()(tile)).toBe(false);
+  partner.z++;
+  expect(canSpawn()(tile)).toBe(true);
+  partner.z--;
+  partner.health = 0;
+  expect(canSpawn()(tile)).toBe(true);
+  writeTile(world, 5, 4, 1, OPEN);
+  expect(canSpawn()(tile)).toBe(false); // The mined wall now reveals the tile.
 });

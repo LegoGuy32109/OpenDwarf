@@ -20,17 +20,25 @@ import {
   CHUNK_CELLS,
   chunkIndex,
   chunkKey,
+  copyChunkData,
   drainTileChanges,
   ensureChunk,
   OPEN,
   readOreStyle,
   readTile,
+  setChunk,
   setChunkCell,
   STONE,
+  touchChunk,
   UNKNOWN,
+  unloadChunk,
   writeTile,
 } from "../../src/shared/terrain.js";
-import { entityView } from "../../src/shared/view.js";
+import {
+  createPeerViewCache,
+  entityPlayers,
+  entityView,
+} from "../../src/shared/view.js";
 import { createVisibility, tileKey } from "../../src/shared/visibility.js";
 import { addPlayer } from "../../src/shared/world.js";
 import {
@@ -83,6 +91,72 @@ test("a reveal holds only the tiles that changed since the last packet", () => {
   const after = nextReveal(world, guest);
   assertEquals(tilesIn(after), 1);
   assertEquals(after.get("0,0")![chunkIndex(6, 8, 0)], STONE);
+});
+
+test("cached motion and state projections send the same masks and terrain deltas as a fresh scan", () => {
+  const world = createAuthoredWorld();
+  const player = addPlayer(world, "guest", { x: 7, y: 8, z: 0 });
+  const cached = hostGuest();
+  const reference = hostGuest();
+  const cache = createPeerViewCache();
+  const compare = () => {
+    // A motion projection can discover terrain before the reliable snapshot drains it.
+    const packet = (guest: Guest, projection?: typeof cache) => {
+      entityPlayers(
+        world,
+        "guest",
+        guest.sight,
+        guest.remembered,
+        guest.pending,
+        projection,
+      );
+      const view = entityView(
+        world,
+        "guest",
+        guest.sight,
+        guest.remembered,
+        guest.pending,
+        projection,
+      );
+      return JSON.stringify({
+        ...view,
+        reveal: drainReveal(guest.remembered, guest.pending),
+      });
+    };
+    assertEquals(packet(cached, cache), packet(reference));
+  };
+  compare();
+  compare();
+  const source = ensureChunk(world, 0, 0);
+  const index = chunkIndex(6, 8, 0);
+  setChunkCell(source, index, REDSTONE, 7);
+  touchChunk(source);
+  compare();
+  assertEquals(readOreStyle({ chunks: cached.remembered }, 6, 8, 0), 7);
+
+  const replacement = copyChunkData(source);
+  setChunkCell(replacement, index, REDSTONE, 32);
+  setChunk(world, 0, 0, replacement);
+  compare();
+  assertEquals(readOreStyle({ chunks: cached.remembered }, 6, 8, 0), 32);
+  cached.remembered.clear();
+  reference.remembered.clear();
+  compare();
+
+  player.x = 11;
+  compare();
+  // Rejoining or leaving master view marks all remembered terrain for resend.
+  markAllPending(cached.pending, cached.remembered);
+  markAllPending(reference.pending, reference.remembered);
+  compare();
+  world.generateChunk = createChunkGenerator(9);
+  world.pinned?.delete("0,0");
+  assert(unloadChunk(world, 0, 0));
+  compare();
+  setChunk(world, 0, 0, source);
+  compare();
+  player.x = 7;
+  compare();
 });
 
 test("material 0 leaves the guest's tile unchanged", () => {

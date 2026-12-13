@@ -35,7 +35,9 @@ export function caveRoutes(
 ) {
   /** @type {Route[]} */
   const queue = [{ ...from, steps: 0, first: null }];
-  const visited = new Set([tileKey(from.x, from.y, from.z)]);
+  // The search stays on one level. Rows avoid building a coordinate string
+  // for each attempted step, including steps into previously visited cells.
+  const visited = new Map([[from.y, new Set([from.x])]]);
   for (let index = 0; index < queue.length; index++) {
     const node = queue[index];
     if (done?.(node)) break;
@@ -43,31 +45,58 @@ export function caveRoutes(
     for (const [dx, dy] of NEIGHBORS) {
       if (queue.length >= budget) break;
       const x = node.x + dx, y = node.y + dy, z = node.z;
-      const key = tileKey(x, y, z);
-      if (visited.has(key)) continue;
-      visited.add(key);
-      const at = { x, y, z };
+      let row = visited.get(y);
+      if (!row) {
+        row = new Set();
+        visited.set(y, row);
+      }
+      if (row.has(x)) continue;
+      row.add(x);
       if (
         (!throughApproach && !beyondSafeApproach(x, y)) ||
         isSolid(world, x, y, z) || !isSolid(world, x, y, z - 1)
       ) continue;
-      queue.push({ ...at, steps: node.steps + 1, first: node.first ?? at });
+      queue.push({
+        x,
+        y,
+        z,
+        steps: node.steps + 1,
+        first: node.first ?? { x, y, z },
+      });
     }
   }
   return queue;
 }
 
-/** @param {World} world @param {Tile} at @param {import('./world.js').Player[]} players */
-export function hiddenCaveSpawn(world, at, players) {
-  return !players.some((player) => {
-    if (player.z !== at.z) return false;
-    const distance = Math.hypot(player.x - at.x, player.y - at.y);
-    return distance < 8 || (distance <= FOV_RADIUS &&
-      hasLineOfSight(world, visibilityPosition(player, world.tick), at));
-  }) && !Object.values(world.players).some((entity) =>
-    entity.health !== 0 && entity.z === at.z &&
-    Math.hypot(entity.x - at.x, entity.y - at.y) < 0.8
+/**
+ * Prepare the sight origins and bodies for one synchronous spawn search.
+ * Start a fresh search after adding a pack member, so its tile is occupied.
+ * @param {World} world @param {import('./world.js').Player[]} players
+ * @returns {(at:Tile)=>boolean}
+ */
+export function caveSpawnFilter(world, players) {
+  const viewers = players.map((player) => ({
+    player,
+    from: visibilityPosition(player, world.tick),
+  }));
+  const occupants = Object.values(world.players).filter((entity) =>
+    entity.health !== 0
   );
+  return (at) =>
+    !viewers.some(({ player, from }) => {
+      const dx = player.x - at.x, dy = player.y - at.y;
+      if (
+        player.z !== at.z || Math.abs(dx) > FOV_RADIUS ||
+        Math.abs(dy) > FOV_RADIUS
+      ) return false;
+      const distance = Math.hypot(dx, dy);
+      return distance < 8 ||
+        (distance <= FOV_RADIUS && hasLineOfSight(world, from, at));
+    }) && !occupants.some((entity) => {
+      const dx = entity.x - at.x, dy = entity.y - at.y;
+      return entity.z === at.z && Math.abs(dx) < 0.8 && Math.abs(dy) < 0.8 &&
+        Math.hypot(dx, dy) < 0.8;
+    });
 }
 
 /** @param {World} world @param {Tile} from @param {Tile} to */

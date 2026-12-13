@@ -2,8 +2,8 @@
 import {
   beyondSafeApproach,
   caveRoutes,
+  caveSpawnFilter,
   caveSteering,
-  hiddenCaveSpawn,
 } from "./cave-navigation.js";
 import {
   centerTile,
@@ -341,11 +341,12 @@ export function createCaveBats(world, random = Math.random) {
       beyondSafeApproach(player.x, player.y)
     );
     if (!explorer) return false;
+    const hidden = caveSpawnFilter(world, players);
     const candidates = caveRoutes(world, tile(explorer), 28, 1800).filter((
       at,
     ) =>
       at.steps >= 10 && gap(at, explorer) <= 22 &&
-      hiddenCaveSpawn(world, at, players)
+      hidden(at)
     );
     const home = candidates[Math.floor(random() * candidates.length)];
     if (!home) return false;

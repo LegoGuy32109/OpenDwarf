@@ -1,7 +1,7 @@
 import { openWorld, readWorld } from "./world.ts";
 import { expect, test } from "./fixtures.ts";
 import { type Page } from "@playwright/test";
-import { holdTicks, waitFor, waitTicks } from "./time.ts";
+import { holdTicks, waitFor } from "./time.ts";
 import { clickUi, ready, say } from "./ui.ts";
 type Position = {
   tick: number;
@@ -171,10 +171,10 @@ async function predictionSeparation(
   host: Page,
   first: Page,
   positions: (page: Page) => Promise<Positions>,
+  initial: Positions,
 ) {
   let largestSeparation = 0;
-  for (let sample = 0; sample < 20; sample++) {
-    await waitTicks(first, 2);
+  await waitFor(host, async () => {
     const [authoritative, local] = await Promise.all([
       positions(host),
       positions(first),
@@ -189,7 +189,10 @@ async function predictionSeparation(
         ),
       );
     }
-  }
+    return authoritative.every((player, i) =>
+      player && initial[i] && initial[i].y - player.y >= 1
+    );
+  }, { message: "both guests walking one tile north" });
   return largestSeparation;
 }
 
@@ -256,13 +259,25 @@ test("held and reversed guest movement converges in host and two joining tabs", 
   await expect.poll(async () => (await positions(host)).every(Boolean)).toBe(
     true,
   );
+  // Keep both routes in mutual sight. Sampling round trips must not set the
+  // distance walked, since each round trip can span more ticks under load.
+  await readWorld(host, (world, ids) =>
+    world.edit({
+      players: ids.map((id, i) => ({ id, at: { x: 10 + i, y: 9, z: 1 } })),
+    }), [firstId, secondId]);
+  await waitRestingPositions(host, [host, first, second], positions);
   const initial = await positions(host);
   await first.keyboard.down("w");
   await second.keyboard.down("w");
-  const largestSeparation = await predictionSeparation(host, first, positions);
+  const largestSeparation = await predictionSeparation(
+    host,
+    first,
+    positions,
+    initial,
+  );
   await first.keyboard.up("w");
-  await holdTicks(first, "s", 13);
   await second.keyboard.up("w");
+  await holdTicks(first, "s", 6);
   expect(largestSeparation).toBeLessThanOrEqual(1.5);
   // Every tab settles on the host's resting positions.
   await waitRestingPositions(host, [host, first, second], positions);

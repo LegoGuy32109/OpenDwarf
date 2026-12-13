@@ -1,4 +1,4 @@
-import { openWorld, readWorld } from "./world.ts";
+import { openWorld, placePlayer, readWorld } from "./world.ts";
 import { expect, test } from "./fixtures.ts";
 import { type BrowserContext, type Page } from "@playwright/test";
 import { evidenceShot } from "./evidence.ts";
@@ -19,28 +19,6 @@ const position = (page: Page) =>
     const scene = __world.scene;
     return scene.world.players[scene.localId];
   });
-/** Confirm the listener has stopped in both authoritative and predicted state. */
-const stationary = (page: Page, id?: string) =>
-  readWorld(page, (world, id) => {
-    const player = world.scene.world.players[id ?? world.scene.localId];
-    return Math.hypot(player.vx ?? 0, player.vy ?? 0) < 0.01;
-  }, id);
-/** Stand the host's player still at a position. */
-const placeAt = (page: Page, x: number, y: number) =>
-  readWorld(page, (__world, [px, py]) => {
-    const scene = __world.scene;
-    const player = scene.world.players[scene.localId];
-    __world.edit({
-      players: [{
-        id: player.id,
-        at: {
-          x: px,
-          y: py,
-          z: player.z,
-        },
-      }],
-    });
-  }, [x, y]);
 const isStep = (sound: Played, own: boolean) =>
   sound.tags[0] === "step" && sound.own === own;
 /** Open a host and a guest that joined it. */
@@ -101,23 +79,21 @@ test("a source behind rock is muffled, one beyond 12 tiles is not heard", async 
   // A stone wall between the host's side and the guest, across the whole room.
   await readWorld(host, (__world) => {
     const terrain = __world.materials;
-    for (let y = 3; y <= 14; y++) {
-      __world.edit({
-        tiles: [{
-          bounds: {
-            minX: 5,
-            maxX: 5,
-            minY: y,
-            maxY: y,
-            minZ: 1,
-            maxZ: 1,
-          },
-          material: terrain.STONE,
-        }],
-      });
-    }
+    __world.edit({
+      tiles: [{
+        bounds: {
+          minX: 5,
+          maxX: 5,
+          minY: 3,
+          maxY: 14,
+          minZ: 1,
+          maxZ: 1,
+        },
+        material: terrain.STONE,
+      }],
+    });
   });
-  await placeAt(host, 2, 9);
+  await placePlayer(host, 2, 9, 1);
   await expect.poll(async () => (await position(guest))?.x).toBeGreaterThan(5);
   await waitTicks(host, 10);
   expect(await seesSource()).toBe(false);
@@ -137,42 +113,32 @@ test("a source behind rock is muffled, one beyond 12 tiles is not heard", async 
     behind.map(() => true),
   );
   await evidenceShot(guest, "sound-events-muffled");
-  // Walk by the host's authoritative listener position, with room for prediction
-  // corrections before checking silence beyond the 12-tile hearing range.
+  // Set up the out-of-range listener on the host and wait for guest delivery.
   const guestId = await readWorld(guest, (world) => world.scene.localId);
   const listenerX = () =>
     readWorld(host, (world, id) => world.scene.world.players[id].x, guestId);
   await readWorld(host, (__world) => {
     const terrain = __world.materials;
-    for (let y = 3; y <= 14; y++) {
-      __world.edit({
-        tiles: [{
-          bounds: {
-            minX: 5,
-            maxX: 5,
-            minY: y,
-            maxY: y,
-            minZ: 1,
-            maxZ: 1,
-          },
-          material: terrain.OPEN,
-        }],
-      });
-    }
+    __world.edit({
+      tiles: [{
+        bounds: {
+          minX: 5,
+          maxX: 5,
+          minY: 3,
+          maxY: 14,
+          minZ: 1,
+          maxZ: 1,
+        },
+        material: terrain.OPEN,
+      }],
+    });
   });
-  await holdUntil(
-    guest,
-    "a",
-    async () => (await listenerX()) < 1.6,
-  );
-  await waitFor(host, async () => {
-    const [authoritative, predicted] = await Promise.all([
-      stationary(host, guestId),
-      stationary(guest),
-    ]);
-    return authoritative && predicted;
-  }, { message: "listener stopped on both peers" });
-  await placeAt(host, 14.6, 13);
+  await placePlayer(host, 1, 7, 1, guestId);
+  await waitFor(guest, async () => {
+    const player = await position(guest);
+    return player?.x === 1 && player.y === 7;
+  }, { message: "guest received its out-of-range listener position" });
+  await placePlayer(host, 14.6, 13, 1);
   await waitTicks(host, 10);
   expect(Math.abs((await position(host))!.x - (await listenerX())))
     .toBeGreaterThan(12);

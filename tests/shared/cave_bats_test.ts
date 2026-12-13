@@ -284,3 +284,33 @@ test.each([[1, "bat-death"], [2, "bat-hurt"]] as const)(
     ).toEqual([[cue]]);
   },
 );
+
+test("equally audible footsteps send a bat away from the first sound", () => {
+  for (const first of [-1, 1]) {
+    const { world } = worldBuilder().planar().base(STONE).bounds({
+      minX: 32,
+      maxX: 95,
+      minY: 0,
+      maxY: 15,
+      minZ: 0,
+      maxZ: 7,
+    }).build();
+    for (let x = 33; x <= 94; x++) writeTile(world, x, 9, 1, OPEN);
+    const bat = enableLocomotion(
+      addPlayer(world, "bat", { x: 64, y: 9, z: 1 }),
+    );
+    bat.monster = "bat";
+    const act = createBatAI(world, bat, () => 0);
+    for (const direction of [first, -first]) {
+      recordSound(world, {
+        x: 64 + direction,
+        y: 9,
+        z: 1,
+        source: "dwarf",
+        tags: ["step", "run"],
+      });
+    }
+    act();
+    expect(Math.sign(bat.x - 64)).toBe(-first);
+  }
+});

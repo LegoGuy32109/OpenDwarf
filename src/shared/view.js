@@ -4,6 +4,7 @@ import {
   chunkCoord,
   chunkIndex,
   chunkKey,
+  chunkVersion,
   copyChunkCell,
   createChunkData,
   getChunk,
@@ -74,8 +75,16 @@ export function viewMotionPosition(motion, tick) {
   };
 }
 
-/** @param {World} world @param {Visibility} sight @param {RememberedTerrain} rememberedTerrain @param {import('./reveal.js').PendingReveal} [pending] */
-function rememberVisibleTiles(world, sight, rememberedTerrain, pending) {
+/** @typedef {{source:import('./terrain.js').ChunkData|null, version:number, memory:import('./terrain.js').ChunkData|undefined}} ChunkStamp */
+
+/** @param {World} world @param {Visibility} sight @param {RememberedTerrain} rememberedTerrain @param {import('./reveal.js').PendingReveal} [pending] @param {Map<string,ChunkStamp>} [chunks] */
+function rememberVisibleTiles(
+  world,
+  sight,
+  rememberedTerrain,
+  pending,
+  chunks,
+) {
   // Visible tiles arrive in runs inside one chunk, so remember the last pair.
   let lastCx = NaN;
   let lastCy = NaN;
@@ -93,13 +102,20 @@ function rememberVisibleTiles(world, sight, rememberedTerrain, pending) {
       lastCy = cy;
       source = getChunk(world, cx, cy);
       remembered = null;
+      const rememberedKey = chunkKey(cx, cy);
       if (source) {
-        const rememberedKey = chunkKey(cx, cy);
         remembered = rememberedTerrain.get(rememberedKey) ?? null;
         if (!remembered) {
           remembered = createChunkData(UNKNOWN);
           rememberedTerrain.set(rememberedKey, remembered);
         }
+      }
+      if (chunks && !chunks.has(rememberedKey)) {
+        chunks.set(rememberedKey, {
+          source,
+          version: chunkVersion(source),
+          memory: rememberedTerrain.get(rememberedKey),
+        });
       }
     }
     if (!source || !remembered) continue;
@@ -159,19 +175,21 @@ function visiblePlayer(player, viewer, sight, tick) {
 }
 
 /** Sight copies each newly seen or changed tile into `rememberedTerrain` and marks it in `pending`. */
-/** @param {World} world @param {string} viewerId @param {Visibility} sight @param {RememberedTerrain} rememberedTerrain @param {import('./reveal.js').PendingReveal} [pending] */
+/** @param {World} world @param {string} viewerId @param {Visibility} sight @param {RememberedTerrain} rememberedTerrain @param {import('./reveal.js').PendingReveal} [pending] @param {ReturnType<typeof createPeerViewCache>} [cache] */
 export function entityPlayers(
   world,
   viewerId,
   sight,
   rememberedTerrain,
   pending,
+  cache,
 ) {
   const viewer = world.players[viewerId];
   if (viewer) {
     recomputeVisibility(world, sight, visibilityPosition(viewer, world.tick));
   }
-  rememberVisibleTiles(world, sight, rememberedTerrain, pending);
+  if (cache) cache.remember(world, sight, rememberedTerrain, pending);
+  else rememberVisibleTiles(world, sight, rememberedTerrain, pending);
   /** @type {World['players']} */
   const players = {};
   for (const [id, player] of Object.entries(world.players)) {
@@ -181,13 +199,63 @@ export function entityPlayers(
   return players;
 }
 
-/** @param {World} world @param {string} viewerId @param {Visibility} sight @param {RememberedTerrain} rememberedTerrain @param {import('./reveal.js').PendingReveal} [pending] */
+/** @param {World} world @param {RememberedTerrain} memory @param {Map<string,ChunkStamp>} chunks */
+function sameVisibleChunks(world, memory, chunks) {
+  for (const [key, stamp] of chunks) {
+    const source = world.chunks.get(key) ?? null;
+    if (
+      source !== stamp.source || chunkVersion(source) !== stamp.version ||
+      memory.get(key) !== stamp.memory
+    ) return false;
+  }
+  return true;
+}
+
+/** One host peer's entity view. A sight recomputation replaces its visible set.
+ * In-place terrain writes bump chunkVersion; loading or replacing a chunk changes its identity.
+ */
+export function createPeerViewCache() {
+  /** @type {Set<string>|undefined} */
+  let visible;
+  /** @type {ReturnType<typeof packVisibility>|undefined} */
+  let packed;
+  /** @type {Set<string>|undefined} */
+  let rememberedSight;
+  /** @type {Map<string,ChunkStamp>} */
+  const chunks = new Map();
+  return {
+    /** @param {World} world @param {Visibility} sight @param {RememberedTerrain} memory @param {import('./reveal.js').PendingReveal} [pending] */
+    remember(world, sight, memory, pending) {
+      if (
+        rememberedSight === sight.visible &&
+        sameVisibleChunks(world, memory, chunks)
+      ) return;
+      chunks.clear();
+      rememberVisibleTiles(world, sight, memory, pending, chunks);
+      rememberedSight = sight.visible;
+    },
+
+    /** @param {Visibility} sight */
+    pack(sight) {
+      if (
+        !packed || visible !== sight.visible || packed.sample !== sight.sample
+      ) {
+        packed = packVisibility(sight);
+        visible = sight.visible;
+      }
+      return packed;
+    },
+  };
+}
+
+/** @param {World} world @param {string} viewerId @param {Visibility} sight @param {RememberedTerrain} rememberedTerrain @param {import('./reveal.js').PendingReveal} [pending] @param {ReturnType<typeof createPeerViewCache>} [cache] */
 export function entityView(
   world,
   viewerId,
   sight,
   rememberedTerrain,
   pending,
+  cache,
 ) {
   const players = entityPlayers(
     world,
@@ -195,12 +263,13 @@ export function entityView(
     sight,
     rememberedTerrain,
     pending,
+    cache,
   );
   return {
     world: {
       tick: world.tick,
       players,
     },
-    visibility: packVisibility(sight),
+    visibility: cache ? cache.pack(sight) : packVisibility(sight),
   };
 }

@@ -76,7 +76,9 @@ export function chunkOreStyles(chunk) {
   return oreStyles.get(chunk);
 }
 
-/** @param {ChunkData} chunk @param {number} index @param {number} material @param {number} [oreStyle] */
+/** Low-level cell write for generation and batch updates. After changing an
+ * already published chunk in place, call `touchChunk` once for the batch.
+ * @param {ChunkData} chunk @param {number} index @param {number} material @param {number} [oreStyle] */
 export function setChunkCell(chunk, index, material, oreStyle = 0) {
   let styles = oreStyles.get(chunk);
   if (chunk[index] === material && (styles?.[index] ?? 0) === oreStyle) {

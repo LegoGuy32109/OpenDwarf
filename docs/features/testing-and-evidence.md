@@ -17,6 +17,26 @@ system Chromium installation is used when present. Otherwise Playwright
 launches its pinned headless shell. The smoke and nightly browser jobs install
 that shell with its system dependencies using `--with-deps --only-shell chromium`.
 
+## Checks that need services
+
+The default local run skips 19 Turso store contracts when the test process
+has no `TURSO_DB_URL` and `TURSO_DB_TOKEN`. The same contracts also run
+against the memory store. To exercise the SQL adapter locally, run a disposable
+libSQL server and pass its URL and a dummy token to verify:
+
+```sh
+docker run -d --rm --name od-store-check -p 127.0.0.1:8697:8080 ghcr.io/tursodatabase/libsql-server:v0.24.32
+TURSO_DB_URL=http://127.0.0.1:8697 TURSO_DB_TOKEN=local-test bun run verify
+docker stop od-store-check
+```
+
+The store tests write promotions, session history and leases. Use a fresh
+database. CI uses the dedicated `od-test` database. The real Xirsys browser
+case needs `XIRSYS_IDENT`, `XIRSYS_SECRET` and `XIRSYS_CHANNEL` in the
+environment of `bun run e2e tests/e2e/xirsys.spec.ts`. Playwright starts a
+second server on `PORT + 1` for that connection. Other multiplayer cases use
+the local relay.
+
 ## Unit tests for a diff
 
 ```sh

@@ -65,3 +65,21 @@ export function routeGuestControl(peer, message) {
       peer.enqueueAction(message);
   }
 }
+
+/**
+ * Sword preparation stays on the host. An accepted release changes the
+ * attacker's facing, even if its swing later misses.
+ * @param {unknown} type @param {boolean} accepted
+ */
+export function guestActionNeedsSnapshot(type, accepted) {
+  switch (type) {
+    case "sword-prepare":
+    case "sword-aim":
+    case "sword-cancel":
+      return false;
+    case "sword-release":
+      return accepted;
+    default:
+      return true;
+  }
+}

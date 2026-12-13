@@ -20,7 +20,11 @@ import {
   tileSeen,
   visibilityPosition,
 } from "../shared/visibility.js";
-import { entityPlayers, entityView } from "../shared/view.js";
+import {
+  createPeerViewCache,
+  entityPlayers,
+  entityView,
+} from "../shared/view.js";
 import { createSignaling } from "./signaling.js";
 import { createSnapshotSender } from "./snapshot-sender.js";
 import { drainSounds, soundsFor, sourceTile } from "../shared/sound.js";
@@ -43,7 +47,10 @@ import {
   selectedRoute,
   ticket,
 } from "./network-common.js";
-import { routeGuestControl } from "./host-messages.js";
+import {
+  guestActionNeedsSnapshot,
+  routeGuestControl,
+} from "./host-messages.js";
 import { revealPeerChanges } from "./network-reveal.js";
 import { createActionConfirmer } from "./action-confirmation.js";
 
@@ -194,6 +201,7 @@ export function startHost(scene, session, sounds = {}) {
       encodedChars: 0,
     };
     const sight = createVisibility();
+    const viewCache = createPeerViewCache();
     /** @type {Map<string,import('../shared/chat.js').ChatBand>} */
     const chatBands = new Map();
     /** @type {import('../shared/view.js').RememberedTerrain} */
@@ -368,11 +376,9 @@ export function startHost(scene, session, sounds = {}) {
               reason: result.reason,
             });
           }
-          if (
-            message.type !== "sword-prepare" &&
-            message.type !== "sword-aim" &&
-            message.type !== "sword-cancel"
-          ) publish();
+          if (guestActionNeedsSnapshot(message.type, result.ok === true)) {
+            publish();
+          }
         },
       );
     }
@@ -458,6 +464,7 @@ export function startHost(scene, session, sounds = {}) {
               sight,
               rememberedTerrain,
               pendingReveal,
+              viewCache,
             );
           const player = scene.world.players[playerId];
           if (mode === "master" && player) {
@@ -502,6 +509,7 @@ export function startHost(scene, session, sounds = {}) {
               sight,
               rememberedTerrain,
               pendingReveal,
+              viewCache,
             );
           timing.filterMs += performance.now() - began;
           const previousSight = sightRevision;

@@ -9,8 +9,9 @@ import {
   STONE,
   writeTile,
 } from "../../src/shared/terrain.js";
-import { entityView } from "../../src/shared/view.js";
+import { createPeerViewCache, entityView } from "../../src/shared/view.js";
 import { createVisibility, tileKey } from "../../src/shared/visibility.js";
+import { packVisibility } from "../../src/shared/visibility-wire.js";
 import { addPlayer } from "../../src/shared/world.js";
 
 test("a snapshot before the tile drain cannot keep a stationary guest's old sight", () => {
@@ -29,11 +30,22 @@ test("a snapshot before the tile drain cannot keep a stationary guest's old sigh
     master: new Map<string, Uint8Array>(),
     pending: createPendingReveal(),
   };
+  const cache = createPeerViewCache();
   const publish = () => {
-    entityView(world, "guest", guest.sight, guest.remembered, guest.pending);
-    return drainReveal(guest.remembered, guest.pending);
+    const view = entityView(
+      world,
+      "guest",
+      guest.sight,
+      guest.remembered,
+      guest.pending,
+      cache,
+    );
+    assertEquals(view.visibility, packVisibility(guest.sight));
+    drainReveal(guest.remembered, guest.pending);
+    return view.visibility;
   };
-  publish();
+  const before = publish();
+  assert(before === publish());
   const beyondWall = tileKey(9, 8, 0);
   assert(!guest.sight.visible.has(beyondWall));
   writeTile(world, 8, 8, 0, OPEN);
@@ -43,7 +55,7 @@ test("a snapshot before the tile drain cannot keep a stationary guest's old sigh
   assertEquals(guest.pending.size, 0);
   assert(revealPeerChanges(guest, drainTileChanges(world)));
   assertEquals(guest.sight.sample, "");
-  publish();
+  assert(before !== publish());
   assert(guest.sight.visible.has(beyondWall));
 });
 

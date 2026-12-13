@@ -1,5 +1,5 @@
 // @ts-check
-import { droppedEntries, droppedItems, inventoryOf } from "../shared/items.js";
+import { droppedItems, inventoryOf } from "../shared/items.js";
 import { heldItem } from "../shared/mining.js";
 import { hotbarView } from "../shared/hotbar.js";
 import { itemSeen } from "../shared/reach.js";
@@ -7,6 +7,9 @@ import { itemSeen } from "../shared/reach.js";
 /** Start a fresh item feed for one connection attempt. @param {string} playerId */
 export function createPeerItemFeed(playerId) {
   let lastItems = "";
+  let lastVersion = -1;
+  /** @type {import("../shared/items.js").DroppedEntry[]} */
+  let lastVisibleDrops = [];
   let lastInventory = "";
   let lastHeld = "";
   let lastHotbar = "";
@@ -21,15 +24,25 @@ export function createPeerItemFeed(playerId) {
   return function publishItems(world, visible, master, channel) {
     const player = world.players[playerId];
     if (!player) return;
-    const entries = droppedItems(world).tiles.size
-      ? droppedEntries(world).filter((entry) =>
-        master || itemSeen(visible, entry)
-      )
-      : [];
-    const items = JSON.stringify(entries);
-    if (items !== lastItems) {
-      channel.send(`{"type":"items","entries":${items}}`);
-      lastItems = items;
+    const store = droppedItems(world);
+    const entries = [];
+    for (const entry of store.tiles.values()) {
+      if (master || itemSeen(visible, entry)) entries.push(entry);
+    }
+    // A stack can change in place, and walking can change which unchanged
+    // stacks this peer sees. Either change needs a fresh wire comparison.
+    if (
+      store.version !== lastVersion ||
+      entries.length !== lastVisibleDrops.length ||
+      entries.some((entry, index) => entry !== lastVisibleDrops[index])
+    ) {
+      const items = JSON.stringify(entries);
+      if (items !== lastItems) {
+        channel.send(`{"type":"items","entries":${items}}`);
+        lastItems = items;
+      }
+      lastVersion = store.version;
+      lastVisibleDrops = entries;
     }
     const stacks = JSON.stringify(inventoryOf(player));
     if (stacks !== lastInventory) {

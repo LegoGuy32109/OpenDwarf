@@ -174,18 +174,12 @@ function loadedAround(world, position) {
   return bits;
 }
 
-/** @param {World} world @param {Tile} position @param {number} x @param {number} y @param {number} z @param {number} radiusSquared */
-function visibleTile(world, position, x, y, z, radiusSquared) {
-  const dx = x - position.x, dy = y - position.y, dz = z - position.z;
-  return dx * dx + dy * dy + dz * dz <= radiusSquared &&
-    nearLoadedTerrain(world, x, y) &&
-    hasLineOfSight(world, position, { x, y, z });
-}
+const WALL_NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
 /** @param {World} world @param {Tile} position */
-function visibleWithinRadius(world, position) {
-  const next = new Set();
-  const radiusSquared = FOV_RADIUS * FOV_RADIUS;
-  // One stone tile beyond loaded chunks is the farthest exterior surface visible.
+function directSight(world, position) {
+  /** @type {Tile[]} */
+  const direct = [];
   const minX = Math.floor(position.x) - FOV_RADIUS;
   const minY = Math.floor(position.y) - FOV_RADIUS;
   const minZ = world.planeZ ?? -1;
@@ -193,27 +187,49 @@ function visibleWithinRadius(world, position) {
   for (let z = minZ; z <= maxZ; z++) {
     for (let y = minY; y <= minY + 2 * FOV_RADIUS + 1; y++) {
       for (let x = minX; x <= minX + 2 * FOV_RADIUS + 1; x++) {
-        if (visibleTile(world, position, x, y, z, radiusSquared)) {
-          next.add(tileKey(x, y, z));
-        }
+        const dx = x - position.x, dy = y - position.y, dz = z - position.z;
+        if (
+          dx * dx + dy * dy + dz * dz > FOV_RADIUS * FOV_RADIUS ||
+          !nearLoadedTerrain(world, x, y)
+        ) continue;
+        const tile = { x, y, z };
+        if (!hasLineOfSight(world, position, tile)) continue;
+        direct.push(tile);
       }
     }
   }
-  return next;
+
+  return direct;
 }
-/** @param {World} world @param {Set<string>} next @param {Tile} position */
-function revealAdjacentWalls(world, next, position) {
-  // Reveal walls next to visible air, even when the wall center is behind a ray.
-  for (const key of [...next]) {
-    const [x, y, z] = parseTileKey(key);
-    if (isSolid(world, x, y, z)) continue;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      if (isSolid(world, x + dx, y + dy, z)) {
-        next.add(tileKey(x + dx, y + dy, z));
+
+/** @param {World} world @param {Tile} position */
+function visibleWithinRadius(world, position) {
+  const direct = directSight(world, position);
+  const next = new Set(direct.map(({ x, y, z }) => tileKey(x, y, z)));
+  // Adjacent walls can be visible even when a ray to their center is blocked.
+  // Only directly seen air reveals its neighbors.
+  const planarWalls = [];
+  for (const { x, y, z } of direct) {
+    if (isSolid(world, x, y, z)) {
+      continue;
+    }
+    for (const [dx, dy] of WALL_NEIGHBORS) {
+      const nx = x + dx, ny = y + dy;
+      if (!isSolid(world, nx, ny, z)) continue;
+      const key = tileKey(nx, ny, z);
+      if (world.planeZ === z && !next.has(key)) {
+        planarWalls.push({ x: nx, y: ny, z });
       }
+      next.add(key);
     }
     if (z <= position.z) next.add(tileKey(x, y, z - 1));
   }
+  if (world.planeZ !== undefined) {
+    // Supporting floors inherit sight from both visible centers and wall edges.
+    for (const { x, y, z } of direct) next.add(tileKey(x, y, z - 1));
+    for (const { x, y, z } of planarWalls) next.add(tileKey(x, y, z - 1));
+  }
+  return next;
 }
 
 /** @param {World} world @param {Visibility} state @param {Tile} position */
@@ -225,14 +241,6 @@ export function recomputeVisibility(world, state, position) {
     (state.loaded === undefined || state.loaded === loaded)
   ) return false;
   const next = visibleWithinRadius(world, position);
-  revealAdjacentWalls(world, next, position);
-  if (world.planeZ !== undefined) {
-    // Support inherits play-cell sight. Lower rays must not reveal hidden caves.
-    for (const key of [...next]) {
-      const [x, y, z] = parseTileKey(key);
-      if (z === world.planeZ) next.add(tileKey(x, y, z - 1));
-    }
-  }
   for (const key of state.visible) if (!next.has(key)) state.memory.add(key);
   for (const key of next) state.memory.delete(key);
   state.visible = next;
