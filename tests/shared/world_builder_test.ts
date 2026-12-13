@@ -23,7 +23,7 @@ import {
 } from "../../src/shared/terrain.js";
 import { dropItem, droppedAt, inventoryOf } from "../../src/shared/items.js";
 import { miningActions } from "../../src/shared/mining.js";
-import { drainSounds } from "../../src/shared/sound.js";
+import { drainSounds, soundsThisTick } from "../../src/shared/sound.js";
 import { decodeState, encodeWorld } from "../../src/shared/wire.js";
 
 function small() {
@@ -192,6 +192,44 @@ test("alternative registered generators and behaviors run headlessly", () => {
   assertEquals(sim.world.players.npc.name, "marked");
   ensureChunk(sim.world, -1, 0);
   assertEquals(readTile(sim.world, -1, 2, 1), OPEN);
+});
+test("a recipe NPC can react to a dwarf's footstep before the host drains the tick", () => {
+  registerWorldBehavior("unit-startle", (world, id, _params, random) => () => {
+    if (
+      soundsThisTick(world).some((s) =>
+        s.source === "dwarf" && s.tags.includes("step")
+      )
+    ) {
+      world.players[id].facing = { x: random() < 0.5 ? -1 : 1, y: 0 };
+    }
+  }, "afterSteps");
+  const definition = small().entity({
+    id: "listener",
+    at: { x: 4, y: 6, z: 1 },
+    behavior: { id: "unit-startle" },
+  }).definition();
+
+  for (const [roll, expectedX] of [[0.125, -1], [0.875, 1]]) {
+    let choices = 0;
+    const sim = createSimulation(definition, {
+      random: () => {
+        choices++;
+        return roll;
+      },
+    });
+    sim.join("dwarf");
+    sim.input("dwarf", { x: 1, y: 0 });
+    let heardStep = false;
+    for (let tick = 0; tick < 20 && !heardStep; tick++) {
+      sim.advanceTicks();
+      heardStep = drainSounds(sim.world).some((sound) =>
+        sound.source === "dwarf" && sound.tags.includes("step")
+      );
+      assertEquals(choices, heardStep ? 1 : 0);
+    }
+    assert(heardStep);
+    assertEquals(sim.world.players.listener.facing, { x: expectedX, y: 0 });
+  }
 });
 test("player actions apply next tick in submission order, including contested pickups", () => {
   const sim = createSimulation(

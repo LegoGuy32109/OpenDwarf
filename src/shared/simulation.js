@@ -60,11 +60,12 @@ import {
 
 /** @typedef {import('./world.js').World} World */
 /** @typedef {import('./world-builder.js').WorldDefinition} WorldDefinition */
-/** @typedef {(world:World,id:string,params:Record<string,unknown>)=>()=>void} BehaviorFactory */
-/** @type {Map<string,BehaviorFactory>} */
+/** @typedef {(world:World,id:string,params:Record<string,unknown>,random:()=>number)=>()=>void} BehaviorFactory */
+/** @typedef {"beforeMovement"|"afterSteps"} BehaviorTiming */
+/** @type {Map<string,{factory:BehaviorFactory,timing:BehaviorTiming}>} */
 const behaviors = new Map();
-behaviors.set("still", () => () => {});
-behaviors.set("patrol", (world, id, params) => {
+registerWorldBehavior("still", () => () => {});
+registerWorldBehavior("patrol", (world, id, params) => {
   const start = { ...world.players[id] };
   let sequence = 0;
   const points = /** @type {{x:number,y:number}[]} */ (params.waypoints ?? []);
@@ -128,12 +129,19 @@ behaviors.set("patrol", (world, id, params) => {
     else tilePatrol(player);
   };
 });
-/** @param {string} id @param {BehaviorFactory} factory */
-export function registerWorldBehavior(id, factory) {
+/**
+ * Ordinary NPCs act before movement. A sound-reactive NPC can act after
+ * footsteps have been recorded and before melee impact in the same tick.
+ * @param {string} id @param {BehaviorFactory} factory @param {BehaviorTiming} [timing]
+ */
+export function registerWorldBehavior(id, factory, timing = "beforeMovement") {
   if (!id || behaviors.has(id)) {
     throw new Error(`Behavior already registered: ${id}`);
   }
-  behaviors.set(id, factory);
+  if (timing !== "beforeMovement" && timing !== "afterSteps") {
+    throw new Error(`Unknown behavior timing: ${timing}`);
+  }
+  behaviors.set(id, { factory, timing });
 }
 /** @param {WorldDefinition} definition @param {{random?:()=>number,onPickup?:import('./items.js').AutoPickup,combat?:boolean,encounters?:boolean,caveMobs?:boolean,combatAudio?:boolean,onCombatChange?:()=>void}} [options] */
 export function createSimulation(definition, options = {}) {
@@ -217,11 +225,19 @@ export function createSimulation(definition, options = {}) {
   const actors = new Map();
   /** @type {(()=>void)[]} */
   const npcs = [];
+  /** @type {(()=>void)[]} */
+  const afterSteps = [];
   for (const entity of definition.entities) {
     if (!entity.behavior) continue;
-    const factory = behaviors.get(entity.behavior.id);
-    if (!factory) throw new Error(`Unknown behavior: ${entity.behavior.id}`);
-    npcs.push(factory(world, entity.id, entity.behavior.params ?? {}));
+    const behavior = behaviors.get(entity.behavior.id);
+    if (!behavior) throw new Error(`Unknown behavior: ${entity.behavior.id}`);
+    const ticks = behavior.timing === "afterSteps" ? afterSteps : npcs;
+    ticks.push(behavior.factory(
+      world,
+      entity.id,
+      entity.behavior.params ?? {},
+      options.random ?? Math.random,
+    ));
   }
   /** @type {{id:string,message:Record<string,unknown>,done?:(result:Record<string,unknown>)=>void}[]} */
   let actions = [];
@@ -506,6 +522,7 @@ export function createSimulation(definition, options = {}) {
           if (caveMobs?.(players, contactHits)) combatChanged = true;
         }
         recordSteps(world, (id) => actors.get(id)?.stamina.sprint ?? false);
+        for (const tick of afterSteps) tick();
         if (combat) {
           // Bats hear the movement from this tick, then move before melee impact.
           if (caveBats?.(players)) combatChanged = true;

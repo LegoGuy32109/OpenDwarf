@@ -5,9 +5,8 @@
 
 import { visibleThrows as flightView } from "./host-action-view.js";
 import { build } from "./build.js";
-import { droppedEntries, droppedItems, inventoryOf } from "../shared/items.js";
-import { heldItem, miningEntries } from "../shared/mining.js";
-import { hotbarView } from "../shared/hotbar.js";
+import { createPeerItemFeed } from "./peer-item-feed.js";
+import { miningEntries } from "../shared/mining.js";
 import { chunkCoord, drainTileChanges } from "../shared/terrain.js";
 import {
   createPendingReveal,
@@ -15,7 +14,6 @@ import {
   markAllPending,
   syncLoadedChunks,
 } from "../shared/reveal.js";
-import { itemSeen, seesFrom } from "../shared/reach.js";
 import {
   createVisibility,
   tileKey,
@@ -45,7 +43,7 @@ import {
   selectedRoute,
   ticket,
 } from "./network-common.js";
-import { hostMessages } from "./host-messages.js";
+import { routeGuestControl } from "./host-messages.js";
 import { revealPeerChanges } from "./network-reveal.js";
 import { createActionConfirmer } from "./action-confirmation.js";
 
@@ -178,12 +176,7 @@ export function startHost(scene, session, sounds = {}) {
     /** What this peer was last told about visible mining, to send only changes. */
     let lastMining = "";
     let lastThrows = "";
-    /** What this peer was last told about dropped items and its inventory. */
-    let lastItems = "";
-    let lastInventory = "";
-    /** The held item this peer was last told about. */
-    let lastHeld = "";
-    let lastHotbar = "";
+    let publishItems = createPeerItemFeed(playerId);
     let lastSwings = "[]";
     /** The host tracks stamina, so a guest cannot sprint without it. */
     let stamina = createStamina();
@@ -272,30 +265,27 @@ export function startHost(scene, session, sounds = {}) {
       publish();
     }
 
+    const confirmAction = createActionConfirmer({
+      attempt: () => activeAttempt,
+      player: () => scene.world.players[playerId],
+      reply: (message) => hostPeer.reply(message),
+    });
+
     /** @type {import('./host-messages.js').HostPeer} */
     const hostPeer = {
-      scene,
-      playerId,
       get lastSequence() {
         return lastSequence;
       },
       get mode() {
         return mode;
       },
-      sees: () => sees(),
-      tell,
-      announce,
+      enqueueAction,
+      publish,
       reply(message) {
         if (channel?.readyState === "open") {
           channel.send(JSON.stringify(message));
         }
       },
-      confirmAction: createActionConfirmer({
-        attempt: () => activeAttempt,
-        player: () => scene.world.players[playerId],
-        reply: (message) => hostPeer.reply(message),
-      }),
-      channel: () => channel,
       resync() {
         resendTerrain();
         publishToPeer();
@@ -303,7 +293,7 @@ export function startHost(scene, session, sounds = {}) {
       setInput(dx, dy, sequence, sprint) {
         lastSequence = sequence;
         setSprint(stamina, sprint);
-        sounds.simulation?.enqueue(playerId, {
+        simulation.enqueue(playerId, {
           type: "input",
           dx,
           dy,
@@ -330,9 +320,7 @@ export function startHost(scene, session, sounds = {}) {
       },
       setMode(next) {
         mode = next;
-        if (sounds.simulation) {
-          sounds.simulation.state(playerId).master = next === "master";
-        }
+        simulation.state(playerId).master = next === "master";
         resendTerrain();
         viewRevision++;
         sightRevision = 0;
@@ -345,72 +333,48 @@ export function startHost(scene, session, sounds = {}) {
     function handleMessage(message) {
       lastSeen = performance.now();
       if (!scene.world.players[playerId]) return;
-      if (
-        sounds.simulation &&
-        [
-          "mine",
-          "mine-hold",
-          "throw",
-          "mine-cancel",
-          "place",
-          "hold",
-          "hotbar-select",
-          "hotbar-assign",
-          "sword-prepare",
-          "sword-aim",
-          "sword-cancel",
-          "sword-release",
-          "pickup",
-          "talk",
-          "message",
-          "typing",
-          "nick",
-        ].includes(String(message.type))
-      ) {
-        const before = scene.world.players[playerId]?.name ?? "";
-        const requestAttempt = activeAttempt;
-        sounds.simulation.enqueue(
-          playerId,
-          message,
-          (/** @type {Record<string,unknown>} */ result) => {
-            if (activeAttempt !== requestAttempt) return;
-            if (!scene.world.players[playerId]) return;
-            hostPeer.confirmAction(message, result, requestAttempt);
-            if (message.type === "nick") {
-              if (result.ok && result.name !== before) {
-                announce(`${before || "A visitor"} is now ${result.name}`);
-              }
-              hostPeer.reply({ type: "nick-result", result });
-            } else if (result.ok && typeof result.line === "string") {
-              tell(playerId, result.line);
-            } else if (
-              !result.ok &&
-              ["mine", "mine-hold", "throw", "place", "pickup", "talk"]
-                .includes(
-                  String(message.type),
-                )
-            ) {
-              hostPeer.reply({
-                type: `${
-                  message.type === "mine-hold" ? "mine" : message.type
-                }-result`,
-                reason: result.reason,
-              });
+      routeGuestControl(hostPeer, message);
+    }
+
+    /** @param {Record<string,unknown>} message */
+    function enqueueAction(message) {
+      const before = scene.world.players[playerId]?.name ?? "";
+      const requestAttempt = activeAttempt;
+      simulation.enqueue(
+        playerId,
+        message,
+        (/** @type {Record<string,unknown>} */ result) => {
+          if (activeAttempt !== requestAttempt) return;
+          if (!scene.world.players[playerId]) return;
+          confirmAction(message, result, requestAttempt);
+          if (message.type === "nick") {
+            if (result.ok && result.name !== before) {
+              announce(`${before || "A visitor"} is now ${result.name}`);
             }
-            if (
-              message.type !== "sword-prepare" &&
-              message.type !== "sword-aim" &&
-              message.type !== "sword-cancel"
-            ) publish();
-          },
-        );
-        return;
-      }
-      const handler = typeof message.type === "string"
-        ? hostMessages.get(message.type)
-        : undefined;
-      if (handler?.(hostPeer, message)) return;
-      publish();
+            hostPeer.reply({ type: "nick-result", result });
+          } else if (result.ok && typeof result.line === "string") {
+            tell(playerId, result.line);
+          } else if (
+            !result.ok &&
+            ["mine", "mine-hold", "throw", "place", "pickup", "talk"]
+              .includes(
+                String(message.type),
+              )
+          ) {
+            hostPeer.reply({
+              type: `${
+                message.type === "mine-hold" ? "mine" : message.type
+              }-result`,
+              reason: result.reason,
+            });
+          }
+          if (
+            message.type !== "sword-prepare" &&
+            message.type !== "sword-aim" &&
+            message.type !== "sword-cancel"
+          ) publish();
+        },
+      );
     }
 
     /** @param {string} token @param {string} attempt */
@@ -428,14 +392,10 @@ export function startHost(scene, session, sounds = {}) {
       deadline.start(attempt);
       joined = true;
       lastSequence = 0;
-      lastHotbar = "";
+      publishItems = createPeerItemFeed(playerId);
       lastSwings = "[]";
-      lastThrows =
-        lastMining =
-        lastItems =
-        lastInventory =
-        lastHeld =
-          "";
+      lastThrows = "";
+      lastMining = "";
       stamina = createStamina();
       viewRevision = sightRevision = 0;
       lastSight = "";
@@ -680,11 +640,6 @@ export function startHost(scene, session, sounds = {}) {
       peer?.close();
     }
 
-    /** This peer's current sight, as the reach checks take it: its visible set, or everything in a master view. */
-    function sees() {
-      return seesFrom(sight.visible, mode === "master");
-    }
-
     /** Tell the peer which mining actions it can see, when that list changes. */
     function sendMining() {
       if (!joined || channel?.readyState !== "open") return;
@@ -698,44 +653,6 @@ export function startHost(scene, session, sounds = {}) {
       if (signature === lastMining) return;
       lastMining = signature;
       channel.send(JSON.stringify({ type: "mining", entries }));
-    }
-
-    /**
-     * Tell the peer which dropped items lie on tiles it can see, and its own
-     * inventory, when either changes. No other peer's inventory is sent.
-     */
-    function sendItems() {
-      if (!joined || channel?.readyState !== "open") return;
-      const player = scene.world.players[playerId];
-      if (!player) return;
-      const entries = droppedItems(scene.world).tiles.size
-        ? droppedEntries(scene.world).filter((entry) =>
-          mode === "master" || itemSeen(sight.visible, entry)
-        )
-        : [];
-      const items = JSON.stringify(entries);
-      if (items !== lastItems) {
-        lastItems = items;
-        channel.send(`{"type":"items","entries":${items}}`);
-      }
-      const stacks = JSON.stringify(inventoryOf(player));
-      if (stacks !== lastInventory) {
-        lastInventory = stacks;
-        channel.send(`{"type":"inventory","stacks":${stacks}}`);
-      }
-      const held = heldItem(player);
-      if (held !== lastHeld) {
-        lastHeld = held;
-        channel.send(JSON.stringify({ type: "held", kind: held }));
-      }
-      const hotbar = hotbarView(player);
-      if (hotbar) {
-        const signature = JSON.stringify(hotbar);
-        if (signature !== lastHotbar) {
-          lastHotbar = signature;
-          channel.send(`{"type":"hotbar","bar":${signature}}`);
-        }
-      }
     }
 
     /** @param {import("../shared/melee.js").Swing[]} swings */
@@ -807,7 +724,9 @@ export function startHost(scene, session, sounds = {}) {
     /** @param {import("../shared/melee.js").Swing[]} swings */
     function tickPeer(swings) {
       sendMining();
-      sendItems();
+      if (joined && channel?.readyState === "open") {
+        publishItems(scene.world, sight.visible, mode === "master", channel);
+      }
       sendSwings(swings);
       const throws = JSON.stringify(visibleThrows());
       if (throws !== lastThrows) {
@@ -862,12 +781,11 @@ export function startHost(scene, session, sounds = {}) {
         }
       },
       tick: tickPeer,
-      confirmAction: hostPeer.confirmAction,
+      confirmAction,
       hear,
       music: sendMusic,
       sprinting: () => stamina.sprint,
       reveal: revealChanges,
-      sees,
       expireIfSilent,
       expired: () =>
         !joined && departedAt > 0 &&

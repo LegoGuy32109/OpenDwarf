@@ -2,14 +2,8 @@ import { test } from "bun:test";
 import { assertEquals } from "@std/assert";
 import { createActionConfirmer } from "../../src/client/action-confirmation.js";
 import { addPlayer } from "../../src/shared/world.js";
-import { addTrader } from "../shared/fixtures.ts";
 import { createFixtureWorld } from "../../src/shared/world-builder.js";
 import type { ActionResult } from "../../src/shared/action-wire.js";
-import { hostMessages } from "../../src/client/host-messages.js";
-import type { HostPeer } from "../../src/client/host-messages.js";
-import { addStack, dropItem, inventoryOf } from "../../src/shared/items.js";
-import { setHeldItem } from "../../src/shared/held-item.js";
-import { ensureChunk, OPEN, STONE } from "../../src/shared/terrain.js";
 
 test("only accepted pickup and place actions confirm, using the action tile", () => {
   const world = createFixtureWorld();
@@ -72,53 +66,6 @@ test("a pending simulation result cannot confirm to a replacement connection", (
   player = undefined;
   confirm(message, { ok: true });
   assertEquals(sent.length, 1);
-});
-
-test("fallback host handlers confirm each accepted action once and report refusals silently", () => {
-  const world = createFixtureWorld();
-  const data = ensureChunk(world, 0, 0);
-  data.fill(OPEN);
-  data.fill(STONE, 0, 256);
-  addTrader(world, { x: 4, y: 5, z: 1 });
-  const player = addPlayer(world, "guest", { x: 5, y: 5, z: 1 });
-  addStack(inventoryOf(player), "stone", 2);
-  setHeldItem(world, "guest", "stone");
-  const replies: Record<string, unknown>[] = [];
-  const lines: string[] = [];
-  const reply = (message: Record<string, unknown>) => replies.push(message);
-  const peer = {
-    scene: { world },
-    playerId: "guest",
-    sees: () => () => true,
-    tell: (_id: string, text: string) => lines.push(text),
-    reply,
-    confirmAction: createActionConfirmer({
-      attempt: () => "current",
-      player: () => player,
-      reply,
-    }),
-  } as unknown as HostPeer;
-  const place = { type: "place", x: 6, y: 5, z: 1 };
-  const pickup = { type: "pickup", x: 5, y: 6, z: 1, kind: "coal" };
-  dropItem(world, pickup, "coal", 1);
-  for (const message of [place, pickup]) {
-    const handler = hostMessages.get(message.type)!;
-    handler(peer, message);
-    handler(peer, message);
-  }
-  assertEquals(
-    replies.filter((packet) => packet.type === "action-result").map((packet) =>
-      packet.action
-    ),
-    ["place", "pickup"],
-  );
-  assertEquals(
-    replies.filter((packet) => packet.type !== "action-result").map((packet) =>
-      packet.type
-    ),
-    ["place-result", "pickup-result"],
-  );
-  assertEquals(lines.length, 1);
 });
 
 test("a spoken sale confirms as a sale only when the host accepted it", () => {

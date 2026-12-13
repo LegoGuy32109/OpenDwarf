@@ -37,9 +37,10 @@ use the [documentation guide](README.md) when your ticket crosses areas.
 
 ## Rules that bite
 
-- A guest action is a message the host checks: add the message to `protocol.js`
-  and `wire.js` validation, apply it on the host, and send the result back.
-  Never trust guest state.
+- For a guest world action, validate its message shape in `src/shared/control-wire.js`.
+  Apply its gameplay rules in the simulation when the host processes the action.
+  The connection supplies the actor identity. Use a host connection handler
+  when a control also needs peer bookkeeping, such as a view change or a ping.
 - Terrain changes go through `writeTile`, and the host sends them with
   `drainTileChanges`. Do not resend whole chunks.
 - Touch buttons act on `pointerdown`: iOS sends no click while another finger is

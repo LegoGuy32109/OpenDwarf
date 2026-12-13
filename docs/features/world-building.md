@@ -187,9 +187,13 @@ Register it in a module imported before world construction. The built-in names
 are `caves` and `solid`. The builder copies chunk output before applying paint
 operations, so overlays do not mutate a generator's cached data.
 
-`registerWorldBehavior(id, factory)` adds a behavior that takes the world,
-entity ID, and parameters and returns a tick function. Built-in behaviors are
-`still` and `patrol`. Patrol parameters include relative `waypoints`,
+`registerWorldBehavior(id, factory)` registers a recipe behavior. Its factory
+receives the world, entity ID, recipe parameters and the simulation's random
+function, and returns a callback to run each tick. By default it acts before
+players move. For a creature that needs to hear the footstep a player just
+made, pass `"afterSteps"` as the third registration argument. The creature can
+then react on that tick before melee impact. The built-in `still` and `patrol`
+behaviors use the default timing. Patrol accepts relative `waypoints`,
 `pauseEvery`, and `pauseTicks`.
 
 Pinning is explicit. The production room recipe pins its four initial chunks.
