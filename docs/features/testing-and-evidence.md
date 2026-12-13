@@ -111,6 +111,10 @@ headless simulation runner.
 
 ## Group stress run
 
+The live group capacity target is a laptop host with twenty phones joining
+by QR code and moving concurrently. A synthetic group run measures host load;
+a real-device run also exercises phone rendering and the venue uplink.
+
 For current continuous movement, start a dedicated local server and run:
 
 ```sh

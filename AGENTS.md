@@ -1,9 +1,12 @@
 # Open Dwarf
 
-Read `README.md` and `docs/architecture.md` before changing the client or
-network code, then the `docs/features/` file for your area. A ticket documents
-its feature in its own `docs/features/` file (and adds one line to the README
-index for a new file); it does not extend `README.md` or `docs/architecture.md`.
+Use the [game bible](docs/README.md) to find current behavior and design intent.
+When Josh says “grill with docs”, use the work-portal/mattpocock [grill-with-docs](https://github.com/mattpocock/skills/blob/HEAD/skills/engineering/grill-with-docs/SKILL.md) skill and record agreed behavior in the owning game bible page.
+Read `README.md` and `docs/architecture.md` before changing client or network
+code. Document changes to shared mechanics or UI in the owning feature page,
+and changes specific to a creature or character in its `entities/` record.
+Index new feature pages in the README and new entities in the game bible.
+A refactor that preserves behavior usually needs only code and tests.
 `main` is the client-first Bun demo. Older periods of the project live on
 `legacy/*` branches, which the admin panel does not list. A detached
 `legacy/webgl-version` worktree may be used for comparison, but the Rust engine

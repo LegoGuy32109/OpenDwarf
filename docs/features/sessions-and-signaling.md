@@ -21,7 +21,7 @@ a build (see [shell and builds](shell-and-builds.md)).
 
 Peers exchange offers, answers, and the leave notice through a Xirsys session
 channel, the sub-channel `<XIRSYS_CHANNEL>/<session>`
-([ADR 0004](../adr/0004-shell-serves-builds-from-commits.md)). The shell holds
+([ADR 0004](../decisions.md#build-promotion-0004)). The shell holds
 the Xirsys credentials. `src/server/session-routes.ts` answers:
 
 - `POST /api/v1/sessions` with `{id, commit?, label?, hostKey?}` creates the
@@ -122,5 +122,4 @@ same run prunes telemetry older than 30 days once an hour. A host that loses its
 heartbeat for 45 seconds, for example in a tab the browser throttles, can lose
 its channel to the sweep.
 
-See the [live-session vision](../live-session-vision.md) and the
-[multiplayer protocol design](../multiplayer-protocol-design.md).
+See [networking](networking.md) for game traffic after a guest joins.

@@ -9,8 +9,7 @@ and local prediction call the same shared movement rules.
 
 Explicit low-level fixtures without `planeZ` retain one-level climbs and
 descents, with reserved origin and landing footprints and elevation
-interpolation. See [movement design](../movement-design.md) and
-[ADR 0002](../adr/0002-continuous-horizontal-positions.md).
+interpolation. See [ADR 0002](../decisions.md#continuous-movement-0002).
 
 On a keyboard, WASD moves the player continuously in eight directions. Keyboard
 diagonals and the left stick share the same full walking speed, 30 ft or 1 tile

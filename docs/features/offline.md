@@ -1,7 +1,7 @@
 # Offline play
 
 After one visit, a page loads with no network and starts a single-player world
-([ADR 0007](../adr/0007-media-from-r2-and-offline-play.md)). A **service
+([ADR 0007](../decisions.md#media-delivery-0007)). A **service
 worker** per build does the caching. The shell serves only a one-line loader
 (`/sw.js`, `/b/<name>/sw.js`); the worker's code is `public/js/sw-main.js`, so a
 caching change is a push.

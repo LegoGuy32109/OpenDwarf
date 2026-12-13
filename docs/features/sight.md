@@ -35,7 +35,7 @@ an anti-cheat boundary.
 
 Same-level rays check every grid cell touched at a corner, making sight
 reciprocal between stationary positions. Different-height sight retains the
-earlier ray rule. See [sight boundary design](../sight-boundary-design.md).
+legacy ray rule in [visibility](../../src/shared/visibility.js).
 
 The host sends a view filtered for each joining tab every 500 ms, and when that
 player's sight moves to another tile. Visibility uses one bit mask per chunk in

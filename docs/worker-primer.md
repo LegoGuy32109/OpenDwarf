@@ -1,7 +1,7 @@
 # Worker primer
 
 What an agent needs before changing Open Dwarf. Read this instead of every doc;
-open the others when your ticket touches their area.
+use the [documentation guide](README.md) when your ticket crosses areas.
 
 ## Shape
 
@@ -10,7 +10,7 @@ open the others when your ticket touches their area.
   sends. See ADR 0001.
 - The **shell** (`main.ts`, `src/server/`) serves builds, hands out signaling
   and ICE credentials, and records labels, sessions, and telemetry in Turso. It
-  is deployed rarely. A client change needs only a push (ADR 0004).
+  is deployed rarely. A push exposes a client preview. Production follows an explicit promotion (ADR 0004).
 - Browser code is plain JavaScript with JSDoc types and no build step. Server
   code is Bun TypeScript.
 
@@ -47,9 +47,8 @@ open the others when your ticket touches their area.
 - Canvas UI stays inside `scene.safe` (the safe-area insets).
 - Use a distinct `PORT` for e2e, because Playwright reuses a server already on
   its port.
-- Document your feature in its file under `docs/features/` (a new file gets one
-  line in the README index). Do not extend `README.md` or
-  `docs/architecture.md`.
+- Use the [game bible](README.md) to find the page that owns a behavior change.
+  Keep fixture setup with the fixture and species behavior with the entity.
 - Use the `CONTEXT.md` terms. Add a term there when you add a domain idea.
 
 ## Commands

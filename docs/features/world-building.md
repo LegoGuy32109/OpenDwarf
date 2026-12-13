@@ -10,10 +10,9 @@ Construct small worlds for tests, compose custom terrain and structures, and try
 different world generators through one shared construction API. Finish world
 setup before the session starts so tests can declare the entities they need.
 
-World setup previously crossed `app.js` and `session.js`. Tests removed an
-implicit corner NPC after boot. Recipes now declare terrain, generation, spawn
-points, and NPCs (the shopkeeper among them) before play. Tests request the NPC
-only when they need it.
+Recipes declare initial terrain, generation, spawn points, and NPCs before play.
+A definition describes how to start a world. Gameplay edits and entity state
+belong to the running session.
 
 ## Construction rules
 
@@ -28,11 +27,9 @@ definition, and both browser startup and a headless runner can load it.
 Generators and behaviors use registered names and serializable parameters.
 Functions are resolved by the runtime rather than embedded in the definition.
 
-NPC behavior stays simple in this pass: an NPC stands still or follows a
-configured patrol route. The shopkeeper is one of these NPCs: Ulgar stands still
-(`behavior: { id: "still" }`) with the `trader` role, and the trader role is
-what opens the shop. Its design can grow in a later NPC pass (see
-[NPC conversations](npc-conversations.md)).
+A recipe can assign a named behavior such as standing still or following a
+patrol. An NPC's role can also enable interactions. For example, a player can
+open a conversation with an NPC that has the trader role.
 
 ### Structures
 
@@ -54,9 +51,8 @@ Unloading and regenerating a chunk must not duplicate its NPCs.
 
 ### Player spawning
 
-This pass supports spawn selection for the host and joining players. Structures
-can contribute spawn points, and recipes can configure them directly. Timed NPC
-spawning is deferred.
+Recipes support spawn selection for the host and joining players. Structures
+can contribute spawn points, and recipes can configure them directly. Creatures that spawn during play use the encounter rules.
 
 Choose player spawn points in declaration order, cycling back to the start. Do
 not skip a point because another entity occupies it or its terrain is solid.
@@ -85,17 +81,16 @@ recipes supply a seeded generator for terrain beyond the authored area.
 
 ### Shared simulation runner
 
-This pass includes a simulation runner that constructs a world, applies player
+The simulation runner is a shared module that constructs a world, applies player
 actions, and advances ticks without a browser. It owns authoritative world
 state, NPC behavior, player spawning, and tick advancement.
 
 Browser input, rendering, networking, and wall-clock pacing sit around the
-runner. A future server process can use the same runner. Implementing that
-hosted process is deferred.
+runner. The live session runs in the host browser.
 
 Headless tests can advance thousands of simulation ticks without waiting for
 real time. Faster execution preserves the normal fixed tick duration and the
-rules evaluated each tick. It does not promise a particular throughput.
+rules evaluated each tick.
 
 `shared/simulation.js` owns local and guest movement and stamina, mining, NPC
 behavior, terrain generation, and unloading. `client/loop.js` supplies local
@@ -114,12 +109,10 @@ arrival order. Headless tests control submission order and tick advancement to
 reproduce the same sequence. Contested actions, such as two pickups of one
 stack, keep that order.
 
-Requests previously executed as soon as their messages arrived. An authoritative
-response can wait up to one simulation tick. Each tick advances world time,
-applies the queued actions in order, steps NPCs and player movement, updates
-stamina, advances mining, generates terrain, and records footsteps. Chunk
-unloading runs every 20 ticks. Action callbacks can queue work for the following
-tick. Sight is recomputed when validating mining and placing.
+The host can answer a queued action at the next tick boundary. A callback can
+queue work for a later tick. Mining and placement use the acting player's
+current sight. For the current order of simulation work, read
+[the shared runner](../../src/shared/simulation.js).
 
 ## Builder API
 
@@ -160,22 +153,14 @@ simulation.advanceTicks(21);
 
 A structure contains local `paints`, `entities`, and `spawns`. An entity has an
 `id` and `at`, with optional `name`, `inventory`, `held`, and `behavior`.
-`role: "trader"` gives the NPC the trader conversation: interact opens its menu
-and the host answers its questions (see
-[NPC conversations](npc-conversations.md)). The role is set on the entity
-(`player.role`) and travels with it in every snapshot, so a guest finds the
-shopkeeper in `world.players` like any other entity. There is no separate shop
-location: the earlier `role: "shop"` shop tile and `world.shops` are gone (ADR
-0010). Protocol version 7 carries the `role` field in place of shop tiles. An
-older peer must reload or join the matching historical build. Every initial
-entity is an NPC. A joining participant is a player.
+`role: "trader"` gives an NPC the [trader conversation](npc-conversations.md).
+The role and position travel with the entity, so a guest can interact with a
+trader wherever a recipe places it. Every initial recipe entity is an NPC.
+A joining participant is a player. See the [decision on trader NPCs](../decisions.md#trader-npcs-0010)
+for the earlier shop-tile design.
 
-The spawn room's recipe places Ulgar at (16, 12) on level 1, against the north
-wall. The standard room has no wandering NPC. Explicit fixtures can opt into the
-corner patrol with `roomRecipe(seed, { npc: true })`. Ulgar blocks movement like
-any entity, so a player reaches it from a neighboring tile. The host's sale
-check and the interact target both read Ulgar's position from `world.players`
-(`traderAt` and `nearTrader` in `shop.js`).
+The [spawn room](world-and-terrain.md) uses this recipe API. Fixtures can opt
+into the corner patrol with `roomRecipe(seed, { npc: true })`.
 
 Built-in recipes call `planar()`. The optional serializable `planeZ` field is
 validated as `PLAY_Z=1`. Their spawn points, entities and initial drops must use

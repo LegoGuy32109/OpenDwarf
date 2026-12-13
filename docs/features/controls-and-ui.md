@@ -53,8 +53,7 @@ Pointer cancellation, focus loss, a hidden
 tab, menu or chat opening, held-item changes, and controller or network
 disconnects cancel an armed action without executing release. A fresh press is
 required. Reconnected or replacement controllers must first report ZR released
-before another action can arm. The pointer event boundary and host action
-intents are recorded in [the shared contracts](../single-plane-contracts.md).
+before another action can arm.
 
 The browser fullscreen button uses the API when available. On Safari, adding the
 page to the Home Screen can hide browser controls. Pinch zoom remains a world

@@ -1,21 +1,18 @@
 # World and terrain
 
-A normal page starts the spawn room through `roomRecipe` in
-`src/shared/world-recipes.js` and the shared [world builder](world-building.md):
-a 9×7 room at Z=1 in the 2×2 spawn chunks, one doorway in its south wall that
-opens into solid stone, a flat east tunnel, and the shopkeeper NPC Ulgar against
-the north wall. The room and tunnel are carved into a solid stone shell on the
-playing plane, so generated caves cannot break into the room. The host and
-joining players spawn inside it. Its entire interior floor uses fixed dark
-square paving. Ulgar is the only NPC in the standard room. Explicit test
-fixtures can still request a corner patrol.
+Players join inside a 9×7 paved spawn room on Z=1. [Ulgar](../../entities/ulgar.md)
+stands against the north wall, and the [training dummy](../../entities/training-dummy.md)
+stands near the southwest corner. The south doorway opens into solid stone. A
+flat east tunnel leads to the caves. A stone shell protects the authored room
+and tunnel from generated cave openings. The [room recipe](../../src/shared/world-recipes.js)
+owns these placements. Test fixtures can add a corner patrol.
 
 All built-in playable recipes set `world.planeZ=PLAY_Z` (1). Z=0 is permanent,
 ore-free stone support. Z=2 through Z=7 are air. Chunk storage still allocates
 all eight levels. Gameplay edits through `writeTile` can change only Z=1. Mining
 a wall exposes the supporting floor without removing it.
 
-Every world uses `WORLD_SEED` in `src/shared/generation.js`, made from the text
+Built-in playable worlds use `WORLD_SEED` in `src/shared/generation.js`, made from the text
 `opendwarf-1`, unless `?seed=` replaces it. The east exit searches for a natural
 cave with at least 96 connected cells beyond the room shell, then carves a flat
 connection to it. A bounded search falls back to an east gallery. The default
@@ -30,7 +27,7 @@ is an explicit legacy unit-test helper, with no production imports and no
 `planeZ`, so engine tests can continue to cover 3D climbs and descents.
 
 Terrain is stored per 16×16 chunk in a map keyed by chunk coordinates, which can
-be negative ([ADR 0003](../adr/0003-chunked-terrain-generated-on-demand.md)).
+be negative ([ADR 0003](../decisions.md#seeded-terrain-0003)).
 `src/shared/terrain.js` is the API: `readTile` and `writeTile` for one material
 at x, y, z; `world.generateChunk`, a hook `ensureChunk` calls to create a
 missing chunk (the generator plugs into it); and `drainTileChanges`, which lists
@@ -62,7 +59,7 @@ underneath follows the terrain at each tile. A vein can cross a stone-to-granite
 boundary without changing its pattern. The same seed recreates the appearance
 after chunk unload. Authored ores use their own pattern with coordinate-based
 flips. Total ore occupies less than 16% of the playing plane in the
-distribution survey. A chunk takes well under one millisecond to generate. When
+distribution survey. When
 the host is in master view it also generates the chunks the camera's view covers
 (`generateInView`), nearest the view center first and within what is left of the
 tick's two-chunk budget after the players' chunks, so panning at zoom 0.25 keeps
@@ -124,9 +121,9 @@ with Aseprite and ImageMagick.
 
 The world host unloads a chunk when no player has been within `UNLOAD_RADIUS`
 (2) chunks of it for `UNLOAD_GRACE_MS` (30 s)
-([ADR 0005](../adr/0005-bounded-terrain-sync-and-chunk-unloading.md)). Players
-here include the corner NPC, a guest in master view, and the host's own
-master-view camera. The unloader also takes the master view's tile rectangle,
+([ADR 0005](../decisions.md#terrain-memory-0005)). In cave-roaming play, living player dwarves and master-view cameras keep terrain
+loaded. Creatures can roam without keeping distant chunks alive. In fixtures
+with cave roaming disabled, NPC positions also count. The unloader takes the master view's tile rectangle,
 and every chunk inside it (plus one chunk around it) counts as near, so panning
 does not thrash load and unload. `src/shared/chunk-unload.js` keeps when each
 chunk last had a player near and takes the clock as an argument. The shared

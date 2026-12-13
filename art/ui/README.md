@@ -27,6 +27,5 @@ to bright tips. Every painted pixel and the layer are fully opaque. The
 background remains transparent. Apply overall opacity in the game engine,
 starting at 25%, rather than baking transparency into the source art.
 
-These are review assets. The runtime atlas and renderer integration follow the
-art review. The movement/action region design is recorded in
-[the design note](../../docs/floating-touch-and-pixel-indicators-design.md).
+For current controls and in-game indicators see [portrait presentation](../../docs/features/portrait-presentation.md)
+and [cursor](../../docs/features/cursor.md).

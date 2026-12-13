@@ -15,15 +15,14 @@ Stone uses placement. Coins remain throwable.
 `placeStone` in `src/shared/placing.js` validates each request on the host
 before spending a stone. The client uses the same checks for the preview.
 
-| Reason                    | Case                                                                                           |
-| ------------------------- | ---------------------------------------------------------------------------------------------- |
-| `not on the play plane`   | target or player is outside `world.planeZ` in a planar world                                   |
-| `no stone held`           | stone is not the held item, or the inventory has none                                          |
-| `Something is in the way` | the target is the entity's own tile                                                            |
-| `out of reach`            | the tile is not in [reach](reach.md): the 3×3×3 around the entity, by an open path, seen       |
-| `tile is not open`        | the tile is not air                                                                            |
-| `Something is in the way` | dropped items lie on it, an entity footprint overlaps it, or an NPC such as Ulgar stands on it |
+| Reason                    | Case                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| `not on the play plane`   | target or player is outside `world.planeZ` in a planar world                                      |
+| `no stone held`           | stone is not the held item, or the inventory has none                                             |
+| `Something is in the way` | the target is the entity's own tile                                                               |
+| `out of reach`            | the target falls outside [reach](reach.md) on the playing plane, lacks an open path, or is unseen |
+| `tile is not open`        | the tile is not air                                                                               |
+| `Something is in the way` | dropped items lie on the tile or an entity footprint overlaps it                                  |
 
-An entity footprint covers a player, an NPC (the shopkeeper Ulgar included), and
-the player's own body. A walking entity also blocks the tile it leaves and the
-tile it walks into.
+Players and NPCs both block placement. An entity making a timed move also
+blocks its origin and destination tiles.

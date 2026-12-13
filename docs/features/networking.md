@@ -4,7 +4,7 @@
 
 Each visitor can start moving before a server round trip, and owns their world
 in the browser
-([ADR 0001](../adr/0001-browser-hosted-world-for-live-sessions.md)). The
+([ADR 0001](../decisions.md#browser-hosted-sessions-0001)). The
 visitor's browser owns the world state. The shell serves code and hands out
 signaling credentials, so isolated server instances do not need a shared in
 memory game loop. Joining tabs connect as players through WebRTC. A Xirsys
@@ -135,10 +135,7 @@ Visibility sends the complete visible mask. Terrain supplies remembered tiles,
 so the wire does not send a separate memory mask.
 
 The wire types and validation live in `wire.js`, `wire-parse.js`,
-`chunk-wire.js`, `visibility-wire.js`, and `action-wire.js`. Base64 fields
-inside JSON do not constitute a binary transport. A matched binary format
-comparison remains deferred under the
-[protocol design](../multiplayer-protocol-design.md).
+`chunk-wire.js`, `visibility-wire.js`, and `action-wire.js`. The transport carries JSON with base64-encoded fields.
 
 Successful guest pickup, place, and sell actions receive
 `{type:"action-result",attempt,action,x,y,z}` on the reliable channel.

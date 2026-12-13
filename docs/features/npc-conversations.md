@@ -1,17 +1,13 @@
 # NPC conversations
 
-The shopkeeper is the NPC Ulgar (ADR 0010), and a player talks to it through a
-conversation menu. This file describes what is implemented, including spoken ore
-trading.
+A nearby trader can hear a player speak and reply in the world. The spawn-room
+trader is [Ulgar](../../entities/ulgar.md).
 
 ## What a player sees
 
-Interact on Ulgar's tile, from a neighboring tile with its tile highlighted,
-opens the conversation. The panel is titled with Ulgar's name and shows its
-description, "An ore buyer with coin to trade.", as silent context. The choices
-are specific lines the player can say: "I have ore to trade" and "What do you
-buy?". The menu has no spoken opening, and highlighting a choice is silent.
-Choices are private until confirmed.
+Highlight the trader's tile and interact from a neighboring tile. The panel
+shows the trader's name, description, and available lines. Opening the menu and
+highlighting a choice are silent. Choices stay private until confirmed.
 
 While the menu is open, the player's thought icon shows (the bag does the same).
 The icon goes away when the menu closes.
@@ -24,7 +20,7 @@ chat, and anyone who can hear the player hears it under the usual hearing rules.
   Back returns to the conversation with that choice still selected. The list
   opens at once and does not wait for the host: opening it is navigation, and
   the host checks every sale in the list (see [spoken sales](#spoken-sales)).
-- "What do you buy?" speaks the line, and Ulgar answers it.
+- "What do you buy?" speaks the line, and the trader answers it.
 
 Navigation follows the shared model (see
 [controls and UI](controls-and-ui.md#menu-navigation)): IJKL, the D-pad, or the
@@ -101,7 +97,7 @@ which:
 3. sells at once with `sellItems`, the existing sale rule, so the inventory and
    the seller's private system line ("Sold coal ×3 for 3 coins") change when the
    host accepts, before the reply;
-4. picks Ulgar's reply from the outcome's three authored lines in
+4. picks the trader's reply from the outcome's three authored lines in
    `SALE_REPLIES`, with the real numbers, and adds it to the same reply queue.
 
 The outcomes are `kind` (a per-kind sale accepted), `all` (an all-ore sale

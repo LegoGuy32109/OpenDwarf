@@ -170,3 +170,34 @@ each: eight diagonal sweep frames followed by eight paused frames. The original
 The game currently loads `public/assets/dwarf.png`, not the native `.ase` file.
 Editing or exporting an animation does not make the runtime play it; sprite
 sheet loading and frame selection need a separate client change.
+
+## Entity sprites
+
+The vertical atlas holds one 16×16 frame per entity in this order: zombie,
+skeleton, spider, bat, training dummy. The editable sources live in
+`public/assets/`. The renderer uses nearest-neighbor filtering. The gameplay
+hitbox stays separate from the sprite size.
+A full rebuild picks up every editable frame. Use RGB mode to preserve the palettes.
+
+```sh
+aseprite -b public/assets/zombie.ase --color-mode rgb \
+  public/assets/skeleton.ase --color-mode rgb \
+  public/assets/spider.ase --color-mode rgb \
+  public/assets/bat.ase --color-mode rgb \
+  public/assets/dummy.ase --color-mode rgb \
+  --sheet-type vertical --sheet public/assets/monsters.png
+```
+
+## Sword streaks
+
+`public/assets/sword-swing-cardinal.ase` and
+`public/assets/sword-swing-diagonal.ase` each store eight white frames in a
+16×16 tile. The cardinal source faces east and the diagonal source faces
+northeast. The renderer rotates and offsets them around each entity for all
+eight octants. The renderer scales each streak and its offset to 90% around
+the sprite center. The default tint is `#6d1c1c` from the playground.
+
+```sh
+aseprite -b public/assets/sword-swing-cardinal.ase public/assets/sword-swing-diagonal.ase \
+  --sheet-width 128 --sheet-height 32 --sheet public/assets/sword-swings.png
+```

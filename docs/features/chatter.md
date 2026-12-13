@@ -1,7 +1,7 @@
 # Chatter
 
 A speech bubble plays synthesized chatter as it reveals, in the speaker's seeded
-voice ([ADR 0006](../adr/0006-speech-chatter-and-queued-reveal.md)). The sound
+voice ([ADR 0006](../decisions.md#queued-speech-0006)). The sound
 is vowel-like, not words. `src/shared/speech.js` times it and
 `prototype/voice.js` stays the tool for tuning voices.
 

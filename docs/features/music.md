@@ -1,7 +1,7 @@
 # Music
 
 Background music plays from the `opendwarf` bucket and stays on the player's
-device, as [ADR 0007](../adr/0007-media-from-r2-and-offline-play.md) describes.
+device, as [ADR 0007](../decisions.md#media-delivery-0007) describes.
 It is client only: `src/client/music.js` has the player and the shell has no
 part in it beyond the media route.
 
@@ -60,7 +60,7 @@ size of the cached tracks.
 
 ## Shared music
 
-[ADR 0009](../adr/0009-reach-free-cursor-and-controller.md): the world host's
+[ADR 0009](../decisions.md#reach-and-aim-0009): the world host's
 player is the **conductor** and every guest plays what it plays.
 
 - **Conductor.** `onTrackStart(listener)` marks a player as a host. It keeps

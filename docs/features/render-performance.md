@@ -68,9 +68,7 @@ snapshots carry to guests. Supporting floors within X=12–20, Y=12–18 retain 
 fixed dark square paving texture (`smooth_stone`). Walls at those coordinates
 and every floor beyond the room use the natural palette. Custom or authored test
 worlds without that opt-in never receive paving by coordinate alone. The cache
-stamp includes the floor style. This supersedes the initial six-wall/four-floor
-palette following
-[preview issue 140](https://github.com/LegoGuy32109/OpenDwarf/issues/140). The
+stamp includes the floor style. The
 [source-art notes](../../art/excalibur/README.md) record inspection, attribution
 and the Aseprite batch build.
 
@@ -142,13 +140,5 @@ mining, placing and a `viewZ` change in master view, and
 `tests/client/terrain_mesh_test.ts` covers the invalidation rules. A screenshot
 of the same master view is byte-identical before and after.
 
-## Potential improvements
-
-Spreading mesh builds across frames could reduce the spikes when new terrain
-appears. No build budget or scheduling policy is approved or implemented. The
-mesh cache acceptance target (#110) covers panning without terrain changes, so
-the reported median does not promise that every frame stays below 2 ms.
-
-A fresh GPU comparison could measure the current mesh path alongside the
-software WebGL results above. It is a possible follow-up measurement, not a
-completed check or an additional acceptance requirement of map #106.
+The cached-panning measurements cover terrain that has already been built.
+Use a separate run over newly exposed terrain to measure mesh-build spikes.

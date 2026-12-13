@@ -32,7 +32,7 @@ Planar rendering and terrain variants are described in
 [cursor](cursor.md). The source art and atlas build procedure are recorded in
 [Excalibur attribution](../../art/excalibur/README.md).
 
-## Checks and integration boundary
+## Checks
 
 `tests/client/ui_test.ts` covers simultaneous movement/action ownership, release
 outside bounds, cancellation, fallback buttons, safe areas, panel space, and
@@ -43,6 +43,6 @@ remembered tint, patch continuity, cache invalidation, and matching mesh values.
 safe-area insets, and 844×390 landscape. It compares terrain pixels between
 dynamic and cached paths and captures screenshots and interaction video for
 controls, inventory, and keyboard. Its planar world, active aim,
-and flight entries are explicit presentation fixtures. Integrated touch aiming,
-throw simulation, cancellation, and host/guest journeys require the world,
-action, and input branches and belong to integration issue #134.
+and flight entries are explicit presentation fixtures. For the shared adventure path,
+[integrated portrait tests](../../tests/e2e/integrated-portrait.spec.ts)
+exercise guest touch input and host-authoritative throws.

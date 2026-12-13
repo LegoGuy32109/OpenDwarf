@@ -1,10 +1,10 @@
 # Media and offline
 
-Large assets (music now, art later) live in the Cloudflare R2 bucket
+Large assets, including music and sound samples, live in the Cloudflare R2 bucket
 `opendwarf`, not in git. The shell hands out links to them and loads each
 build's service worker. Everything else is in the bucket or the client, so new
 content never needs a shell deploy. The design is in
-[ADR 0007](../adr/0007-media-from-r2-and-offline-play.md).
+[ADR 0007](../decisions.md#media-delivery-0007).
 
 ## Routes
 
@@ -58,10 +58,3 @@ the redirect and expects `200` and JSON with a `tracks` array.
 The bucket allows `GET` and `HEAD` from the production game domains and from
 `https://opendwarf-*-legoguy32109s-projects.vercel.app`. The preview rule
 allows the `Range` header so browsers can read partial audio files.
-
-## Potential improvements
-
-A CI check against a real bucket could supplement the local fixture and signer
-tests. Its credentials and test scope are not specified or implemented. Other
-large asset kinds remain future content, as described above. Neither is a
-remaining acceptance requirement of the media and offline map (#85).

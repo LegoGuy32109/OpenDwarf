@@ -40,7 +40,7 @@ Playwright starts its server the same way, so e2e specs run the working tree.
 ## Build base path
 
 A build can be served under a path such as `/b/test/`, with its files on another
-origin ([ADR 0004](../adr/0004-shell-serves-builds-from-commits.md)), so the
+origin ([ADR 0004](../decisions.md#build-promotion-0004)), so the
 client assumes neither. `public/index.html` names its CSS and scripts with
 relative paths. A `<base href>` in the page says where they live; the Bun
 shell serves them from `/`, and the shell sets it to the build's file origin.

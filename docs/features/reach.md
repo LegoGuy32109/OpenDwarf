@@ -1,6 +1,6 @@
 # Reach and targeting
 
-[ADR 0009](../adr/0009-reach-free-cursor-and-controller.md) holds the decision.
+[ADR 0009](../decisions.md#reach-and-aim-0009) holds the decision.
 This page says how the code keeps it.
 
 ## Reach
@@ -22,14 +22,15 @@ unit tests do that.
 the mining and placing checks it calls can import `inReach`) names the action
 interact would take on a tile: `pickup`, `shop`, `place`, `mine`, or null. It
 runs the checks the host runs (`miningRefusal`, `placeRefusal`, the pickup
-reach), so a null answer means the host would refuse. `shop` means a trader NPC,
-Ulgar in the spawn room, stands on the tile within pickup reach.
+reach). A trader in pickup reach takes priority over dropped items on the same
+tile. See [NPC conversations](npc-conversations.md).
 
 ## Held target
 
 Holding a pickaxe starts mining immediately. The target stays pinned while
 moving toward it, turns retarget immediately, and release or interruption stops
-mining. Placement happens once on release. Eligible-item aim temporarily
+mining. Keyboard placement happens on press, and an aimed touch or controller
+placement happens once on release. See [placing stone](placing.md). Eligible-item aim temporarily
 overrides movement-facing, then restores it after release or cancellation. See
 [controls and UI](controls-and-ui.md) for every input device.
 

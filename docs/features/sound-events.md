@@ -1,7 +1,7 @@
 # Sound events
 
 The world host records what makes a sound, and each listener hears the sound
-events in range ([ADR 0008](../adr/0008-sound-effects-from-samples.md)). The
+events in range ([ADR 0008](../decisions.md#world-sounds-0008)). The
 effects player (`src/client/sfx.js`) turns a played event into audio; this file
 covers who hears what and when.
 
@@ -25,8 +25,8 @@ events recorded since the last drain once per host tick.
   completes. A jump over 2 tiles only sets the new start. An entity that is not
   walking (no tile move and almost no speed) makes none, so a correction that
   snaps a standing entity is silent. Every entity in `world.players` steps,
-  including the corner NPC. Spiders use the `spider-step` sample family.
-  Bats use floor samples while walking and flap samples while flying.
+  including moving NPCs. Species can have their own movement sounds. See the
+  [spider](../../entities/spider.md) and [cave bat](../../entities/bat.md).
 - The floor material is the name from `materials.js` of the tile under the
   entity. Air or unknown adds no material tag, so the sound falls back to the
   general step samples.
@@ -34,7 +34,7 @@ events recorded since the last drain once per host tick.
   and its own through `startHost`'s `running` option.
 - Events wait in a store per world, at most 256 if nobody drains them.
 - Bat AI reads the current tick's events before the host drains them for
-  playback. See [bat hearing](hotbar-and-melee.md#bats).
+  playback. See [bat hearing](../../entities/bat.md).
 
 ## Hearing
 

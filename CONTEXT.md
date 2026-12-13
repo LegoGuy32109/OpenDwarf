@@ -10,6 +10,10 @@ session.
 **World host**: The browser that owns and advances a world while its tab is
 open. It is the world authority in the current demo.
 
+**Adventure admin** (planned): A participant who can guide play in a session.
+The host can lead or grant this role to a joining player. The host browser
+continues to advance the world. See [adventure direction](docs/adventure-direction.md).
+
 **Joining player**: A player who connects to an existing world host and controls
 an entity in that world.
 
@@ -54,7 +58,7 @@ indicator.
 
 **Voice**: The pitch, vowel resonance, speed, and seed an entity speaks with. It
 is seeded from the entity's id, so every client hears the same voice. See
-[ADR 0006](docs/adr/0006-speech-chatter-and-queued-reveal.md).
+[ADR 0006](docs/decisions.md#queued-speech-0006).
 
 **Chatter**: The vowel-like sound a voice makes while a bubble reveals. It is
 not words.
@@ -69,9 +73,8 @@ starts when the one before it finishes; until then no client receives its text.
 world host queues its pieces in order, and listeners hear the complete message
 as one hearing-log line.
 
-**NPC**: A named entity that the world host controls, not a player. It blocks
-movement and speaks through its speech queue. _Avoid_: Fixture, for the
-shopkeeper
+**NPC**: An entity controlled by the world. A role or species determines its
+behavior. Examples include [Ulgar](entities/ulgar.md) and the [cave bat](entities/bat.md).
 
 **Conversation choice**: A specific line a player can choose to say to an NPC to
 ask a question or request an action. Highlighting a choice is silent.
@@ -93,9 +96,8 @@ talking range but outside chat hearing range.
 **Mood**: A list of tags the music player matches tracks against. The game sets
 one mood for now; a track plays for a mood when it shares at least one tag.
 
-**Hearing log**: The scrolling panel of every message text the player's entity
-heard in this session, plus system lines. It never holds messages outside chat
-hearing range. A log button on touch and the backquote key open it.
+**Hearing log**: The scrolling panel of speech the player's entity heard during the
+session and system lines such as sales receipts.
 
 **System line**: A log line from the game rather than a speaker, such as a
 player joining, leaving, or changing names. Features add one through the shared
@@ -152,27 +154,25 @@ the session ends.
 an entity's inventory. The world host checks reach and gives a contested stack
 to the first request. Its system line goes only to the player who picked up.
 
-**Inventory**: The items an entity carries, as stacks with counts. Every entity
-starts with one pickaxe. Only its owner receives it.
+**Inventory**: The stacks an entity carries. Only the owner receives their inventory.
 
-**Inventory panel**: The panel B or the bag button opens. It lists the
-inventory's stacks; interact or a tap makes the selected stack the held item.
-While it is open, other players see the entity's thought icon.
+**Inventory panel**: The bag where a player inspects stacks and selects equipment.
+See [inventory and shop](docs/features/inventory-and-shop.md).
 
 **Coin**: An item kind received for selling items. For now the number of coins a
 player carries is their score.
 
 **Pickaxe**: An item kind that lets an entity mine while the entity holds it.
 
-**Held item**: The one inventory item an entity has selected to use. Any item
-can be held, but only a held pickaxe changes what interact does.
+**Held item**: The inventory item ready for use. It determines what the player
+can do with the action control.
 
-**Highlighted tile**: The tile an entity aims at with the look control, shown by
-an orange outline. With no aim, the entity's own tile is highlighted.
+**Highlighted tile**: The current tile target for an interaction. The default
+is the adjacent tile in the direction the player faces.
 
-**Interact**: The one action control. On a highlighted tile it picks up dropped
-items, starts mining when the entity holds a pickaxe, or opens the shop at the
-shopkeeper.
+**Interact**: The context-sensitive action control. The target, equipped item,
+and open panel determine what a press or release does. See
+[controls and UI](docs/features/controls-and-ui.md).
 
 **Mining progress**: The local player's view of a mining action in progress, a
 square that grows inside the highlight until the tile breaks. Other players see
@@ -190,8 +190,7 @@ down.
 and it refills in proportion over twelve seconds while the entity does not
 sprint.
 
-**Shopkeeper**: The NPC in the spawn room who buys items for coins. Its name is
-Ulgar.
+**Shopkeeper**: The trader who buys ore in the spawn room. See [Ulgar](entities/ulgar.md).
 
 **Spawn room**: The authored room in the spawn chunk where joining players first
 appear.
@@ -209,7 +208,7 @@ chunk.
 **Chunk unload**: The world host dropping a loaded chunk's tiles after no player
 has been within two chunks of it for 30 seconds. Loading it again generates it
 from the seed and applies its edit diff. See
-[ADR 0005](docs/adr/0005-bounded-terrain-sync-and-chunk-unloading.md).
+[ADR 0005](docs/decisions.md#terrain-memory-0005).
 
 **Edit diff**: The tiles of one chunk that mining or placing changed, as tile
 index and material. It lasts for the session and survives a chunk unload.
@@ -245,15 +244,7 @@ terrain overlap. One footprint can overlap several tiles at once.
 latest authoritative position. It does not change world state. _Avoid_:
 Presentation buffer
 
-**Shopkeeper**: Ulgar, the NPC against the north wall of the spawn room, with
-the trader role. It buys ore for coins at fixed prices by spoken sale and sells
-nothing yet. It blocks movement; interact on its tile from a neighboring tile
-opens the shop panel.
-
-**Trader**: An NPC role that adds the shop conversation to an NPC. It does not
-make a second kind of entity.
-
-**Coin**: The item the shopkeeper pays in. A player's coin count is the score.
+**Trader**: An NPC role that offers a [shop conversation](docs/features/npc-conversations.md).
 
 **Shell**: The small server that serves builds, hands out signaling and ICE
 credentials, records history in the database, and shows the admin dashboard. It
@@ -288,7 +279,7 @@ telemetry.
 
 **Media**: Large assets the game downloads apart from a build, such as music.
 They live in the R2 bucket and the shell serves them at `/media/<key>`. See
-[ADR 0007](docs/adr/0007-media-from-r2-and-offline-play.md).
+[ADR 0007](docs/decisions.md#media-delivery-0007).
 
 **Media key**: An object's path in the bucket, such as `music/ACelticTale.ogg`.
 
@@ -303,7 +294,7 @@ served by the build's service worker.
 
 **Sound effect**: A short recorded sample the game plays for something that
 happens, such as a step or a mining hit, at a random pitch and speed each time.
-See [ADR 0008](docs/adr/0008-sound-effects-from-samples.md).
+See [ADR 0008](docs/decisions.md#world-sounds-0008).
 
 **Sound tags**: The tags a sound effect sample carries in `index/sfx.v1.json`
 and a play asks for, from general to specific, such as `step`, `run`, `stone`.
@@ -318,7 +309,7 @@ through a low-pass filter, quieter.
 **Reach**: The tiles an entity can mine or place on: the 3×3 around its center
 tile on the playable plane that it sees now and reaches by an open path.
 Explicit legacy fixtures retain 3×3×3 reach. See
-[ADR 0009](docs/adr/0009-reach-free-cursor-and-controller.md).
+[ADR 0009](docs/decisions.md#reach-and-aim-0009).
 
 **Facing direction**: The octant an entity faces. It persists when the entity
 stops moving and supplies the default direction for an action.

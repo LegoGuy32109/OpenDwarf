@@ -1,7 +1,7 @@
 # Sound effects
 
 Sound effects are recorded samples tagged in an index, as
-[ADR 0008](../adr/0008-sound-effects-from-samples.md) describes. This file
+[ADR 0008](../decisions.md#world-sounds-0008) describes. This file
 covers the client player, `src/client/sfx.js`. The shell has no part in it
 beyond the media route.
 
