@@ -13,7 +13,9 @@ screenshots and exercise the WebRTC connection. Run
 `bun run e2e --grep 'host and two joining tabs'` to check one host, two
 joining tabs, and each tab's view of remote movement on this machine. The shared
 tests also replay delayed and reordered snapshots with a fixed schedule. A
-system Chromium installation is used locally when present.
+system Chromium installation is used when present. Otherwise Playwright
+launches its pinned headless shell. The smoke and nightly browser jobs install
+that shell with its system dependencies using `--with-deps --only-shell chromium`.
 
 ## Unit tests for a diff
 

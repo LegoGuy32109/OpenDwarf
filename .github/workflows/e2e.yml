@@ -35,7 +35,7 @@ jobs:
         with:
           bun-version-file: ".bun-version"
       - run: bun install --frozen-lockfile
-      - run: bun run --bun playwright install --with-deps chromium
+      - run: bun run --bun playwright install --with-deps --only-shell chromium
       - run: bun run e2e --shard=${{ matrix.shard }}/4
       - if: failure()
         uses: actions/upload-artifact@v4
