@@ -101,6 +101,10 @@ preserves its name, tile, view mode, discovered terrain, and entity terrain
 memory for a later rejoin while the host world remains open. Ping activity also
 expires a silent connection.
 
+A guest keeps reconnecting while the host's status is uncertain. The host's
+goodbye or a server response confirming a missing or ended world stops retries
+and opens the [guest recovery dialog](controls-and-ui.md#the-ui-layer).
+
 A new attempt, a change of view mode, and a `resync` request make the guest
 receive every tile the host holds for that view again, in batches of
 `MAX_REVEAL_CHUNKS`. A new attempt or view mode clears the guest's terrain copy.

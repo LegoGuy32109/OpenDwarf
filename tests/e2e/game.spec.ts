@@ -629,8 +629,7 @@ test("H pans relative to the moving character and H again eases back", async ({ 
 });
 test("joining player connects over WebRTC and moves in the host world", {
   tag: "@smoke",
-}, async ({ browser }) => {
-  const visitor = await browser.newPage();
+}, async ({ page: visitor, browser }) => {
   const admin = await browser.newPage();
   await openWorld(visitor, "/?harness=1");
   await ready(visitor);
@@ -662,7 +661,8 @@ test("joining player connects over WebRTC and moves in the host world", {
         guestId,
       ) > 8,
   );
-  await visitor.close();
+  // Close a tab while its browser context can still deliver the host's goodbye.
+  await visitor.close({ runBeforeUnload: true });
   await expect.poll(() => readWorld(admin, (__world) => __world.scene.status))
     .toBe("Visitor left. World ended.");
   await admin.close();

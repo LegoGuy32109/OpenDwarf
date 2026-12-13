@@ -22,7 +22,37 @@ export function joinSession(ctx, id) {
   ctx.guest?.close();
   scene.presentation.reset();
   scene.sessionId = id;
-  ctx.guest = joinWorld(scene, id);
+  ctx.guest = joinWorld(
+    scene,
+    id,
+    (message) => showUnavailableWorld(ctx, message),
+  );
+}
+
+/** @param {Context} ctx @param {string} message */
+function showUnavailableWorld(ctx, message) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "world-unavailable";
+  dialog.setAttribute("aria-labelledby", "world-unavailable-title");
+  const title = document.createElement("h2");
+  title.id = "world-unavailable-title";
+  title.textContent = message;
+  const start = document.createElement("button");
+  start.textContent = "Start my own world";
+  start.addEventListener("click", () => {
+    // The shell's <base> can point to the asset CDN. Play on this origin.
+    location.assign(new URL(build.base, location.origin));
+  });
+  for (const type of ["keydown", "keyup"]) {
+    dialog.addEventListener(type, (event) => event.stopPropagation());
+  }
+  if (ctx.joinRoute) {
+    dialog.addEventListener("cancel", (event) => event.preventDefault());
+  }
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.append(title, start);
+  ctx.gameRoot.append(dialog);
+  dialog.showModal();
 }
 
 /** @param {Context} ctx */

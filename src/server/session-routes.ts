@@ -193,7 +193,7 @@ export function createSessionRoutes(options: SessionRoutesOptions = {}) {
   ): Promise<Response> {
     try {
       const result = await provider.open(session, peer, { create, origin });
-      if (!result) return json({ error: "no such session" }, 404);
+      if (!result) return json({ error: "signaling unavailable" }, 502);
       return json({ session, peer, ...extra, ...result });
     } catch (error) {
       console.error("Signaling unavailable", error);
@@ -218,6 +218,7 @@ export function createSessionRoutes(options: SessionRoutesOptions = {}) {
       sameText(data.hostKey, hostKey);
     const host = buildOf(data);
     if (!host) return json({ error: "invalid build" }, 400);
+    let registered: boolean | undefined;
     if (!renew) {
       try {
         // Only the host that made the session may open its channel again.
@@ -230,13 +231,16 @@ export function createSessionRoutes(options: SessionRoutesOptions = {}) {
           label: host.label,
           hostPeer: "host",
         });
+        registered = true;
       } catch (error) {
-        // Signaling works without the database; the session is then missing from the lists.
+        // The host can play while its heartbeat retries registration.
+        registered = false;
         console.error("Could not record the session", error);
       }
     }
     const response = await credentials(id, "host", !renew, url.origin, {
       hostKey,
+      registered,
     });
     await sweeper.maybeRun();
     return response;
@@ -254,7 +258,9 @@ export function createSessionRoutes(options: SessionRoutesOptions = {}) {
     let session: Session | null = null;
     try {
       session = await store.getSession(id);
+      if (!session) return json({ error: "no such session" }, 404);
     } catch (error) {
+      // A failed lookup cannot confirm absence. Try the signaling channel.
       console.error("Could not read the session", error);
     }
     if (session && session.ended !== null) {

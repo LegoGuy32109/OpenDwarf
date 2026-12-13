@@ -44,9 +44,9 @@ export function deliver(receive, replaceable = false) {
 
 /**
  * Ask the shell for a credentials ticket: a signaling address with a fresh token.
- * A refusal throws an Error whose `reason` is the shell's error text.
+ * A refusal throws an Error with the HTTP status and the shell's reason.
  * @param {string} path @param {Record<string,unknown>} body
- * @returns {Promise<{signalUrl:string,channel:string,hostKey?:string,build?:unknown}>}
+ * @returns {Promise<{signalUrl:string,channel:string,hostKey?:string,registered?:boolean,build?:unknown}>}
  */
 export async function ticket(path, body) {
   // The shell supplies the HTTP(S) API origin through build configuration, not peer messages.
@@ -63,7 +63,7 @@ export async function ticket(path, body) {
       () => "",
     );
     const error = new Error(`Signaling unavailable: ${response.status}`);
-    throw Object.assign(error, { reason });
+    throw Object.assign(error, { status: response.status, reason });
   }
   return await response.json();
 }

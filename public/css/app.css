@@ -44,6 +44,34 @@ body {
   white-space: nowrap;
 }
 
+.world-unavailable {
+  max-width: calc(100% - 2rem);
+  padding: 1.5rem;
+  border: 2px solid #706958;
+  background: #1e2024;
+  color: #f3e7c9;
+  font: 1rem monospace;
+}
+.world-unavailable::backdrop {
+  background: rgb(15 16 18 / 80%);
+}
+.world-unavailable h2 {
+  margin: 0 0 1.25rem;
+  font-size: 1.25rem;
+}
+.world-unavailable button {
+  padding: 0.75rem 1rem;
+  border: 1px solid #e0b45a;
+  background: #302b20;
+  color: #f3e7c9;
+  font: inherit;
+  cursor: pointer;
+}
+.world-unavailable button:focus-visible {
+  outline: 2px solid #e0b45a;
+  outline-offset: 3px;
+}
+
 .terrain-palette {
   margin: 1rem 1rem auto auto;
   max-width: calc(100% - 2rem);

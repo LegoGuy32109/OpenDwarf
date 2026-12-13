@@ -11,7 +11,8 @@ measured. A world has one browser host, and host upload and browser performance
 set the practical limit. It ends when the host closes the page. A missed close
 signal leaves the session live until 45 seconds pass without a heartbeat.
 
-The host displays a session-specific QR code for `/join/<session>`, which a
+Once the shell records the world, the host can display a QR code for
+`/join/<session>`, which a
 phone opens to join that world directly. The Bun shell generates its SVG with
 one server-side dependency; guest browser code still has no build step. `<base>`
 is `/` here and the build's path, such as `/b/test/`, when the page is served as
@@ -32,8 +33,9 @@ the Xirsys credentials. `src/server/session-routes.ts` answers:
   without its key answers 409. A build with no commit (the working tree) is
   stored as `local`.
 - `POST /api/v1/sessions/<id>/join` with `{peer}` returns the same for a guest,
-  and the host's `build`: `{commit, label, path}`. A session that ended answers
-  404.
+  and the host's `build`: `{commit, label, path}`. An unknown world answers
+  404. A world the host explicitly ended answers 410. A temporary signaling
+  failure lets the guest retry.
 - `POST /api/v1/sessions/<id>/heartbeat` with the `x-host-key` header and
   `{players, commit?, label?}`. See Live sessions below.
 - `GET /api/v1/sessions/<id>/ice` returns fresh ICE servers, because TURN

@@ -50,6 +50,20 @@ smoke test must stay fast; one that grows past a few seconds moves to the full
 tier. A new or changed spec passes `--repeat-each=5` before it merges. A flaky
 spec gets `test.fixme` and an issue, never retries.
 
+## Session lifecycle coverage
+
+Use a controlled clock in `tests/server/session_routes_test.ts` for heartbeat
+expiry. A quiet host drops out of the live list and can return. Explicitly
+ending a world closes it to new guests with HTTP 410.
+
+Use two browser contexts in `tests/e2e/game.spec.ts` for a connected guest
+losing its host. Close the host tab while its context is still alive so its
+unload request can reach the server. In `tests/e2e/direct-join.spec.ts`, the
+guest misses the goodbye. The test holds its next join request so it can check
+what the guest sees both before and after the server confirms the ending.
+`tests/e2e/base-path.spec.ts` opens a missing invite and plays in a fresh world
+on the same build.
+
 ## Interact logic coverage
 
 `tests/client/interact_test.ts` covers explicit NPC and pickup priority, grid

@@ -58,6 +58,7 @@ export function createSignaling(options) {
     try {
       ticket = await options.credentials();
     } catch (error) {
+      if (closed) return;
       // A request that never reached the shell (offline) is expected: say nothing, keep trying.
       if (!(error instanceof TypeError)) console.error(error);
       schedule();
@@ -142,7 +143,7 @@ export function createSignaling(options) {
         }
       });
     },
-    /** Drop the socket as a network failure would. The connection reconnects. */
+    /** Close the current socket so the next connection obtains fresh credentials. */
     drop() {
       socket?.close();
     },

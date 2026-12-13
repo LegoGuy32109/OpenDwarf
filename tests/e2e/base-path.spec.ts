@@ -128,3 +128,31 @@ test("the build under /b/test/ shows its join QR code", async ({ browser }) => {
     await shell.stop(true);
   }
 });
+
+test("a missing invite lets the guest play their own world on the same build", async ({ page }) => {
+  const { assets, shell, PAGE_ORIGIN } = await startBuild();
+  try {
+    const missing = crypto.randomUUID();
+    const response = page.waitForResponse(`**/api/v1/sessions/${missing}/join`);
+    await openWorld(page, `${PAGE_ORIGIN}/b/test/join/${missing}`);
+    expect((await response).status()).toBe(404);
+    const dialog = page.getByRole("dialog", {
+      name: "This world could not be found.",
+    });
+    await expect(dialog).toBeVisible();
+    await evidenceShot(page, "missing-invite-start-own-world", false);
+
+    await dialog.getByRole("button", { name: "Start my own world" }).click();
+    await expect(page).toHaveURL(`${PAGE_ORIGIN}/b/test/`);
+    await ready(page);
+    await page.keyboard.press("t");
+    await page.keyboard.type("/nick Solo Dwarf");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#live-status")).toContainText(
+      "Name set to Solo Dwarf",
+    );
+  } finally {
+    await assets.stop(true);
+    await shell.stop(true);
+  }
+});

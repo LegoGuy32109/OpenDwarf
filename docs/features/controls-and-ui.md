@@ -131,11 +131,13 @@ commit preview never checks. A failed request is ignored.
 
 ## The UI layer
 
-The page holds one canvas, a hidden live region that repeats the status text for
-a screen reader, and the build config. Every part of the game UI is drawn by the
-WebGL renderer in the bitmap font: the touch controls, chat line and keyboard,
-hearing log, inventory and shop panels, host tools and join QR code,
-diagnostics, status, loading screen, menu, and the `/host` world list. The admin
+The WebGL canvas draws the touch controls, chat line and keyboard, hearing log,
+inventory and shop panels, host tools and join QR code, diagnostics, status,
+loading screen, menu, and the `/host` world list. A hidden live region repeats
+the status for screen readers. When a guest's world has ended or the server
+confirms that the link points to a missing world, a native dialog explains what
+happened. Its **Start my own world** button opens a fresh game on the same
+build and supports touch, mouse, and keyboard activation. The admin
 dashboard at `/admin` stays HTML because it is a shell page, not the game (see
 [admin dashboard](admin-dashboard.md)).
 

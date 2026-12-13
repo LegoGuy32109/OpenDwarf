@@ -119,7 +119,7 @@ function uiView(ctx) {
       tools: ui.hostTools,
       players,
       joinOpen: ui.joinOpen && !ui.offline,
-      qr: ui.qrReady,
+      qr: ui.qrReady && Boolean(ctx.host?.registered),
       offline: ui.offline,
     },
     held: heldDisplay(ctx),

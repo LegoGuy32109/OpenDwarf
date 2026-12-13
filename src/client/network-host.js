@@ -869,6 +869,7 @@ export function startHost(scene, session, sounds = {}) {
     }
   };
   let hostKey = "";
+  let registered = false;
   const signaling = createSignaling({
     self: "host",
     receive: receiveSignal,
@@ -878,6 +879,14 @@ export function startHost(scene, session, sounds = {}) {
         hostKey,
         ...build.identity,
       });
+      // Older shells omit registered. Their initial successful start is the
+      // only registration acknowledgment available before the first heartbeat.
+      if (
+        result.registered === true ||
+        (!hostKey && result.registered === undefined)
+      ) {
+        registered = true;
+      }
       hostKey = result.hostKey ?? hostKey;
       return result;
     },
@@ -896,6 +905,8 @@ export function startHost(scene, session, sounds = {}) {
         ).length,
         ...build.identity,
       }),
+    }).then((response) => {
+      if (response.ok) registered = true;
     }).catch(() => {});
   };
   const heartbeatTimer = setInterval(heartbeat, HEARTBEAT_MS);
@@ -950,6 +961,9 @@ export function startHost(scene, session, sounds = {}) {
   }
   globalThis.addEventListener("pagehide", endSession, { once: true });
   return {
+    get registered() {
+      return registered;
+    },
     publish,
     announce,
     tell,

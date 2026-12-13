@@ -77,6 +77,7 @@ test("a host starts a session and a guest joins it", async () => {
   assertEquals(start.status, 200);
   const host = await start.json();
   assertEquals(host.peer, "host");
+  assertEquals(host.registered, true);
   assert(host.hostKey.length > 20);
   assert(host.signalUrl.endsWith(`/v2/${host.token}`));
   const join = await s.call(
@@ -132,6 +133,7 @@ test("a join needs a real session and a guest peer name", async () => {
     json({ peer: guestId }),
   );
   assertEquals(missing.status, 404);
+  assertEquals(await missing.json(), { error: "no such session" });
   await (await s.call("/api/v1/sessions", json({ id: "session-two" }))).body
     ?.cancel();
   for (const peer of ["host", "x", 5]) {
@@ -142,7 +144,47 @@ test("a join needs a real session and a guest peer name", async () => {
     assertEquals(response.status, 400);
     await response.body?.cancel();
   }
-  await missing.body?.cancel();
+});
+
+test("a recorded world can retry while its signaling channel is unavailable", async () => {
+  const s = shell();
+  await start(s, "session-waiting");
+  s.relay.deleteChannel("local/session-waiting");
+  const join = () =>
+    s.call(
+      "/api/v1/sessions/session-waiting/join",
+      json({ peer: `peer-${crypto.randomUUID()}` }),
+    );
+  const waiting = await join();
+  assertEquals(waiting.status, 502);
+  assertEquals(await waiting.json(), { error: "signaling unavailable" });
+  s.relay.createChannel("local/session-waiting");
+  assertEquals((await join()).status, 200);
+});
+
+test("a host can play through a registry outage and share after its heartbeat records the world", async () => {
+  const s = shell();
+  const id = "session-pending";
+  const lookup = s.store.getSession;
+  s.store.getSession = () => Promise.reject(new Error("registry offline"));
+  const hosting = await s.call("/api/v1/sessions", json({ id }));
+  assertEquals(hosting.status, 200);
+  const host = await hosting.json();
+  assertEquals(host.registered, false);
+  const join = () =>
+    s.call(
+      `/api/v1/sessions/${id}/join`,
+      json({ peer: `peer-${crypto.randomUUID()}` }),
+    );
+  // A failed registry read still permits a working channel to serve guests.
+  assertEquals((await join()).status, 200);
+  s.store.getSession = lookup;
+  // Once reads recover the registry can confirm that this id is still absent.
+  const pending = await join();
+  assertEquals(pending.status, 404);
+  assertEquals(await pending.json(), { error: "no such session" });
+  assertEquals((await beat(s, id, host.hostKey)).status, 200);
+  assertEquals((await join()).status, 200);
 });
 
 test("only the host's key ends a session or renews its token", async () => {

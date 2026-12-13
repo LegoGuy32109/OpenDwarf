@@ -55,8 +55,8 @@ const RESULT_NOTICES = new Map([
   ["mine-result", { max: 40, prefix: "Cannot mine: " }],
 ]);
 
-/** @param {Scene} scene @param {string} session */
-export function joinWorld(scene, session) {
+/** @param {Scene} scene @param {string} session @param {(message:string)=>void} [onWorldUnavailable] */
+export function joinWorld(scene, session, onWorldUnavailable) {
   const cancelAction = bindActionCancellation(scene);
   /** @type {RTCPeerConnection|null} */
   let peer = null;
@@ -176,6 +176,7 @@ export function joinWorld(scene, session) {
       attempt,
       version: PROTOCOL_VERSION,
     }).catch((error) => {
+      if (closed) return;
       scene.status = "Join request failed; retrying…";
       scene.telemetry?.("error", { status: "signal-failed" });
       console.error(error);
@@ -214,6 +215,14 @@ export function joinWorld(scene, session) {
     motionChannel?.close();
     peer?.close();
     scene.status = message;
+  }
+
+  /** @param {string} message */
+  function worldUnavailable(message) {
+    if (closed) return;
+    endWithError(message);
+    signaling.close();
+    onWorldUnavailable?.(message);
   }
 
   /** @param {import('../shared/wire.js').MotionPacket} value */
@@ -545,7 +554,7 @@ export function joinWorld(scene, session) {
 
   /** @param {Signal} message */
   const receiveSignal = (message) => {
-    if (message.kind === "leave") {
+    if (message.kind === "leave" && message.from === "host") {
       scene.world = createWorld();
       scene.mineFeed = undefined;
       scene.itemFeed = scene.inventoryFeed = scene.heldFeed = undefined;
@@ -553,7 +562,7 @@ export function joinWorld(scene, session) {
       scene.chatFeed = [];
       // The host deleted the session: stop the retries and the watchdog's
       // rejoin, which would otherwise replace this status.
-      endWithError("Visitor left. World ended.");
+      worldUnavailable("Visitor left. World ended.");
       return;
     }
     if (message.kind === "incompatible") {
@@ -665,11 +674,11 @@ export function joinWorld(scene, session) {
       }).catch((error) => {
         // The host's leave signal can lose the race with the session's end, so
         // the shell refusing a join because the session ended ends it too.
-        if (
-          /** @type {{reason?:string}} */ (error).reason === "session ended"
-        ) {
-          endWithError("Visitor left. World ended.");
-          signaling.close();
+        const { status, reason } = error;
+        if (status === 410 && reason === "session ended") {
+          worldUnavailable("Visitor left. World ended.");
+        } else if (status === 404 && reason === "no such session") {
+          worldUnavailable("This world could not be found.");
         }
         throw error;
       });
@@ -696,6 +705,9 @@ export function joinWorld(scene, session) {
       recover();
     }
     if (!closed && !connected && performance.now() - attemptStarted > 8000) {
+      // An unanswered join can outlive the host on a healthy relay socket.
+      // Renew the ticket so the shell can confirm whether the world still exists.
+      signaling.drop();
       requestJoin();
     } else if (connected && performance.now() - lastPong > 6000) {
       peer?.close();
