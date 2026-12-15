@@ -158,9 +158,9 @@ test("stone palette previews each texture, applies in place, exports and resets 
     preview.evaluate((tile: HTMLCanvasElement) => tile.toDataURL());
   await expect(dialog).toBeVisible();
   await expect(texture).toHaveValue("0");
-  await expect(red).toHaveValue("79");
-  await expect(green).toHaveValue("67");
-  await expect(blue).toHaveValue("57");
+  await expect(red).toHaveValue("60");
+  await expect(green).toHaveValue("51");
+  await expect(blue).toHaveValue("44");
   const stone = await pixels();
   await red.fill("256");
   await expect(apply).toBeDisabled();
@@ -195,6 +195,6 @@ test("stone palette previews each texture, applies in place, exports and resets 
   await page.reload();
   await ready(page);
   await say(page, "/palette");
-  await expect(red).toHaveValue("79");
+  await expect(red).toHaveValue("60");
   expect(await pixels()).toBe(stone);
 });

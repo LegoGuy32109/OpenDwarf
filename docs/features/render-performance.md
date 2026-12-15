@@ -80,16 +80,15 @@ flight on the current level. Inventory, flight, and landing remain host logic.
 ## Stone palette
 
 `public/assets/terrain-shades.json` stores one shade index per pixel in the
-four natural atlas frames. Each frame uses its own brightness ranks and the
-same warm RGB shades from plain stone, which shares its base colors with ore
-tiles. Andesite maps its most common midtone one shade darker to bring its
-brightness closer to plain stone. The atlas generator writes both the image
-and its indices. The browser uploads the recolored
-natural frames to the terrain texture. Cached meshes and dynamic tiles share
-that texture, so editing the palette updates both without a mesh rebuild.
-Paving and ore deposits keep their own colors. The rock under an ore follows
-the shared stone palette. Floor lighting and remembered color
-still apply.
+four natural atlas frames and the spawn room's smooth-stone paving. All five
+frames share the Deep Joints palette. That palette deepens the three darkest
+shades and keeps the three lighter shades from plain stone. Andesite maps its
+most common midtone one shade darker to match plain stone more closely. The
+paving uses the brightness stops from the masonry comparison. The browser
+uploads all five recolored frames to the same terrain texture. Cached meshes
+and dynamic tiles share that texture, so palette edits update both without a
+mesh rebuild. The rock under an ore follows this palette while deposits keep
+their own colors. Floor lighting and remembered color still apply.
 
 On desktop, `/palette` opens the shade editor. Select a swatch and enter red,
 green, and blue values from 0 to 255. Choose any natural stone texture to

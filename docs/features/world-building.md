@@ -171,7 +171,7 @@ to Z=1. Definitions without `planeZ` retain explicit 3D fixture behavior.
 The room recipe also sets the optional `floorStyle: "spawn-room"` field. This
 authored presentation opt-in requires `planeZ=1` and retains paving only within
 the room's interior supporting floor. Every interior tile uses the same dark
-square `smooth_stone` texture, with no noise-based paving variation. Other
+square `smooth_stone` texture with the shared Deep Joints palette. Other
 recipes keep natural stone-family patches, including at those coordinates. The
 style travels in reliable world snapshots; it does not change materials, floor
 permanence, mining or ore rules.

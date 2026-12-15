@@ -3,7 +3,11 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { MATERIALS, ORE_FRAMES } from "../src/shared/materials.js";
-import { NATURAL_TERRAIN_TEXTURES } from "../src/shared/surface.js";
+import {
+  INDEXED_TERRAIN_FRAMES,
+  NATURAL_TERRAIN_TEXTURES,
+  TERRAIN_FRAMES,
+} from "../src/shared/surface.js";
 import { runCommand } from "./run-command.ts";
 
 type RGB = [number, number, number];
@@ -522,30 +526,50 @@ async function readRedstoneV(work: string) {
 
 const work = await mkdtemp(join(tmpdir(), "od-ores-"));
 try {
-  const [terrain, source, font, lighting, redstoneMask, redstoneV] =
-    await Promise.all([
-      Bun.file("public/assets/terrain-shades.json").json() as Promise<
-        TerrainShades
-      >,
-      readRgba("public/assets/ores.png", tile, ORE_FRAMES * tile),
-      readRgba("public/assets/font.png", 256, 48),
-      Bun.file(join(output, "vertical-lighting.json")).json() as Promise<
-        Record<string, LightMask>
-      >,
-      Bun.file(join(output, "redstone-mask.json")).json() as Promise<LightMask>,
-      readRedstoneV(work),
-    ]);
+  const [
+    terrain,
+    source,
+    originalRock,
+    font,
+    lighting,
+    redstoneMask,
+    redstoneV,
+  ] = await Promise.all([
+    Bun.file("public/assets/terrain-shades.json").json() as Promise<
+      TerrainShades
+    >,
+    readRgba("public/assets/ores.png", tile, ORE_FRAMES * tile),
+    readRgba("public/assets/terrain.png", tile, TERRAIN_FRAMES * tile),
+    readRgba("public/assets/font.png", 256, 48),
+    Bun.file(join(output, "vertical-lighting.json")).json() as Promise<
+      Record<string, LightMask>
+    >,
+    Bun.file(join(output, "redstone-mask.json")).json() as Promise<LightMask>,
+    readRedstoneV(work),
+  ]);
   if (
     terrain.width !== tile ||
-    terrain.height !== NATURAL_TERRAIN_TEXTURES.length * tile ||
+    terrain.height !== INDEXED_TERRAIN_FRAMES * tile ||
     terrain.indices.length !== terrain.width * terrain.height ||
     terrain.indices.some((index) => !terrain.shades[index])
   ) {
     throw new Error("Unexpected natural rock shade atlas");
   }
+  // Source ore tiles use the original stone RGB values.
+  const originalStoneShades = Array.from(
+    { length: tilePixels },
+    (_, i): RGB => {
+      const offset = i * 4;
+      return [
+        originalRock[offset],
+        originalRock[offset + 1],
+        originalRock[offset + 2],
+      ];
+    },
+  );
   const ores = readOres(
     source,
-    terrain.shades,
+    originalStoneShades,
     lighting,
     redstoneMask,
     redstoneV,

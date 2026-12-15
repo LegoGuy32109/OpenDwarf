@@ -1,0 +1,125 @@
+{
+  "columns": [
+    "brick-capture",
+    "brick-fork",
+    "cobble-capture",
+    "cobble-islands",
+    "tufts",
+    "small-tufts",
+    "brick-seam",
+    "brick-split",
+    "cross-thin",
+    "cross-broken"
+  ],
+  "tileSize": 16,
+  "transparentIndex": 0,
+  "palettes": {
+    "PACK OLIVE": [
+      [
+        51,
+        57,
+        32
+      ],
+      [
+        57,
+        67,
+        35
+      ],
+      [
+        65,
+        77,
+        41
+      ],
+      [
+        71,
+        86,
+        42
+      ],
+      [
+        84,
+        99,
+        51
+      ],
+      [
+        95,
+        115,
+        55
+      ]
+    ],
+    "DAMP GREEN": [
+      [
+        28,
+        44,
+        32
+      ],
+      [
+        37,
+        57,
+        39
+      ],
+      [
+        49,
+        71,
+        47
+      ],
+      [
+        62,
+        87,
+        52
+      ],
+      [
+        79,
+        105,
+        62
+      ],
+      [
+        102,
+        127,
+        74
+      ]
+    ],
+    "DRY GOLD": [
+      [
+        54,
+        48,
+        30
+      ],
+      [
+        69,
+        60,
+        34
+      ],
+      [
+        84,
+        74,
+        41
+      ],
+      [
+        104,
+        90,
+        48
+      ],
+      [
+        128,
+        106,
+        58
+      ],
+      [
+        150,
+        127,
+        73
+      ]
+    ]
+  },
+  "orientations": [
+    "Original",
+    "H",
+    "V",
+    "HV"
+  ],
+  "sourceRows": [
+    "Original",
+    "V"
+  ],
+  "light": "north"
+}

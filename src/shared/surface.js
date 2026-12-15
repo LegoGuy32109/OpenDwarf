@@ -253,6 +253,8 @@ export const TERRAIN_TEXTURES = [
 export const TERRAIN_FRAMES = TERRAIN_TEXTURES.length;
 /** Fixed dark square paving throughout the authored spawn-room floor. */
 const SPAWN_FLOOR_FRAME = TERRAIN_TEXTURES.indexOf("smooth_stone");
+/** Natural rock and smooth stone share one palette upload. */
+export const INDEXED_TERRAIN_FRAMES = SPAWN_FLOOR_FRAME + 1;
 
 /** Smooth coordinate noise makes coherent patches independent of chunks and load order. @param {number} x @param {number} y */
 export function terrainPatch(x, y) {

@@ -1,13 +1,12 @@
 // @ts-check
-import { NATURAL_TERRAIN_TEXTURES, TERRAIN_FRAMES } from "../shared/surface.js";
+import { INDEXED_TERRAIN_FRAMES, TERRAIN_FRAMES } from "../shared/surface.js";
 
 /** @typedef {[number,number,number]} Shade */
 /** @typedef {{width:number,height:number,indices:number[],shades:Shade[]}} IndexedTerrain */
 
 /** @param {HTMLImageElement} image @param {IndexedTerrain} data */
 export function openTerrainAtlas(image, data) {
-  const height = image.height * NATURAL_TERRAIN_TEXTURES.length /
-    TERRAIN_FRAMES;
+  const height = image.height * INDEXED_TERRAIN_FRAMES / TERRAIN_FRAMES;
   if (
     data.width !== image.width || data.height !== height ||
     data.indices.length !== data.width * height || data.shades.length === 0 ||
@@ -36,7 +35,7 @@ export function recolorTerrainAtlas(atlas, palette) {
 
 /** @param {ReturnType<typeof openTerrainAtlas>} atlas @param {Shade[]} palette @param {number} frame */
 export function previewStone(atlas, palette, frame) {
-  const height = atlas.height / NATURAL_TERRAIN_TEXTURES.length;
+  const height = atlas.height / INDEXED_TERRAIN_FRAMES;
   const pixels = new ImageData(atlas.width, height);
   paintTerrainShades(
     pixels,
