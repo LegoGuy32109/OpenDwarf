@@ -1,6 +1,7 @@
 // @ts-check
 import { throwVisible } from "./render-items.js";
 import { createTerrainParticles } from "./terrain-particles.js";
+import { HEALTH_BAR_FRAMES, healthBarFrames } from "./health-bar.js";
 import { terrainBands } from "../shared/terrain-bands.js";
 
 import {
@@ -77,6 +78,7 @@ import {
 import { arrowAtlas, createArrowPaletteLoader } from "./arrow-palettes.js";
 
 const TILE = 64;
+const HEALTH_BAR_GAP = TILE / 16;
 const STAMINA_FRAMES = 37;
 // Aseprite frame 17 is a centered 4×4 square.
 const STAMINA_MAX_FRAME = 16;
@@ -262,6 +264,7 @@ export async function createRenderer(canvas, options = {}) {
     "assets/ui/progress-square.png",
     "assets/ui/progress-square-center.png",
     "assets/fog-smoked-paper-dark-16.png",
+    "assets/ui/health-bar.png",
   ];
   // The font, terrain shade data, and throw palette also report progress.
   const totalAssets = worldImages.length + 3;
@@ -382,6 +385,7 @@ export async function createRenderer(canvas, options = {}) {
       progressSquare,
       progressSquareCenter,
       fog,
+      healthBar,
     ] = images;
     textures.floor = texture(gl, floor);
     loadTerrain(terrain, terrainData);
@@ -401,6 +405,7 @@ export async function createRenderer(canvas, options = {}) {
     textures.items = texture(gl, items);
     textures.cracks = texture(gl, cracks);
     textures.fog = texture(gl, fog, gl.REPEAT);
+    textures.healthBar = texture(gl, healthBar);
     loaded = true;
   });
   /** The join QR code, drawn by the UI layer. @type {WebGLTexture|null} */
@@ -1310,16 +1315,19 @@ export async function createRenderer(canvas, options = {}) {
         const elapsed = Math.max(0, tick - (player.hitTick ?? tick));
         const fade = visible * Math.max(0, 1 - elapsed / DEATH_FADE_TICKS);
         if (fade > 0) {
+          const x = snap(player.x * TILE, cameraX, width);
+          const y = snap(player.y * TILE, cameraY, height);
           quad(
             sprite,
             false,
-            snap(player.x * TILE, cameraX, width),
-            snap(player.y * TILE, cameraY, height),
+            x,
+            y,
             TILE,
             TILE,
             uv,
             [...HIT_TINT, fade],
           );
+          drawHealthBar(player, tick, x, y, fade);
         }
         opacity.set(player.id, 0);
         continue;
@@ -1370,6 +1378,7 @@ export async function createRenderer(canvas, options = {}) {
           visible,
         );
       }
+      drawHealthBar(player, tick, x, y, visible);
       if (swing) {
         drawSwing(
           swing,
@@ -1406,6 +1415,37 @@ export async function createRenderer(canvas, options = {}) {
     if (swordAim) drawSwordAim(frame, swordAim);
     flush();
     return { players, opacity };
+  }
+
+  /** @param {import('../shared/world.js').Player} player @param {number} tick @param {number} x @param {number} y @param {number} visibility */
+  function drawHealthBar(player, tick, x, y, visibility) {
+    const frames = healthBarFrames(player, tick);
+    if (!frames) return;
+    const opacity = visibility * frames.opacity;
+    const frameWidth = 1 / HEALTH_BAR_FRAMES;
+    const top = y + TILE + HEALTH_BAR_GAP;
+    quad(textures.healthBar, false, x, top, TILE, TILE, [0, 0, frameWidth, 1], [
+      0.2,
+      0.035,
+      0.045,
+      opacity,
+    ]);
+    if (frames.ghost !== frames.current) {
+      quad(textures.healthBar, false, x, top, TILE, TILE, [
+        frames.ghost * frameWidth,
+        0,
+        frameWidth,
+        1,
+      ], [1, 0.88, 0.88, opacity]);
+    }
+    if (frames.current < HEALTH_BAR_FRAMES - 1) {
+      quad(textures.healthBar, false, x, top, TILE, TILE, [
+        frames.current * frameWidth,
+        0,
+        frameWidth,
+        1,
+      ], [0.8, 0.13, 0.18, opacity]);
+    }
   }
 
   /** @param {WorldFrame} frame */

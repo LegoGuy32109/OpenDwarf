@@ -91,6 +91,7 @@ const PLAYER_OPTIONAL = {
   critTick: counter,
   stunUntil: counter,
   health: (value) => counter(value, 1000),
+  healthBeforeHit: (value) => counter(value, 1000),
   free: boolean,
   sprinting: boolean,
   size: (value) => finite(value, 0.01, 4),
@@ -125,6 +126,9 @@ export function encodeMotionPlayers(players) {
         ? {}
         : { spiderRecoveryUntil: value.spiderRecoveryUntil }),
       ...(value.health === undefined ? {} : { health: value.health }),
+      ...(value.healthBeforeHit === undefined
+        ? {}
+        : { healthBeforeHit: value.healthBeforeHit }),
       ...(value.hitTick === undefined ? {} : { hitTick: value.hitTick }),
       ...(value.attackHitTick === undefined
         ? {}

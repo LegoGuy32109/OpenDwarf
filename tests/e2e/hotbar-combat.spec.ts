@@ -489,6 +489,13 @@ test("a guest sees the skeleton move while swinging and receives host-owned dama
         (w) => w.scene.world.players[w.scene.localId]?.health === 5,
       ),
   );
+  await evidenceShot(guest, "player-health-bar-after-hit", false);
+  expect(
+    await readWorld(
+      guest,
+      (w) => w.scene.world.players[w.scene.localId]?.healthBeforeHit,
+    ),
+  ).toBe(6);
   expect(
     await readWorld(host, (w, who) => w.scene.world.players[who]?.health, id),
   ).toBe(5);

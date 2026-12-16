@@ -402,6 +402,7 @@ export function stepMelee(world, combatAudio = false, contactHits = []) {
   for (const [target, amount] of damage) {
     target.hitTick = world.tick;
     if (target.role === "training-dummy") continue;
+    if (!target.npc) target.healthBeforeHit = target.health;
     target.health = Math.max(0, (target.health ?? 0) - amount);
     if (combatAudio) {
       const cue = target.monster

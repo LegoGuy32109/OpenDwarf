@@ -69,6 +69,16 @@ Defeated entities keep their hit tint as they fade. A defeated dwarf returns
 to spawn with full health and keeps their inventory. The same swing can hit
 several targets, and simultaneous strikes resolve together.
 
+Damage shows a health bar below the affected player's dwarf. The red
+fill snaps to the remaining health over a dark red track. A pale pink trail
+drains from the pre-hit fill by one sprite frame every 100 ms. At 5/6 HP,
+the bar stays at full opacity for five seconds from the hit. Each additional
+missing HP multiplies that duration by 1.5. When the timer expires, the bar
+fades over 300 ms. Below one-third health, it stays visible at 25% opacity
+until the dwarf heals to at least one-third health. A new hit restores full
+opacity and restarts the timer. The bar fades with a defeated dwarf. Damage
+that maps to the same fill frame has no drain animation.
+
 ## Host and multiplayer
 
 The host decides when equipment becomes ready and which targets a swing hits.

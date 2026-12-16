@@ -539,6 +539,7 @@ export function createSimulation(definition, options = {}) {
             });
             enableLocomotion(player);
             delete player.hitTick;
+            delete player.healthBeforeHit;
             delete player.attackHitTick;
             delete player.critTick;
             delete player.stunUntil;
