@@ -3,7 +3,7 @@
 // in range (ADR 0008).
 
 import { centerTile } from "./locomotion.js";
-import { materialInfo } from "./materials.js";
+import { materialSound } from "./materials.js";
 import { readTile } from "./terrain.js";
 import { renderPosition } from "./world.js";
 
@@ -130,10 +130,9 @@ export function isWalking(player) {
  */
 export function stepTags(world, x, y, z, running) {
   const tags = ["step", running ? "run" : "walk"];
-  const name = materialInfo(
+  const name = materialSound(
     readTile(world, centerTile(x), centerTile(y), z - 1),
-  )
-    ?.name;
+  );
   if (name && name !== "air" && name !== "unknown") tags.push(name);
   return tags;
 }

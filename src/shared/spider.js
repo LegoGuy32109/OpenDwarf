@@ -98,6 +98,7 @@ export function createSpiderAI(world, spider, home, random, canEnter) {
   let lastCall = -Infinity;
   /** @param {Player|undefined} target @param {{x:number,y:number}} [waypoint] */
   return (target, waypoint) => {
+    if (spider.sprinting) spider.sprinting = false;
     const spotted = Boolean(target) && !sawTarget;
     sawTarget = Boolean(target);
     if (
@@ -155,6 +156,7 @@ export function createSpiderAI(world, spider, home, random, canEnter) {
       distance > 0.06 ? dx : 0,
       distance > 0.06 ? dy : 0,
       WALK_SPEED * (stamina.sprint ? 2 : 1),
+      stamina.sprint,
     );
     stepStamina(stamina, moved);
   };

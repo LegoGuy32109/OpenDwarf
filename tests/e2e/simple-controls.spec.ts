@@ -198,3 +198,31 @@ test("stone palette previews each texture, applies in place, exports and resets 
   await expect(red).toHaveValue("60");
   expect(await pixels()).toBe(stone);
 });
+
+test("stone palette previews imported masonry and applies a source ramp to a different texture", async ({ page }) => {
+  await openWorld(page, "/?harness=1");
+  await ready(page);
+  await say(page, "/palette");
+  const dialog = page.getByRole("dialog", { name: "Stone palette" });
+  const preview = dialog.locator("canvas");
+  const texture = dialog.getByRole("combobox", { name: "Preview texture" });
+  const preset = dialog.getByRole("combobox", { name: "Palette preset" });
+  const pixels = () =>
+    preview.evaluate((canvas) => {
+      const ctx = (canvas as HTMLCanvasElement).getContext("2d")!;
+      return Array.from(ctx.getImageData(0, 0, 16, 16).data);
+    });
+
+  await expect(texture.locator("option")).toHaveCount(47);
+  await expect(preset.locator("option")).toHaveCount(44);
+  await expect(dialog.locator('option[value="button_blackstone"]')).toHaveCount(
+    0,
+  );
+  await texture.selectOption("chiseled_red_sandstone");
+  const stone = await pixels();
+  expect(stone[3]).toBe(255);
+  await preset.selectOption("gilded_blackstone");
+  expect(await pixels()).not.toEqual(stone);
+  await expect(texture).toHaveValue("chiseled_red_sandstone");
+  await evidenceShot(page, "masonry-source-palette");
+});

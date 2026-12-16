@@ -98,6 +98,7 @@ body {
 }
 .terrain-palette-preview-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
   margin-bottom: 0.75rem;
@@ -111,6 +112,10 @@ body {
 .terrain-palette-channels label {
   display: grid;
   gap: 0.25rem;
+}
+.terrain-palette-sample {
+  min-width: 0;
+  max-width: 100%;
 }
 .terrain-palette input,
 .terrain-palette select,

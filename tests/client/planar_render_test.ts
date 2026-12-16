@@ -8,6 +8,7 @@ import {
 import {
   ceilingMask,
   NATURAL_TERRAIN_TEXTURES,
+  oreUv,
   REMEMBERED_TINT,
   surfaceAt,
   surfaceColor,
@@ -19,19 +20,29 @@ import {
 } from "../../src/shared/surface.js";
 import { authoredRecipe, roomRecipe } from "../../src/shared/world-recipes.js";
 import { buildWorld } from "../../src/shared/world-builder.js";
-import { materialInfo, ORE_FRAMES } from "../../src/shared/materials.js";
+import {
+  materialInfo,
+  ORE_FRAMES,
+  REDSTONE,
+} from "../../src/shared/materials.js";
 import { SPAWN_FLOOR } from "../../src/shared/single-plane.js";
 import { createFixtureWorld } from "../../src/shared/world-builder.js";
 import {
+  chunkIndex,
   createChunkData,
   ensureChunk,
   OPEN,
   setChunk,
+  setChunkCell,
   STONE,
   unloadChunk,
   writeTile,
 } from "../../src/shared/terrain.js";
-import { createVisibility } from "../../src/shared/visibility.js";
+import {
+  createVisibility,
+  recomputeVisibility,
+} from "../../src/shared/visibility.js";
+import { createPeerViewCache } from "../../src/shared/view.js";
 import { FLOOR_Z, PLAY_Z } from "../../src/shared/single-plane.js";
 
 function planarWorld() {
@@ -44,6 +55,38 @@ function planarWorld() {
   world.planeZ = PLAY_Z;
   return world;
 }
+
+test("the host remembers floor, wall, and ore style after an explored chunk unloads", () => {
+  const world = planarWorld();
+  world.generateChunk = () => createChunkData(STONE);
+  setChunkCell(world.chunks.get("0,0")!, chunkIndex(4, 4, PLAY_Z), REDSTONE, 7);
+  const sight = createVisibility();
+  sight.rememberedTerrain = { chunks: new Map() };
+  recomputeVisibility(world, sight, { x: 4, y: 3, z: PLAY_Z });
+  createPeerViewCache().remember(world, sight, sight.rememberedTerrain.chunks);
+  const liveOre = surfaceAt(world, 4, 4, PLAY_Z, "entity", sight)!;
+  const expectedOreUv = oreUv(world, liveOre, 4, 4, sight);
+
+  assert(unloadChunk(world, 0, 0));
+  recomputeVisibility(world, sight, { x: 60, y: 60, z: PLAY_Z });
+  const floor = surfaceAt(world, 4, 3, PLAY_Z, "entity", sight)!;
+  const wall = surfaceAt(world, 4, 4, PLAY_Z, "entity", sight)!;
+  assertEquals([floor.z, floor.material, floor.seen], [
+    FLOOR_Z,
+    STONE,
+    "remembered",
+  ]);
+  assertEquals([wall.z, wall.material, wall.seen], [
+    PLAY_Z,
+    REDSTONE,
+    "remembered",
+  ]);
+  assertEquals(oreUv(world, wall, 4, 4, sight), expectedOreUv);
+
+  ensureChunk(world, 0, 0);
+  assertEquals(surfaceAt(world, 4, 3, PLAY_Z, "entity", sight), floor);
+  assertEquals(surfaceAt(world, 4, 3, PLAY_Z, "master", sight)?.z, PLAY_Z);
+});
 test("planar surfaces use play/support levels and play-cell sight, ignoring upper solids", () => {
   const world = planarWorld(), sight = createVisibility();
   world.chunks.get("0,0")![7 * 256 + 5 * 16 + 5] = STONE;

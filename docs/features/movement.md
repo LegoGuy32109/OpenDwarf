@@ -19,11 +19,18 @@ control to lock or unlock sprint. ZL still toggles this lock on a gamepad.
 The reserve drains only while sprinting and making progress. It replenishes
 while walking or standing still, including while sprint is locked.
 
-The sprint indicator is above the equipped item. Its green background drains
-from the top down during six seconds of sprinting. A padlock shows that sprint
-is locked on. Exhaustion clears the padlock and disables the arrows. The
-background refills in yellow from the bottom at the same rate and turns green
-when sprint is available again.
+The stamina square appears above and to the left of the local dwarf. It shrinks
+from four sprite pixels wide in dark green while stamina drains. It fills in
+orange during normal recovery and in red after exhaustion locks sprint.
+The square draws at 25% opacity above entity sprites.
+The square disappears when stamina is full. The sprint button is above the
+equipped item. Its arrows turn green when sprint is on, and a padlock shows
+when sprint is locked on. Exhaustion clears the padlock and dims the arrows
+until stamina is full.
+
+Grounded entities kick up small pebbles from the floor while sprinting.
+The pebbles arc backward from their feet. They share the mining particle
+layer and its `/particles on` and `/particles off` control.
 
 Movement begins locally on the next 50 ms simulation tick. The browser host
 applies each joining player's eight-direction input on its 20 Hz simulation

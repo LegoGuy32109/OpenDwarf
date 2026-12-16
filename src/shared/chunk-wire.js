@@ -6,7 +6,7 @@ import {
   parseChunkKey,
   setChunkCell,
 } from "./terrain.js";
-import { COAL, MAX_MATERIAL, ORE_STYLES } from "./materials.js";
+import { MAX_MATERIAL, ORE_MATERIALS, ORE_STYLES } from "./materials.js";
 
 /** @typedef {import('./terrain.js').ChunkData} ChunkData */
 
@@ -50,7 +50,7 @@ function applyOreStyles(data, raw) {
     const style = raw.charCodeAt(i + 2);
     if (
       index <= previous || index >= CHUNK_CELLS ||
-      data[index] < COAL || data[index] > MAX_MATERIAL || !style ||
+      !ORE_MATERIALS.includes(data[index]) || !style ||
       style > ORE_STYLES
     ) return false;
     setChunkCell(data, index, data[index], style);

@@ -636,13 +636,11 @@ function paintSprint({ paint, element, rect, bw }) {
   const { x, y, w, h } = rect;
   const edge = element.locked ? PALETTE.gold : PALETTE.panelEdge;
   framed(paint, rect, bw, edge, PALETTE.button);
-  const reserve = element.recovering
-    ? PALETTE.price
+  const arrows = element.recovering
+    ? rgb(0x54544e)
     : element.on
-    ? rgb(0x32844b)
-    : rgb(0x296840);
-  verticalFill(paint, rect, bw, element.fill ?? 0, reserve);
-  const arrows = element.recovering ? rgb(0x54544e) : PALETTE.cream;
+    ? rgb(0x62d683)
+    : PALETTE.cream;
   bitmap(paint, "sprint", x + w / 2, y + h / 2, Math.min(w, h) * 0.43, arrows);
   if (element.locked) {
     bitmap(

@@ -14,8 +14,9 @@ export const LAPIS = 6;
 export const REDSTONE = 7;
 export const DIAMOND = 8;
 export const EMERALD = 9;
+export const COBBLESTONE = 10;
 /** The largest material id the wire accepts. */
-export const MAX_MATERIAL = EMERALD;
+export const MAX_MATERIAL = COBBLESTONE;
 
 /**
  * @typedef {{id:number,name:string,itemKind:string|null,oreFrame:number|null,miningSeconds:number|null}} MaterialInfo
@@ -90,12 +91,52 @@ export const MATERIALS = Object.freeze([
     oreFrame: 4,
     miningSeconds: 4.5,
   },
+  {
+    id: COBBLESTONE,
+    name: "cobblestone",
+    itemKind: "stone",
+    oreFrame: null,
+    miningSeconds: 1,
+  },
 ]);
 
-/** Number of 16×16 frames in the ore atlas. */
-export const ORE_FRAMES = 8;
+/** Stable atlas column groups and palette rows. Append new entries. */
+export const ORE_PATTERNS = Object.freeze([
+  "nugget1",
+  "nugget2",
+  "vien",
+  "nugget3",
+  "gem",
+  "nugget4",
+  "nugget5",
+  "crystal",
+]);
+export const ORE_PALETTES = Object.freeze([
+  "coal",
+  "diamond",
+  "gold",
+  "iron",
+  "emerald",
+  "copper",
+  "lapis",
+  "redstone",
+]);
+/** Default pattern per palette for hand-placed ore. */
+export const ORE_DEFAULT_PATTERNS = Object.freeze(
+  [
+    "nugget1",
+    "nugget2",
+    "vien",
+    "nugget3",
+    "gem",
+    "nugget4",
+    "nugget5",
+    "crystal",
+  ].map((name) => ORE_PATTERNS.indexOf(name)),
+);
+export const ORE_FRAMES = ORE_PALETTES.length;
 export const ORE_FLIPS = 4;
-export const ORE_STYLES = ORE_FRAMES * ORE_FLIPS;
+export const ORE_STYLES = ORE_PATTERNS.length * ORE_FLIPS;
 
 /** The seven ore materials, in id order. */
 export const ORE_MATERIALS = Object.freeze(
@@ -105,6 +146,11 @@ export const ORE_MATERIALS = Object.freeze(
 /** @param {number} material @returns {MaterialInfo|null} */
 export function materialInfo(material) {
   return MATERIALS[material] ?? null;
+}
+
+/** @param {number} material */
+export function materialSound(material) {
+  return materialInfo(material === COBBLESTONE ? STONE : material)?.name;
 }
 
 /** True for an id a chunk may hold. */

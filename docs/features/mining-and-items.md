@@ -32,6 +32,17 @@ The mining crack atlas stores black pixels with varying opacity. Generate it
 with `bun scripts/make-item-sheet.ts` so the browser can load the effect
 without reading canvas pixels during startup.
 
+While a dwarf digs, the client scatters two small square chips every 120 ms.
+The chips come from opposite edges, alternating pairs with each burst. When
+the visible tile becomes air, a larger burst starts across the block. Both
+effects sample the tile's rock and any ore deposit. Each chip keeps its own
+random brightness as it travels outward. The renderer draws mining chips and
+sprint pebbles on the same layer above terrain and below drops and dwarves. Use
+`/particles off` to clear and turn off both effects in your tab. Use
+`/particles on` to turn it back on. The default follows your reduced-motion
+preference. A client that did not see the tile being mined can still receive
+the opened terrain without playing the effect.
+
 ## Items
 
 `src/shared/items.js` holds the item model. An item kind is a string from

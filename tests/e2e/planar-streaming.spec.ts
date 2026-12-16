@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { COBBLESTONE } from "../../src/shared/materials.js";
 import { expect, test } from "./fixtures.ts";
 import { facePlayer, openWorld, placePlayer, readWorld } from "./world.ts";
 import { ready } from "./ui.ts";
@@ -117,7 +118,7 @@ test("keyboard stone aiming previews and places a block in the aimed tile", asyn
   });
   expect(await material(page, 6, 5)).toBe(1);
   await page.keyboard.down("Space");
-  await waitFor(page, async () => await material(page, 6, 5) === 2);
+  await waitFor(page, async () => await material(page, 6, 5) === COBBLESTONE);
   await page.keyboard.up("Space");
   await page.keyboard.up("i");
   expect(

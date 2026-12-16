@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures.ts";
+import { COBBLESTONE } from "../../src/shared/materials.js";
 import {
   facePlayer,
   openWorld,
@@ -112,22 +113,43 @@ test("real portrait drags throw coins and place stone while returning to center 
     "stone",
   );
   await placePlayer(host, 6, 6, 1, id);
+  // The coin can land north of the guest. Place west so the dropped coin
+  // cannot block the later placement.
+  await setTile(host, 5, 6, 1, 1);
+  const west = { ...right, x: right.x - 55 };
   await touch("touchStart", [right]);
-  await touch("touchMove", [north]);
+  await touch("touchMove", [west]);
   await waitFrames(guest);
   await touch("touchMove", [right]);
   await touch("touchEnd", []);
   await waitTicks(guest, 3);
   expect(await count(guest, "stone")).toBe(4);
   await touch("touchStart", [right]);
-  await touch("touchMove", [north]);
-  await waitFor(guest, () => readWorld(guest, (w) => w.scene.tileAim?.y === 5));
+  await touch("touchMove", [west]);
+  await waitFor(
+    guest,
+    () =>
+      readWorld(
+        guest,
+        (w) =>
+          w.scene.tileAim?.x === 5 && w.scene.tileAim?.y === 6 &&
+          w.cursor()?.preview === "place",
+      ),
+    { message: "open west tile shows the placement preview" },
+  );
   expect(await count(guest, "stone")).toBe(4);
   await touch("touchEnd", []);
   await waitFor(guest, async () => await count(guest, "stone") === 3);
-  expect(
-    await readWorld(guest, (w) => w.materials.readTile(w.scene.world, 6, 5, 1)),
-  )
-    .toBe(2);
+  await waitFor(
+    guest,
+    () =>
+      readWorld(
+        guest,
+        (w, cobblestone) =>
+          w.materials.readTile(w.scene.world, 5, 6, 1) === cobblestone,
+        COBBLESTONE,
+      ),
+    { message: "guest receives the placed cobblestone" },
+  );
   await evidenceShot(guest, "simple-portrait-placed-stone");
 });

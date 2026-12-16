@@ -501,6 +501,7 @@ export function createSimulation(definition, options = {}) {
             state.direction.x,
             state.direction.y,
             speedTilesPerSecond(state.stamina.sprint),
+            state.stamina.sprint,
           );
           stepStamina(
             state.stamina,

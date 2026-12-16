@@ -4,9 +4,11 @@
 import { CURSOR_ICON_DIM } from "../shared/reach.js";
 import { facingOf } from "../shared/single-plane.js";
 import { interactPreview } from "../shared/interact-preview.js";
-import { itemInfo } from "../shared/items.js";
+import { hasItemTag, itemInfo } from "../shared/items.js";
+import { COBBLESTONE } from "../shared/materials.js";
 import { heldItem } from "../shared/mining.js";
 import { highlightedTile } from "../shared/target.js";
+import { readTile } from "../shared/terrain.js";
 import { tileVisibility } from "../shared/visibility.js";
 
 /** @typedef {import('./scene-types.js').Scene} Scene */
@@ -33,7 +35,7 @@ export function cursorParams(held, preview) {
 /**
  * The local cursor for this frame, or null when none shows: the aimed tile
  * (or the tile being mined at rest) with its draw parameters.
- * @param {Pick<Scene,"world"|"localId"|"viewMode"|"pickupCells"|"aim"|"tileAim"|"mining"|"viewZ"|"visibility"|"actionGesture"|"heldFeed"|"inventoryFeed">} scene
+ * @param {Pick<Scene,"world"|"localId"|"viewMode"|"pickupCells"|"aim"|"tileAim"|"tileAimMarker"|"mining"|"viewZ"|"visibility"|"actionGesture"|"heldFeed"|"inventoryFeed">} scene
  */
 export function localCursor(scene) {
   const player = scene.world.players[scene.localId];
@@ -67,7 +69,26 @@ export function localCursor(scene) {
     at,
     (t) => tileVisibility(scene.visibility, t.x, t.y, t.z) === "visible",
   );
-  return { tile: at, held, preview, ...cursorParams(held, preview) };
+  const pickaxe = hasItemTag(held, "mineable-tool");
+  const miningHere = mining?.x === at.x && mining.y === at.y &&
+    mining.z === at.z;
+  const square = scene.tileAim && (pickaxe ? !miningHere : scene.tileAimMarker);
+  const squareOpacity = square
+    ? (pickaxe || preview === "place" ? 0.8 : 0.35)
+    : 0;
+  const label = scene.tileAim && !pickaxe &&
+      readTile(scene.world, at.x, at.y, at.z) === COBBLESTONE &&
+      tileVisibility(scene.visibility, at.x, at.y, at.z) === "visible"
+    ? "Cobblestone"
+    : undefined;
+  return {
+    tile: at,
+    held,
+    preview,
+    label,
+    squareOpacity,
+    ...cursorParams(held, preview),
+  };
 }
 
 /** The local aim marker exists only during an eligible directional action gesture.

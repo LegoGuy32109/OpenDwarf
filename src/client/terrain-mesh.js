@@ -1,5 +1,6 @@
 // @ts-check
 import { EDGE_COLOR, emitEdgeShadow } from "./terrain-edge.js";
+import { COBBLESTONE } from "../shared/materials.js";
 import { terrainBands } from "../shared/terrain-bands.js";
 
 import {
@@ -143,13 +144,14 @@ function meshFloor({ world, left, top, surface }, floor, ores, terrain) {
         ? surfaceColor(tile, true, x, y)
         : DEPTH_COLORS[tile.depth];
       const uv = oreUv(world, tile, x, y);
+      const usesTerrain = planar || tile.material === COBBLESTONE;
       quad(
-        planar ? terrain : floor,
+        usesTerrain ? terrain : floor,
         x * TILE,
         y * TILE,
         TILE,
         TILE,
-        planar ? terrainUv(tile, x, y) : FLOOR_UV,
+        usesTerrain ? terrainUv(tile, x, y) : FLOOR_UV,
         color,
       );
       if (uv) quad(ores, x * TILE, y * TILE, TILE, TILE, uv, color);

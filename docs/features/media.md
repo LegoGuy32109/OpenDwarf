@@ -36,6 +36,17 @@ content never needs a shell deploy. The design is in
 else in it is git-ignored. Indexes are named with their schema version, such as
 `index/music.v1.json`.
 
+### Local development
+
+`bun run dev` downloads missing sound effects listed in the local
+`media/index/sfx.v1.json` from the public game server. It checks each download
+against the index hash before saving it. Existing files stay in place, including
+local edits. The server still starts if samples are unavailable.
+
+Run `bun run media:pull-sfx` to retry without starting the server. The pull
+needs no R2 keys and skips music. Set `OD_MEDIA_DIR` to use a different media
+folder and skip the pull.
+
 ## Add content without a deploy
 
 1. Put the files in `media/` (`bun run media convert <folder>` turns mp3s into

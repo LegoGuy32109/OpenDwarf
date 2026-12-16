@@ -1,5 +1,6 @@
 // @ts-check
 import { throwVisible } from "./render-items.js";
+import { createTerrainParticles } from "./terrain-particles.js";
 import { terrainBands } from "../shared/terrain-bands.js";
 
 import {
@@ -41,12 +42,7 @@ import {
 import { SPIDER_RECOVERY_TICKS } from "../shared/spider.js";
 import { directionMarkers, localCursor } from "./cursor.js";
 import { PLAYER_SIZE } from "../shared/locomotion.js";
-import {
-  DECAL_FRAMES,
-  decalFrame,
-  heldItem,
-  miningTicks,
-} from "../shared/mining.js";
+import { DECAL_FRAMES, decalFrame, heldItem } from "../shared/mining.js";
 import {
   cycleIndex,
   DROP_SIZE,
@@ -65,7 +61,8 @@ import {
   meshIsFresh,
 } from "./terrain-mesh.js";
 import { EDGE_COLOR, emitEdgeShadow } from "./terrain-edge.js";
-import { chunkKey, readTile, STONE } from "../shared/terrain.js";
+import { COBBLESTONE } from "../shared/materials.js";
+import { chunkKey } from "../shared/terrain.js";
 import {
   ceilingMask,
   DEPTH_TINTS,
@@ -80,6 +77,16 @@ import {
 import { arrowAtlas, createArrowPaletteLoader } from "./arrow-palettes.js";
 
 const TILE = 64;
+const STAMINA_FRAMES = 37;
+// Aseprite frame 17 is a centered 4×4 square.
+const STAMINA_MAX_FRAME = 16;
+const STAMINA_OFFSET = TILE * 8 / 16;
+/** @type {[number,number,number,number]} */
+const STAMINA_DRAIN = [26 / 255, 138 / 255, 66 / 255, 0.25];
+/** @type {[number,number,number,number]} */
+const STAMINA_REFILL = [1, 0.52, 0.13, 0.25];
+/** @type {[number,number,number,number]} */
+const STAMINA_EXHAUSTED = [1, 0.17, 0.17, 0.25];
 const TOUCH_GUIDE_FRAME = 48;
 // Top-left corners of the eight 8×8 dots in the authored guide, east first.
 const TOUCH_GUIDE_DOTS = [
@@ -209,21 +216,22 @@ function whiteSilhouette(sprite) {
   return canvas;
 }
 
-/** @param {WebGL2RenderingContext} gl @param {TexImageSource} source */
-function texture(gl, source) {
+/** @param {WebGL2RenderingContext} gl @param {TexImageSource} source @param {number} wrap */
+function texture(gl, source, wrap = gl.CLAMP_TO_EDGE) {
   const result = gl.createTexture();
   if (!result) throw new Error("WebGL2 texture unavailable");
   gl.bindTexture(gl.TEXTURE_2D, result);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
   return result;
 }
 
-/** @typedef {{tiles:number,quads:number}} RenderStats What one `render` call drew: `tiles` is the terrain tiles with a visible surface, `quads` every quad batched that frame (terrain, edges, masks, sprites, and interface). */
+/** @typedef {{tiles:number,quads:number,miningChips:number,sprintChips:number}} RenderStats Counts of visible terrain tiles, batched quads, and chips drawn in a frame. */
 /** @typedef {import('./scene-types.js').Scene} Scene */
+/** @typedef {ReturnType<Scene["presentation"]["sightEntries"]>} SpriteEntries */
 
 /** Bind the shared quad vertex format. @param {WebGL2RenderingContext} gl */
 function vertexAttributes(gl) {
@@ -252,6 +260,8 @@ export async function createRenderer(canvas, options = {}) {
     "assets/ui/touch-guide.png",
     "assets/ui/touch-guide-square.png",
     "assets/ui/progress-square.png",
+    "assets/ui/progress-square-center.png",
+    "assets/fog-smoked-paper-dark-16.png",
   ];
   // The font, terrain shade data, and throw palette also report progress.
   const totalAssets = worldImages.length + 3;
@@ -370,6 +380,8 @@ export async function createRenderer(canvas, options = {}) {
       touchGuide,
       touchGuideSquare,
       progressSquare,
+      progressSquareCenter,
+      fog,
     ] = images;
     textures.floor = texture(gl, floor);
     loadTerrain(terrain, terrainData);
@@ -382,11 +394,13 @@ export async function createRenderer(canvas, options = {}) {
     textures.touchGuide = texture(gl, touchGuide);
     textures.touchGuideSquare = texture(gl, touchGuideSquare);
     textures.progressSquare = texture(gl, progressSquare);
+    textures.progressSquareCenter = texture(gl, progressSquareCenter);
     textures.edge = texture(gl, edge);
     textures.ceiling = texture(gl, ceiling);
     textures.ores = texture(gl, ores);
     textures.items = texture(gl, items);
     textures.cracks = texture(gl, cracks);
+    textures.fog = texture(gl, fog, gl.REPEAT);
     loaded = true;
   });
   /** The join QR code, drawn by the UI layer. @type {WebGLTexture|null} */
@@ -403,6 +417,9 @@ export async function createRenderer(canvas, options = {}) {
   let activeScreen = false;
   let drawnQuads = 0;
   let drawnTiles = 0;
+  let drawnMiningChips = 0;
+  let drawnSprintChips = 0;
+  const terrainParticles = createTerrainParticles();
 
   function flush() {
     if (!used || !activeTexture) return;
@@ -693,8 +710,15 @@ export async function createRenderer(canvas, options = {}) {
   function render(scene, alpha) {
     drawnQuads = 0;
     drawnTiles = 0;
+    drawnMiningChips = 0;
+    drawnSprintChips = 0;
     draw(scene, alpha);
-    renderer.stats = { tiles: drawnTiles, quads: drawnQuads };
+    renderer.stats = {
+      tiles: drawnTiles,
+      quads: drawnQuads,
+      miningChips: drawnMiningChips,
+      sprintChips: drawnSprintChips,
+    };
     return loaded;
   }
 
@@ -849,7 +873,7 @@ export async function createRenderer(canvas, options = {}) {
       for (let x = left; x <= right; x++) {
         const tile = surface(x, y);
         if (!tile) continue;
-        const uv = oreUv(scene.world, tile, x, y);
+        const uv = oreUv(scene.world, tile, x, y, scene.visibility);
         if (!uv) continue;
         quad(
           textures.ores,
@@ -895,14 +919,15 @@ export async function createRenderer(canvas, options = {}) {
     if (!tile) return;
     drawnTiles++;
     const planar = scene.world.planeZ !== undefined;
+    const usesTerrain = planar || tile.material === COBBLESTONE;
     quad(
-      planar ? textures.terrain : textures.floor,
+      usesTerrain ? textures.terrain : textures.floor,
       false,
       x * TILE,
       y * TILE,
       TILE,
       TILE,
-      planar ? terrainUv(tile, x, y) : FLOOR_UV,
+      usesTerrain ? terrainUv(tile, x, y) : FLOOR_UV,
       surfaceColor(tile, planar, x, y),
     );
   }
@@ -1027,7 +1052,22 @@ export async function createRenderer(canvas, options = {}) {
     const { scene, left, top, right, bottom } = frame;
     if (scene.viewMode === "master") {
       drawMeshes(scene, left, top, right, bottom);
-    } else drawTilesPerFrame(scene, left, top, right, bottom);
+      return;
+    }
+    // One 16px sprite per tile keeps fog and terrain at the same texel scale.
+    const columns = right - left + 1;
+    const rows = bottom - top + 1;
+    quad(
+      textures.fog,
+      false,
+      left * TILE,
+      top * TILE,
+      columns * TILE,
+      rows * TILE,
+      [0, 0, columns, rows],
+    );
+    flush();
+    drawTilesPerFrame(scene, left, top, right, bottom);
   }
 
   /** @param {Frame} frame */
@@ -1054,6 +1094,63 @@ export async function createRenderer(canvas, options = {}) {
     flush();
   }
 
+  /** @param {Frame} frame @param {SpriteEntries} players */
+  function drawTerrainParticles(
+    { scene, alpha, left, right, top, bottom },
+    players,
+  ) {
+    const enabled = scene.terrainParticles ?? !reducedMotion?.matches;
+    const runners = [];
+    if (enabled && scene.world.planeZ !== undefined) {
+      for (const { player, pos, opacity } of players) {
+        if (
+          !player.sprinting || player.health === 0 || pos.z !== scene.viewZ ||
+          pos.x < left - 1 || pos.x > right || pos.y < top - 1 ||
+          pos.y > bottom ||
+          spriteOpacity(scene, player, pos, opacity, alpha) <= 0
+        ) continue;
+        const offset = player.id === scene.localId ? scene.renderOffset : null;
+        runners.push({
+          id: player.id,
+          x: pos.x + (offset?.x ?? 0),
+          y: pos.y + (offset?.y ?? 0),
+          z: pos.z,
+        });
+      }
+    }
+    const chips = terrainParticles.frame(
+      scene,
+      performance.now(),
+      enabled,
+      runners,
+    );
+    if (!chips.length) return;
+    for (const pass of /** @type {const} */ (["rock", "ore"])) {
+      const texture = pass === "rock" ? textures.terrain : textures.ores;
+      for (const chip of chips) {
+        const { x, y, size, opacity, shade } = chip;
+        const uv = chip[pass];
+        if (!uv || x < left || x > right || y < top || y > bottom) continue;
+        const edge = size * TILE;
+        quad(
+          texture,
+          false,
+          x * TILE - edge / 2,
+          y * TILE - edge / 2,
+          edge,
+          edge,
+          uv,
+          [shade, shade, shade, opacity],
+        );
+        if (pass === "rock") {
+          if (chip.sprint) drawnSprintChips++;
+          else drawnMiningChips++;
+        }
+      }
+    }
+    flush();
+  }
+
   /** @param {Frame} frame */
   function visibleTileAim({ scene }) {
     if (!scene.tileAim) return null;
@@ -1064,28 +1161,47 @@ export async function createRenderer(canvas, options = {}) {
       z !== scene.viewZ ||
       tileVisibility(scene.visibility, x, y, z) !== "visible"
     ) return null;
-    const pickaxe = hasItemTag(cursor.held, "mineable-tool");
-    const square = scene.tileAimMarker &&
-      (!pickaxe || miningTicks(readTile(scene.world, x, y, z)) === null);
-    const place = cursor.preview === "place";
-    const opacity = pickaxe || place ? 0.8 : 0.35;
-    return { x, y, z, place, opacity: square ? opacity : 0 };
+    return {
+      x,
+      y,
+      z,
+      place: cursor.preview === "place",
+      label: cursor.label,
+      opacity: cursor.squareOpacity,
+    };
   }
 
-  /** @param {Frame} frame @param {NonNullable<ReturnType<typeof visibleTileAim>>} aim */
-  function drawPlacementPreview({ scene }, { x, y, z }) {
-    const planar = scene.world.planeZ !== undefined;
-    const surface = { z, depth: 0, seen: "visible", material: STONE };
+  /** @param {NonNullable<ReturnType<typeof visibleTileAim>>} aim */
+  function drawPlacementPreview({ x, y, z }) {
+    const surface = { z, depth: 0, seen: "visible", material: COBBLESTONE };
     quad(
-      planar ? textures.terrain : textures.floor,
+      textures.terrain,
       false,
       x * TILE,
       y * TILE,
       TILE,
       TILE,
-      planar ? terrainUv(surface, x, y) : FLOOR_UV,
+      terrainUv(surface, x, y),
       [1, 1, 1, 0.5],
     );
+  }
+
+  /** @param {Frame} frame @param {NonNullable<ReturnType<typeof visibleTileAim>>} aim */
+  function drawTileLabel(
+    { width, height, cameraX, cameraY, zoom, dpr },
+    { x, y, label },
+  ) {
+    if (!label) return;
+    const scale = Math.max(1, Math.round(dpr));
+    const padding = 3 * scale;
+    const w = label.length * 8 * scale + 2 * padding;
+    const h = 16 * scale + 2 * padding;
+    const cx = ((x + 0.5) * TILE - cameraX) * zoom + width / 2;
+    const below = ((y + 1) * TILE - cameraY) * zoom + height / 2 + padding;
+    const left = Math.round(Math.max(0, Math.min(width - w, cx - w / 2)));
+    const top = Math.round(Math.max(0, Math.min(height - h, below)));
+    rect(left, top, w, h, [0.08, 0.09, 0.10, 0.9]);
+    text(label, left + padding, top + padding, scale);
   }
 
   /** @param {Frame} frame */
@@ -1152,16 +1268,9 @@ export async function createRenderer(canvas, options = {}) {
     return visible;
   }
 
-  /** @param {Frame} frame */
-  function drawSprites(frame) {
+  /** @param {Frame} frame @param {SpriteEntries} players */
+  function drawSprites(frame, players) {
     const { scene, alpha, width, height, cameraX, cameraY, snap } = frame;
-    const players = scene.presentation.sightEntries(
-      Object.values(scene.world.players),
-      scene.localId,
-      scene.viewMode,
-      scene.visibility,
-      scene.world.tick + alpha,
-    );
     /** @type {Map<string,number>} */
     const opacity = new Map();
     /** @type {{x:number,y:number,visible:number,recovery:number}|null} */
@@ -1297,6 +1406,34 @@ export async function createRenderer(canvas, options = {}) {
     if (swordAim) drawSwordAim(frame, swordAim);
     flush();
     return { players, opacity };
+  }
+
+  /** @param {WorldFrame} frame */
+  function drawStamina(
+    { scene, players, opacity, snap, cameraX, cameraY, width, height },
+  ) {
+    const stamina = scene.staminaDisplay;
+    if (!stamina || !opacity.get(scene.localId)) return;
+    const local = players.find(({ player }) => player.id === scene.localId);
+    if (!local) return;
+    const { reserve, draining, locked } = stamina;
+    const index = Math.max(
+      locked ? 1 : 0,
+      Math.round(reserve * STAMINA_MAX_FRAME),
+    );
+    if (index === 0) return;
+    const x = (local.pos.x + scene.renderOffset.x) * TILE - STAMINA_OFFSET;
+    const y = (local.pos.y + scene.renderOffset.y) * TILE - STAMINA_OFFSET;
+    quad(
+      textures.progressSquareCenter,
+      false,
+      snap(x, cameraX, width),
+      snap(y, cameraY, height),
+      TILE,
+      TILE,
+      [index / STAMINA_FRAMES, 0, 1 / STAMINA_FRAMES, 1],
+      locked ? STAMINA_EXHAUSTED : draining ? STAMINA_DRAIN : STAMINA_REFILL,
+    );
   }
 
   /** @param {WebGLTexture} mask @param {number} x @param {number} y @param {[number,number,number,number]} uv @param {number} recovery @param {number} opacity */
@@ -1903,10 +2040,18 @@ export async function createRenderer(canvas, options = {}) {
     gl.uniform1f(locationZoom, zoom);
     drawTerrain(frame);
     drawMining(frame);
+    const players = scene.presentation.sightEntries(
+      Object.values(scene.world.players),
+      scene.localId,
+      scene.viewMode,
+      scene.visibility,
+      scene.world.tick + alpha,
+    );
+    drawTerrainParticles(frame, players);
     const tileAim = visibleTileAim(frame);
-    if (tileAim?.place) drawPlacementPreview(frame, tileAim);
+    if (tileAim?.place) drawPlacementPreview(tileAim);
     const drops = drawDrops(frame);
-    const entities = drawSprites(frame);
+    const entities = drawSprites(frame, players);
     if (tileAim?.opacity) {
       quad(
         textures.progressSquare,
@@ -1928,6 +2073,8 @@ export async function createRenderer(canvas, options = {}) {
     const chatFrame = { ...worldFrame, ...prepareChat(worldFrame) };
     drawBubbles(chatFrame);
     drawThoughts(chatFrame);
+    drawStamina(worldFrame);
+    if (tileAim?.label) drawTileLabel(frame, tileAim);
     drawInterface(scene, dpr);
     if (frame.hitFlash > 0) {
       rect(0, 0, width, height, [0.96, 0.035, 0.02, frame.hitFlash]);
@@ -1952,7 +2099,7 @@ export async function createRenderer(canvas, options = {}) {
     },
     applyTerrainPalette: uploadTerrainPalette,
     /** What the last `render` drew. @type {RenderStats} */
-    stats: { tiles: 0, quads: 0 },
+    stats: { tiles: 0, quads: 0, miningChips: 0, sprintChips: 0 },
     /** The image to draw as the join QR code, or null to remove it. @param {TexImageSource|null} source */
     setQr(source) {
       if (qrTexture) gl.deleteTexture(qrTexture);

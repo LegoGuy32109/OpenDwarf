@@ -277,9 +277,17 @@ function movePart(world, player, dx, dy, speed, parts, report) {
   return slideTangent(world, player, dx, dy, speed, parts, report);
 }
 
-/** @param {World} world @param {string} id @param {number} dx @param {number} dy @param {number} [speed] tiles per second */
-export function moveEntity(world, id, dx, dy, speed = WALK_SPEED) {
+/** @param {World} world @param {string} id @param {number} dx @param {number} dy @param {number} [speed] tiles per second @param {boolean} [sprinting] */
+export function moveEntity(
+  world,
+  id,
+  dx,
+  dy,
+  speed = WALK_SPEED,
+  sprinting = false,
+) {
   const player = world.players[id];
+  if (player?.sprinting) player.sprinting = false;
   if (
     !player?.free || player.health === 0 ||
     world.tick < (player.stunUntil ?? 0) ||
@@ -288,7 +296,13 @@ export function moveEntity(world, id, dx, dy, speed = WALK_SPEED) {
   ) {
     return false;
   }
-  return stepMovement(world, player, dx, dy, speed);
+  const { x, y, z } = player;
+  const moved = stepMovement(world, player, dx, dy, speed);
+  if (
+    sprinting && (dx || dy) && !player.move && player.z === z &&
+    (player.x !== x || player.y !== y)
+  ) player.sprinting = true;
+  return moved;
 }
 
 /** Probe the same planar movement sweep without advancing the player.

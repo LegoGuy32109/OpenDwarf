@@ -9,7 +9,7 @@ import { expect, test } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { evidenceShot } from "./evidence.ts";
 import { waitFor, waitTicks } from "./time.ts";
-import { ready, uiCenter, uiRect } from "./ui.ts";
+import { ready, say, uiCenter, uiRect } from "./ui.ts";
 // Functions sent to readWorld must receive coordinates explicitly.
 const material = (page: Page, x: number, y = 1) =>
   readWorld(
@@ -18,31 +18,73 @@ const material = (page: Page, x: number, y = 1) =>
     { x, y },
   );
 const mining = (page: Page) => readWorld(page, (w) => w.scene.mining);
+const chips = (page: Page) =>
+  readWorld(page, (w) => w.renderStats()?.miningChips ?? 0);
 async function setup(page: Page) {
   await openWorld(page, "/?harness=1");
   await ready(page);
   await placePlayer(page, 2, 2);
   await facePlayer(page, 0, -1);
 }
-test("the host holds to mine stone, then coal, with the breaking decal", {
-  tag: "@smoke",
-}, async ({ page }) => {
-  await setup(page);
-  for (const [x, kind] of [[2, 2], [3, 3]]) {
-    await placePlayer(page, x, 2);
-    expect(await material(page, x)).toBe(kind);
+test(
+  "the host sees chips during digging and a burst on break",
+  {
+    tag: "@smoke",
+  },
+  async ({ page }) => {
+    await setup(page);
+    await readWorld(page, (w) => {
+      w.scene.zoom = w.scene.zoomTarget = 1.6;
+    });
+    for (const [x, kind] of [[2, 2], [3, 3], [7, 7]]) {
+      await placePlayer(page, x, 2);
+      expect(await material(page, x)).toBe(kind);
+      await page.keyboard.down("Space");
+      await waitFor(
+        page,
+        async () =>
+          (await mining(page)).some((e) => e.x === x && e.progress > 0),
+        { maxTicks: 40 },
+      );
+      await waitFor(page, async () => {
+        const count = await chips(page);
+        return count >= 2 && await material(page, x) === kind;
+      }, {
+        message: "chips from the intact mining face",
+      });
+      if (kind === 7) {
+        await waitTicks(page, 8);
+        await waitFor(
+          page,
+          async () =>
+            await chips(page) >= 2 && await material(page, x) === kind,
+          { message: "recurring chips before the ore breaks" },
+        );
+        await evidenceShot(page, `digging-${kind}-chips`, false);
+      }
+      await waitFor(
+        page,
+        async () => await material(page, x) === 1 && await chips(page) >= 12,
+        { message: "a larger burst from the broken tile" },
+      );
+      expect(await material(page, x)).toBe(1);
+      await page.keyboard.up("Space");
+      await expect.poll(() => mining(page)).toEqual([]);
+    }
+    await say(page, "/particles off");
+    await waitFor(page, async () => await chips(page) === 0);
+    await setTile(page, 4, 1, 1, 2);
+    await placePlayer(page, 4, 2);
     await page.keyboard.down("Space");
     await waitFor(
       page,
-      async () => (await mining(page)).some((e) => e.x === x && e.progress > 0),
-      { maxTicks: 40 },
+      async () => (await mining(page)).some((e) => e.x === 4),
     );
-    await evidenceShot(page, `134-mining-${kind}-progress`);
-    await waitFor(page, async () => await material(page, x) === 1);
+    await waitFor(page, async () => await material(page, 4) === 1);
     await page.keyboard.up("Space");
-    await expect.poll(() => mining(page)).toEqual([]);
-  }
-});
+    expect(await chips(page)).toBe(0);
+  },
+);
 test("host and guest share held mining and refuse other levels and distant targets", async ({ page: host, context }) => {
   await setup(host);
   const guest = await context.newPage();
@@ -54,7 +96,7 @@ test("host and guest share held mining and refuse other levels and distant targe
   );
   const id = await readWorld(guest, (w) => w.scene.localId);
   await placePlayer(host, 7, 2);
-  await placePlayer(host, 8, 2, 1, id);
+  await placePlayer(host, 7, 3, 1, id);
   await facePlayer(host, 0, -1, id);
   await expect.poll(() =>
     readWorld(guest, (w) => w.scene.world.players[w.scene.localId].facing)
@@ -65,9 +107,23 @@ test("host and guest share held mining and refuse other levels and distant targe
     async () =>
       (await mining(guest)).some((e) => e.x === 7 && e.progress > 0.2),
   );
-  await evidenceShot(guest, "134-guest-mining-decal");
-  await waitFor(guest, async () => await material(guest, 7) === 1);
+  await evidenceShot(guest, "134-guest-mining-decal", false);
+  await waitFor(
+    guest,
+    async () => await material(guest, 7) === 1 && await chips(guest) >= 12,
+    { message: "guest break burst" },
+  );
+  expect(await material(guest, 7)).toBe(1);
   await host.keyboard.up("Space");
+  await placePlayer(host, 8, 2, 1, id);
+  await waitFor(
+    guest,
+    async () =>
+      await readWorld(
+        guest,
+        (w) => w.scene.world.players[w.scene.localId].x,
+      ) === 8,
+  );
   await guest.keyboard.down("Space");
   await waitFor(
     host,

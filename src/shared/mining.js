@@ -2,7 +2,7 @@
 
 import { dropItem, inventoryOf, PICKAXE } from "./items.js";
 import { centerTile } from "./locomotion.js";
-import { materialInfo } from "./materials.js";
+import { materialInfo, materialSound } from "./materials.js";
 import { inReach } from "./reach.js";
 import { MINE_HIT_MS, recordSound } from "./sound.js";
 import { OPEN, readTile, WORLD_TOP, writeTile } from "./terrain.js";
@@ -175,7 +175,7 @@ export function completeMining(world, action) {
   const tile = { x: action.x, y: action.y, z: action.z };
   const info = materialInfo(action.material);
   recordSound(world, {
-    tags: ["mine", "break", info?.name ?? "stone"],
+    tags: ["mine", "break", materialSound(action.material) ?? "stone"],
     ...tile,
     source: action.playerId,
   });
@@ -208,7 +208,7 @@ export function stepMining(world, sightOf) {
       ) + 1;
       for (; (action.hits ?? 0) < due; action.hits = (action.hits ?? 0) + 1) {
         recordSound(world, {
-          tags: ["mine", "hit", materialInfo(action.material)?.name ?? "stone"],
+          tags: ["mine", "hit", materialSound(action.material) ?? "stone"],
           x: action.x,
           y: action.y,
           z: action.z,

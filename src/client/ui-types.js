@@ -70,7 +70,7 @@
  * @property {import("../shared/single-plane.js").ActionGesture} [actionGesture]
  * @property {string} [held] the held item kind
  * @property {{slots:{item:string|null,available:boolean}[],selected:number|null,progress:number|null}} [hotbar]
- * @property {{value:number,on:boolean,locked:boolean,recovering:boolean}} [stamina]
+ * @property {{on:boolean,locked:boolean,recovering:boolean}} [stamina]
  * @property {{open:boolean,pressed?:boolean}} [logButton]
  * @property {boolean} [bagOpenButton]
  * @property {boolean} [pickupOpen] reserve room for the world pickup grid

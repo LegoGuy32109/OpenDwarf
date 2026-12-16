@@ -150,7 +150,7 @@ export function shopOpen(page: Page) {
   return hasUi(page, "panel:shop");
 }
 /**
- * The sprint indicator's reserve, active, latched and recovering states.
+ * The stamina reserve and the sprint button's active, latched and recovering states.
  */
 export function sprintState(page: Page) {
   return readWorld(page, (__world) => {
@@ -158,7 +158,7 @@ export function sprintState(page: Page) {
     const element = od.ui.layout().byId.get("btn:sprint");
     return element
       ? {
-        stamina: element.fill ?? -1,
+        stamina: od.stamina.value,
         on: Boolean(element.on),
         locked: Boolean(element.locked),
         recovering: Boolean(element.recovering),

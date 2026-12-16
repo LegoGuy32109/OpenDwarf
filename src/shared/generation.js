@@ -19,7 +19,7 @@ import {
   IRON_ORE,
   LAPIS,
   ORE_FLIPS,
-  ORE_FRAMES,
+  ORE_PATTERNS,
   REDSTONE,
 } from "./materials.js";
 
@@ -213,7 +213,7 @@ function placeCluster(data, random, band, visualSeed) {
   let y = Math.floor(random() * CHUNK_EDGE);
   const z = PLAY_Z;
   const size = band.min + Math.floor(random() * (band.max - band.min + 1));
-  const pattern = visualSeed % ORE_FRAMES;
+  const pattern = visualSeed % ORE_PATTERNS.length;
   let previousFlip = -1;
   for (let placed = 0, steps = 0; placed < size && steps < size * 6; steps++) {
     const index = chunkIndex(x, y, z);

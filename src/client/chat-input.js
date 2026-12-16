@@ -105,7 +105,16 @@ function submitChat(ctx) {
     );
     return;
   }
-  if (paletteCommand(ctx, text.toLowerCase())) return;
+  const command = text.toLowerCase();
+  if (command === "/particles on" || command === "/particles off") {
+    scene.terrainParticles = command === "/particles on";
+    notify(
+      ctx,
+      scene.terrainParticles ? "Terrain particles on" : "Terrain particles off",
+    );
+    return;
+  }
+  if (paletteCommand(ctx, command)) return;
   if (text.startsWith("/")) {
     notify(ctx, "Unknown command");
     return;

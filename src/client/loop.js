@@ -24,6 +24,7 @@ import {
   masterViewTiles,
 } from "../shared/surface.js";
 import { terrainExtent } from "../shared/terrain.js";
+import { createPeerViewCache } from "../shared/view.js";
 import { chatView, receiveChat } from "../shared/chat.js";
 import { hearChat } from "../shared/hearing-log.js";
 import {
@@ -113,6 +114,7 @@ function move(ctx) {
     direction.x,
     direction.y,
     speed,
+    stamina.sprint,
   );
   ctx.sounds.ownSteps(stamina.sprint);
   stepStamina(
@@ -190,11 +192,20 @@ function stepWorld(ctx, now) {
   state.last = now;
   while (ctx.accumulator >= TICK_MS) {
     updateAction(ctx);
+    const previousStamina = ctx.stamina.value;
     if (ctx.simulation) simulationStep(ctx, ctx.simulation);
     else {
       advanceTicks(scene.world);
       move(ctx);
     }
+    const reserve = ctx.stamina.value;
+    scene.staminaDisplay = reserve < 1
+      ? {
+        reserve,
+        draining: reserve < previousStamina,
+        locked: ctx.stamina.locked,
+      }
+      : undefined;
     if (!ctx.isAdmin) {
       for (const player of Object.values(scene.world.players)) {
         scene.presentation.observe(player, scene.world.tick);
@@ -204,8 +215,10 @@ function stepWorld(ctx, now) {
   }
 }
 
-/** @param {Context} ctx @param {import('../shared/world.js').Player|undefined} local */
-function localVisibility(ctx, local) {
+/** @typedef {(world:import('../shared/world.js').World,sight:import('../shared/visibility.js').Visibility,chunks:import('../shared/terrain.js').TerrainStore["chunks"])=>void} RememberTerrain */
+
+/** @param {Context} ctx @param {import('../shared/world.js').Player|undefined} local @param {RememberTerrain} rememberTerrain */
+function localVisibility(ctx, local, rememberTerrain) {
   const { scene, frameStats } = ctx;
   if (local) {
     if (!ctx.isAdmin && scene.viewMode === "entity") {
@@ -218,6 +231,12 @@ function localVisibility(ctx, local) {
           scene.world.tick + ctx.accumulator / TICK_MS,
         ),
       );
+      if (scene.world.planeZ !== undefined) {
+        const memory = scene.visibility.rememberedTerrain ??= {
+          chunks: new Map(),
+        };
+        rememberTerrain(scene.world, scene.visibility, memory.chunks);
+      }
       frameStats.end();
     }
     if (local.z !== ctx.lastPlayerZ) {
@@ -369,6 +388,7 @@ function updateLayout(ctx, input, now) {
  */
 export function startLoop(ctx, renderer, input, onFirstDraw) {
   const { scene, frameStats, frameInfo } = ctx;
+  const { remember: rememberTerrain } = createPeerViewCache();
   let last = performance.now();
   /** @param {number} now */
   const frame = (now) => {
@@ -390,7 +410,7 @@ export function startLoop(ctx, renderer, input, onFirstDraw) {
     stepWorld(ctx, now);
     frameStats.end();
     const local = scene.world.players[scene.localId];
-    localVisibility(ctx, local);
+    localVisibility(ctx, local, rememberTerrain);
     steerZoom(ctx, dt);
     steerCamera(ctx, local, now, dt);
     input.steerMenu(now);

@@ -5,6 +5,7 @@ import { NATURAL_TERRAIN_TEXTURES } from "../shared/surface.js";
 
 /** @typedef {import('./client-context.js').Context} Context */
 /** @typedef {import('./terrain-palette.js').Shade} Shade */
+/** @typedef {{name:string,shades:Shade[],indices:string}} MasonryTile */
 /**
  * @typedef {{
  *   terrainPalette: () => Shade[] | undefined,
@@ -24,6 +25,45 @@ export function bindPaletteEditor(ctx, renderer) {
 /** @param {Shade} shade */
 const hex = (shade) =>
   "#" + shade.map((value) => value.toString(16).padStart(2, "0")).join("");
+
+const MASONRY_SIZE = 16;
+
+/** @param {unknown} entry @returns {entry is MasonryTile} */
+function isMasonryTile(entry) {
+  if (!entry || typeof entry !== "object") return false;
+  const { name, shades, indices } = /** @type {Partial<MasonryTile>} */ (entry);
+  return typeof name === "string" &&
+    /^[a-z0-9_]*(?:sandstone|nether_brick|blackstone)[a-z0-9_]*$/.test(name) &&
+    typeof indices === "string" && /^[0-6]{256}$/.test(indices) &&
+    Array.isArray(shades) && shades.length === 6 &&
+    shades.every((shade) =>
+      Array.isArray(shade) && shade.length === 3 &&
+      shade.every((value) =>
+        Number.isInteger(value) && value >= 0 && value <= 255
+      )
+    );
+}
+
+/** @returns {Promise<MasonryTile[]>} */
+async function loadMasonry() {
+  const response = await fetch("assets/masonry-shades.json");
+  if (!response.ok) throw new Error("Masonry previews unavailable");
+  const tiles = await response.json();
+  if (!Array.isArray(tiles) || !tiles.every(isMasonryTile)) {
+    throw new Error("Invalid masonry texture data");
+  }
+  return tiles;
+}
+
+/** @param {MasonryTile} tile @param {Shade[]} shades */
+function previewMasonry(tile, shades) {
+  const pixels = new ImageData(MASONRY_SIZE, MASONRY_SIZE);
+  for (let pixel = 0; pixel < tile.indices.length; pixel++) {
+    const shade = Number(tile.indices[pixel]);
+    if (shade > 0) pixels.data.set([...shades[shade - 1], 255], pixel * 4);
+  }
+  return pixels;
+}
 
 /** @param {Context} ctx @param {PaletteRenderer} renderer */
 async function copyPalette(ctx, renderer) {
@@ -86,6 +126,11 @@ function openEditor(ctx, renderer, shades) {
   preview.setAttribute("aria-label", "Stone preview");
   const previewContext = preview.getContext("2d");
   const texture = document.createElement("select");
+  const preset = document.createElement("select");
+  preset.append(new Option("Custom", ""));
+  preset.disabled = true;
+  /** @type {Map<string,MasonryTile>} */
+  const masonry = new Map();
   for (const [frame, name] of NATURAL_TERRAIN_TEXTURES.entries()) {
     const option = document.createElement("option");
     option.value = String(frame);
@@ -94,10 +139,10 @@ function openEditor(ctx, renderer, shades) {
   }
   texture.addEventListener("change", drawPreview);
   function drawPreview() {
-    const pixels = renderer.terrainPalettePreview(
-      shades,
-      Number(texture.value),
-    );
+    const tile = masonry.get(texture.value);
+    const pixels = tile
+      ? previewMasonry(tile, shades)
+      : renderer.terrainPalettePreview(shades, Number(texture.value));
     if (!pixels || !previewContext) return;
     preview.width = pixels.width;
     preview.height = pixels.height;
@@ -119,6 +164,7 @@ function openEditor(ctx, renderer, shades) {
     input.addEventListener("input", () => {
       apply.disabled = inputs.some((field) => !field.validity.valid);
       if (!input.validity.valid) return;
+      preset.value = "";
       shades[selected][channel] = input.valueAsNumber;
       buttons[selected].style.backgroundColor = hex(shades[selected]);
       drawPreview();
@@ -148,6 +194,16 @@ function openEditor(ctx, renderer, shades) {
   }
   select(0);
   drawPreview();
+  preset.addEventListener("change", () => {
+    const tile = masonry.get(preset.value);
+    if (!tile) return;
+    tile.shades.forEach((shade, i) => {
+      shades[i] = [...shade];
+      buttons[i].style.backgroundColor = hex(shade);
+    });
+    select(selected);
+    drawPreview();
+  });
   apply.addEventListener("click", () => {
     renderer.applyTerrainPalette(shades);
   });
@@ -160,11 +216,39 @@ function openEditor(ctx, renderer, shades) {
   const sample = document.createElement("label");
   sample.className = "terrain-palette-sample";
   sample.append("Preview texture", texture);
+  const presetLabel = document.createElement("label");
+  presetLabel.className = "terrain-palette-sample";
+  presetLabel.append("Palette preset", preset);
   const previewRow = document.createElement("div");
   previewRow.className = "terrain-palette-preview-row";
-  previewRow.append(preview, sample);
+  previewRow.append(preview, sample, presetLabel);
   dialog.append(title, previewRow, swatches, channels, actions);
   mountDialog(ctx, dialog);
+  loadMasonry().then((tiles) => {
+    for (
+      const [key, label] of [
+        ["sandstone", "Sandstone"],
+        ["nether_brick", "Nether brick"],
+        ["blackstone", "Blackstone"],
+      ]
+    ) {
+      const textures = document.createElement("optgroup");
+      const palettes = document.createElement("optgroup");
+      textures.label = palettes.label = label;
+      for (const tile of tiles.filter(({ name }) => name.includes(key))) {
+        masonry.set(tile.name, tile);
+        const name = tile.name[0].toUpperCase() +
+          tile.name.slice(1).replaceAll("_", " ");
+        textures.append(new Option(name, tile.name));
+        palettes.append(new Option(name, tile.name));
+      }
+      texture.append(textures);
+      preset.append(palettes);
+    }
+    preset.disabled = !masonry.size;
+  }).catch(() => {
+    preset.options[0].text = "Masonry previews unavailable";
+  });
 }
 
 /** @param {Context} ctx @param {string} command */

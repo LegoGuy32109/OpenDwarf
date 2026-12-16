@@ -1,7 +1,7 @@
 import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import { buildWorld, worldBuilder } from "../../src/shared/world-builder.js";
-import { OPEN, STONE } from "../../src/shared/terrain.js";
+import { OPEN, STONE, writeTile } from "../../src/shared/terrain.js";
 import {
   createVisibility,
   recomputeVisibility,
@@ -44,4 +44,34 @@ test("a wall seen from an adjacent open cell reveals its own floor without revea
   assert(sight.visible.has("4,4,0"));
   assert(!sight.visible.has("5,5,1"));
   assert(!sight.visible.has("5,5,0"));
+});
+
+test("an opened diagonal stays visible through either open side of its corner", () => {
+  const at = { x: 6, y: 6, z: 1 };
+  const { world } = worldBuilder().planar().base(STONE).tile(at, OPEN)
+    .tile({ x: 7, y: 6, z: 1 }, OPEN)
+    .tile({ x: 8, y: 4, z: 1 }, OPEN).build();
+  const sight = createVisibility();
+  const refresh = () => {
+    sight.sample = "";
+    recomputeVisibility(world, sight, at);
+  };
+
+  refresh();
+  assert(sight.visible.has("7,5,1"));
+  writeTile(world, 7, 5, 1, OPEN);
+  refresh();
+  assert(sight.visible.has("7,5,1"));
+  assert(sight.visible.has("7,5,0"));
+  assert(!sight.visible.has("7,4,1"));
+  assert(!sight.visible.has("8,4,1"));
+
+  writeTile(world, 7, 6, 1, STONE);
+  refresh();
+  assert(!sight.visible.has("7,5,1"));
+  assert(sight.memory.has("7,5,1"));
+
+  writeTile(world, 6, 5, 1, OPEN);
+  refresh();
+  assert(sight.visible.has("7,5,1"));
 });

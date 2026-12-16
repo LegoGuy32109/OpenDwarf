@@ -2,10 +2,11 @@
 
 import { droppedAt, inventoryOf, STONE_ITEM, takeStack } from "./items.js";
 import { centerTile, PLAYER_SIZE } from "./locomotion.js";
+import { COBBLESTONE } from "./materials.js";
 import { heldItem } from "./mining.js";
 import { inReach } from "./reach.js";
 import { recordSound } from "./sound.js";
-import { OPEN, readTile, STONE, WORLD_TOP, writeTile } from "./terrain.js";
+import { OPEN, readTile, WORLD_TOP, writeTile } from "./terrain.js";
 
 /** @typedef {import('./world.js').World} World */
 /** @typedef {import('./world.js').Player} Player */
@@ -68,7 +69,7 @@ export function placeRefusal(world, player, tile, sees = () => true) {
 /**
  * Place one held stone on an empty tile, on the world host. `placeRefusal`
  * holds the checks; `sees` is the acting entity's current sight. The tile
- * becomes stone at once through `writeTile`, and one stone leaves the inventory.
+ * becomes cobblestone, and one stone leaves the inventory.
  * @param {World} world @param {string} playerId @param {Tile} tile
  * @param {(tile:Tile) => boolean} [sees] @returns {PlaceResult}
  */
@@ -81,7 +82,7 @@ export function placeStone(world, playerId, tile, sees = () => true) {
   const index = inventory.findIndex((stack) => stack.kind === STONE_ITEM);
   if (inventory[index].count > 1) inventory[index].count--;
   else takeStack(inventory, index);
-  writeTile(world, tile.x, tile.y, tile.z, STONE);
+  writeTile(world, tile.x, tile.y, tile.z, COBBLESTONE);
   recordSound(world, {
     tags: ["place", "stone"],
     x: tile.x,

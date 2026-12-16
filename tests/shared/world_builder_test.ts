@@ -1,5 +1,6 @@
 import { test } from "bun:test";
 import { interactPreview } from "../../src/shared/interact-preview.js";
+import { COBBLESTONE } from "../../src/shared/materials.js";
 import { assert, assertEquals, assertThrows } from "@std/assert";
 import {
   buildWorld,
@@ -286,7 +287,7 @@ test("headless mining, pickup, and placement use the authoritative runner", () =
   sim.enqueue("host", { type: "hold", kind: "stone" });
   sim.enqueue("host", { type: "place", x: 5, y: 4, z: 1 });
   sim.advanceTicks();
-  assertEquals(readTile(sim.world, 5, 4, 1), STONE);
+  assertEquals(readTile(sim.world, 5, 4, 1), COBBLESTONE);
   assertEquals(inventoryOf(sim.world.players.host), [
     { kind: "pickaxe", count: 1 },
   ]);

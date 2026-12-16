@@ -1,7 +1,8 @@
 import { facePlayer } from "./world.ts";
 import type { Page } from "@playwright/test";
 import { worldBuilder } from "../../src/shared/world-builder.js";
-import { OPEN, STONE } from "../../src/shared/terrain.js";
+import { COBBLESTONE } from "../../src/shared/materials.js";
+import { OPEN } from "../../src/shared/terrain.js";
 import { evidenceShot } from "./evidence.ts";
 import { expect, test } from "./fixtures.ts";
 import { waitTicks } from "./time.ts";
@@ -110,7 +111,7 @@ test("guest action sounds follow host acceptance exactly once, and refusals stay
       (world) => world.scene.world.chunks.get("0,0")?.[256 + 4 * 16 + 6],
     )
   )
-    .toBe(STONE);
+    .toBe(COBBLESTONE);
   await expect.poll(() => inventory(guest, "stone")).toBe(1);
   await refuse(guest, place, "tile is not open");
 

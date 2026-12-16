@@ -19,12 +19,12 @@ export const FOV_RADIUS = 12;
 /** @typedef {import('./world.js').Player} Player */
 /** @typedef {import('./world.js').World} World */
 /**
- * `memory` holds tiles that left sight on the world host. A guest does not
- * receive it (ADR 0005); its `fromTerrain` is set, and a tile it remembers is
- * one its own copy of the terrain knows and sight does not hold. `loaded`
+ * `memory` holds tiles that left sight on the world host. The host renderer
+ * can also keep their last observed material in `rememberedTerrain`. A guest
+ * remembers terrain in its own world copy and sets `fromTerrain`. `loaded`
  * records which chunks under the sight box were loaded, so a chunk that loads
  * or unloads refreshes sight.
- * @typedef {{visible:Set<string>,memory:Set<string>,sample:string,loaded?:string,fromTerrain?:boolean}} Visibility
+ * @typedef {{visible:Set<string>,memory:Set<string>,sample:string,loaded?:string,fromTerrain?:boolean,rememberedTerrain?:import('./terrain.js').TerrainStore}} Visibility
  */
 
 /** @param {number} x @param {number} y @param {number} z */
@@ -175,6 +175,7 @@ function loadedAround(world, position) {
 }
 
 const WALL_NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const DIAGONAL_NEIGHBORS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 /** @param {World} world @param {Tile} position */
 function directSight(world, position) {
@@ -228,6 +229,18 @@ function visibleWithinRadius(world, position) {
     // Supporting floors inherit sight from both visible centers and wall edges.
     for (const { x, y, z } of direct) next.add(tileKey(x, y, z - 1));
     for (const { x, y, z } of planarWalls) next.add(tileKey(x, y, z - 1));
+  }
+  // A reachable diagonal stays visible when its wall becomes air. Add these
+  // cells after the wall pass so they do not reveal anything farther around it.
+  const { x, y, z } = position;
+  if (z === world.planeZ) {
+    for (const [dx, dy] of DIAGONAL_NEIGHBORS) {
+      if (isSolid(world, x + dx, y, z) && isSolid(world, x, y + dy, z)) {
+        continue;
+      }
+      next.add(tileKey(x + dx, y + dy, z));
+      next.add(tileKey(x + dx, y + dy, z - 1));
+    }
   }
   return next;
 }

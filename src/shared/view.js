@@ -9,6 +9,7 @@ import {
   createChunkData,
   getChunk,
   localCoord,
+  setChunk,
   UNKNOWN,
   WORLD_TOP,
 } from "./terrain.js";
@@ -92,6 +93,7 @@ function rememberVisibleTiles(
   let source = null;
   /** @type {import('./terrain.js').ChunkData|null} */
   let remembered = null;
+  const memory = { chunks: rememberedTerrain };
   for (const key of sight.visible) {
     const [x, y, z] = parseTileKey(key);
     if (z < 0 || z > WORLD_TOP) continue;
@@ -107,7 +109,7 @@ function rememberVisibleTiles(
         remembered = rememberedTerrain.get(rememberedKey) ?? null;
         if (!remembered) {
           remembered = createChunkData(UNKNOWN);
-          rememberedTerrain.set(rememberedKey, remembered);
+          setChunk(memory, cx, cy, remembered);
         }
       }
       if (chunks && !chunks.has(rememberedKey)) {

@@ -32,7 +32,26 @@ cobbled-deepslate source copies remain available as historical source art but
 are absent from the runtime atlas and natural selection.
 
 `bun --no-env-file scripts/make-terrain-sheet.ts`
-assembles the eight unchanged tiles into `public/assets/terrain.png` with
+assembles the unchanged source tiles into `public/assets/terrain.png` with
 Aseprite batch mode. It does not open the Aseprite UI, edit `dwarf.png`, or replace
 the legacy floor atlas. `TERRAIN_TEXTURES` specifies the atlas order;
 `NATURAL_TERRAIN_TEXTURES` specifies the four permitted natural variants.
+Placed blocks use `block/cobblestone.png`. The atlas generator maps it to the
+shared Deep Joints stone shades.
+
+## Sandstone, Nether brick, and blackstone
+
+`masonry/tiles/` contains 16×16 indexed Aseprite tiles. Each tile uses the
+six Deep Joints stone shades in dark-to-light order. Index 0 preserves
+transparency. `masonry/palettes/` contains a GIMP palette for each original
+texture, with every opaque source color. Aseprite can load these palettes.
+The masonry generator skips the blackstone button texture.
+
+Regenerate the assets with the local Excalibur block texture directory:
+
+```sh
+bun scripts/make-excalibur-masonry.ts /path/to/assets/minecraft/textures/block
+```
+
+The generator also writes `public/assets/masonry-shades.json` for the
+[in-game stone palette editor](../../docs/features/render-performance.md#stone-palette).

@@ -2,6 +2,7 @@ import { test } from "bun:test";
 import { assert, assertEquals } from "@std/assert";
 import {
   COAL,
+  COBBLESTONE,
   DIAMOND,
   EMERALD,
   GOLD_ORE,
@@ -11,8 +12,12 @@ import {
   materialInfo,
   MATERIALS,
   MAX_MATERIAL,
+  ORE_DEFAULT_PATTERNS,
   ORE_FRAMES,
   ORE_MATERIALS,
+  ORE_PALETTES,
+  ORE_PATTERNS,
+  ORE_STYLES,
   REDSTONE,
 } from "../../src/shared/materials.js";
 import {
@@ -60,11 +65,33 @@ test("material ids are stable", () => {
       REDSTONE,
       DIAMOND,
       EMERALD,
+      COBBLESTONE,
     ],
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
   );
-  assertEquals(MAX_MATERIAL, EMERALD);
+  assertEquals(MAX_MATERIAL, COBBLESTONE);
   MATERIALS.forEach((info, id) => assertEquals(info.id, id));
+});
+
+test("authored ore keeps its named pattern and generated styles fit a byte", () => {
+  assertEquals(
+    ORE_PALETTES.map((
+      name,
+      i,
+    ) => [name, ORE_PATTERNS[ORE_DEFAULT_PATTERNS[i]]]),
+    [
+      ["coal", "nugget1"],
+      ["diamond", "nugget2"],
+      ["gold", "vien"],
+      ["iron", "nugget3"],
+      ["emerald", "gem"],
+      ["copper", "nugget4"],
+      ["lapis", "nugget5"],
+      ["redstone", "crystal"],
+    ],
+  );
+  assertEquals(new Set(ORE_PATTERNS).size, ORE_PATTERNS.length);
+  assert(ORE_STYLES <= 255);
 });
 
 test("each ore has its own atlas frame and item kind", () => {
@@ -115,8 +142,18 @@ test("the wire rejects a material no one has defined", () => {
 test("the wire rejects invalid ore appearance entries", () => {
   const data = createChunkData(STONE);
   setChunkCell(data, 1, REDSTONE);
+  setChunkCell(data, 2, COBBLESTONE);
   const materials = encodeChunk(data);
-  for (const bytes of [[0, 1, 33], [0, 0, 1], [8, 0, 1], [0, 1, 1, 0, 1, 2]]) {
+  for (
+    const bytes of [[0, 1, 33], [0, 0, 1], [0, 2, 1], [8, 0, 1], [
+      0,
+      1,
+      1,
+      0,
+      1,
+      2,
+    ]]
+  ) {
     assertEquals(
       decodeChunk(`${materials}.${btoa(String.fromCharCode(...bytes))}`),
       null,

@@ -1,9 +1,11 @@
-import { facePlayer } from "./world.ts";
+import { COBBLESTONE } from "../../src/shared/materials.js";
+import { facePlayer, setTile } from "./world.ts";
 import { openWorld, readWorld } from "./world.ts";
 import { expect, test } from "./fixtures.ts";
 import { type Page } from "@playwright/test";
 import { evidenceShot } from "./evidence.ts";
 import { ready } from "./ui.ts";
+import { waitFor } from "./time.ts";
 const cursor = (page: Page) => readWorld(page, (__world) => __world.cursor());
 const placeAt = (page: Page, x: number, y: number) =>
   readWorld(page, (__world, [px, py]) => {
@@ -57,6 +59,36 @@ test("the cursor draws the held item's icon and follows a change of held item", 
   expect(stone.iconOpacity).toBe(stone.preview === null ? 0.35 : 1);
   await evidenceShot(page, "cursor-open-stone");
   await page.keyboard.up("k");
+});
+
+test("pickaxe aim marks cobblestone until mining begins", async ({ page }) => {
+  await openWorld(page, "/?harness=1");
+  await ready(page);
+  await placeAt(page, 5, 5);
+  await setTile(page, 5, 4, 1, COBBLESTONE);
+  await page.keyboard.down("i");
+  await waitFor(page, async () => (await cursor(page))?.squareOpacity === 0.8);
+  expectCursor(await cursor(page), {
+    held: "pickaxe",
+    tile: { x: 5, y: 4, z: 1 },
+    label: undefined,
+  });
+  await evidenceShot(page, "cobblestone-pickaxe-aim", false);
+  await page.keyboard.down("Space");
+  await waitFor(
+    page,
+    () =>
+      readWorld(
+        page,
+        (w) =>
+          w.scene.mining.some((entry) =>
+            entry.id === w.scene.localId && entry.x === 5 && entry.y === 4
+          ) && w.cursor()?.squareOpacity === 0,
+      ),
+  );
+  await evidenceShot(page, "cobblestone-pickaxe-mining", false);
+  await page.keyboard.up("Space");
+  await page.keyboard.up("i");
 });
 const hold = (page: Page, kind: string) =>
   readWorld(page, (world, kind) =>

@@ -17,7 +17,9 @@ bun run e2e      # full Playwright browser suite
 bun run hooks    # install the pre-push hook
 ```
 
-Details are in [testing and evidence](docs/features/testing-and-evidence.md).
+Local development downloads missing sound effects on startup. See
+[media](docs/features/media.md#local-development) and
+[testing and evidence](docs/features/testing-and-evidence.md).
 
 ## Builds, previews, and main
 

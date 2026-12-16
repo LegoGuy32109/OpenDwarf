@@ -83,39 +83,33 @@ alone. V and HV use separately shaded masks so highlights stay on the upper
 faces after vertical reflection. The base, deposits, and labels are separate
 layers.
 
-[ore-overlays.ase](../../art/ores/ore-overlays.ase) shows the original tiles,
-transparent deposits, grayscale shade ranks for all four orientations, and RGB
-swatches.
-The original tiles use several stone patterns with shared background colors.
-The generator treats those stone colors as transparent and keeps the remaining
-colors as deposit pixels. Copper occupies frame 5 of the source sheet and uses
-five brown-to-orange shades in the generated art. Redstone uses six shades,
-with dark red in place of gray from the source tile. The separated redstone
-deposits are authored in [redstone-mask.json](../../art/ores/redstone-mask.json).
+[ore-overlays.ase](../../art/ores/ore-overlays.ase) previews the four orientations
+in grayscale alongside the independent palette list.
 
-[ore-palettes.json](../../art/ores/ore-palettes.json) stores each ore's RGB
-shades from darkest to lightest and two 256-entry masks in row-major order.
-`indices` is the unflipped mask and `verticalIndices` is the relit V mask.
-Reflect either one horizontally for H or HV. The generator reads redstone's V
-mask from the `Ore deposits` layer of [redstone-v.ase](../../art/ores/redstone-v.ase).
-The other V masks are authored in [vertical-lighting.json](../../art/ores/vertical-lighting.json).
+Edit the indexed Aseprite files in [patterns](../../art/ores/patterns/).
+Each file has one layer and one frame. The upper 16×16 tile holds the original
+pattern. The lower tile holds the vertical reflection with its own fixed
+north-to-south shading. Keep highlights toward the top of each deposit in both
+tiles. The generator mirrors each tile horizontally for H and HV. World light
+sources do not select shades.
 
-Index 0 is transparent. Other indices are one-based positions in the shape's
-palette. To recolor a shape, divide `index - 1` by the shape palette length
-minus one, multiply by the destination palette length minus one, and round to
-the nearest destination swatch. A shape with one shade uses the middle of the
-destination ramp.
+Index 0 is transparent. The remaining Aseprite palette slots rank shades from
+darkest to lightest. The generator maps each rank to the nearest proportional
+position in the destination [RGB palette](../../art/ores/palettes/). A single
+shade maps to the middle. Copper is available for art previews only.
 
-[ore-indices.png](../../art/ores/ore-indices.png) packs the same masks as 16×16
-tiles. Its rows follow ore frame order and its four columns follow flip order.
-Read the red byte as the shade index and alpha as mask coverage. Sample index
-values without color conversion or interpolation. The game draws from
-`public/assets/ore-deposits.png`, with one row per ore palette and columns for
-all patterns and flips. `public/assets/ores.png` supplies the original tiles
-for extraction.
+[materials.js](../../src/shared/materials.js) defines pattern and palette order.
+Append new patterns to `ORE_PATTERNS` to preserve saved style numbers.
+The default patterns for authored tiles in palette order are coal → nugget1,
+diamond → nugget2, gold → vien, iron → nugget3, emerald → gem, copper → nugget4,
+lapis → nugget5 and redstone → crystal.
 
-Run `bun scripts/make-ore-atlas.ts` from the repo root to regenerate these files
-with Aseprite and ImageMagick.
+Run `bun scripts/make-ore-atlas.ts` from the repo root with Aseprite and
+ImageMagick installed. It rebuilds both preview sheets,
+[ore-indices.png](../../art/ores/ore-indices.png) (one row per pattern, red
+channel for rank and alpha for coverage) and the game's
+`public/assets/ore-deposits.png` (one row per palette, four columns per pattern).
+The historical tiles in `public/assets/ores.png` are reference art.
 
 ## Chunk unloading
 

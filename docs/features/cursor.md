@@ -2,9 +2,9 @@
 
 The game draws a yellow arrow beside the local player while a coin
 throw is aimed. Releasing the action or returning to neutral removes it.
-Movement alone draws no marker. With a pickaxe equipped, the square marks
-non-mineable targets during touch drag or keyboard aim before Space is
-pressed. Mineable tiles use breaking cracks as feedback. Stone placement
+Movement alone draws no marker. With a pickaxe equipped, a white square marks
+the aimed tile. The square disappears when the breaking cracks begin on that
+tile. Stone placement
 shows the square while aiming with IJKL or holding the touch action control.
 Valid placement previews the block at half opacity. The pickup grid keeps
 its own selector.

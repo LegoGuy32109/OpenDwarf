@@ -24,7 +24,7 @@ import { unpackVisibility } from "./visibility-wire.js";
 /** @typedef {Envelope & {type:"motion",tick:number,planeZ?:number,players:World['players'],acknowledgedSequence:number}} MotionPacket */
 /** @typedef {Envelope & {type:"chat",tick:number,chat:ChatRecord[]}} ChatPacket */
 
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 13;
 export const MAX_PACKET_BYTES = 256 * 1024;
 const MAX_ENTITIES = 1024;
 
@@ -92,6 +92,7 @@ const PLAYER_OPTIONAL = {
   stunUntil: counter,
   health: (value) => counter(value, 1000),
   free: boolean,
+  sprinting: boolean,
   size: (value) => finite(value, 0.01, 4),
   vx: (value) => finite(value, -10, 10),
   vy: (value) => finite(value, -10, 10),
@@ -131,6 +132,7 @@ export function encodeMotionPlayers(players) {
       ...(value.critTick === undefined ? {} : { critTick: value.critTick }),
       ...(value.stunUntil === undefined ? {} : { stunUntil: value.stunUntil }),
       ...(value.free !== undefined ? { free: value.free } : {}),
+      ...(value.sprinting ? { sprinting: true } : {}),
       ...(value.size !== undefined ? { size: value.size } : {}),
       ...(value.vx !== undefined ? { vx: value.vx } : {}),
       ...(value.vy !== undefined ? { vy: value.vy } : {}),

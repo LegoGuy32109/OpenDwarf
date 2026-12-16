@@ -5,6 +5,7 @@ import { expect, test } from "./fixtures.ts";
 import { type Page } from "@playwright/test";
 import { evidenceShot } from "./evidence.ts";
 import { ready, tapUi } from "./ui.ts";
+import { COBBLESTONE } from "../../src/shared/materials.js";
 type Stack = {
   kind: string;
   count: number;
@@ -108,8 +109,13 @@ test(
     ).toEqual({ x: 1, y: 0 });
     expect(await tile(host, 6, 3)).toBe(OPEN);
     await guest.keyboard.press("Space");
-    await expect.poll(() => tile(host, 6, 3)).toBe(2);
-    await expect.poll(() => tile(guest, 6, 3)).toBe(2);
+    await expect.poll(() => tile(host, 6, 3)).toBe(COBBLESTONE);
+    await expect.poll(() => tile(guest, 6, 3)).toBe(COBBLESTONE);
+    await guest.keyboard.down("l");
+    await expect.poll(() => readWorld(guest, (w) => w.cursor()?.label))
+      .toBe("Cobblestone");
+    await evidenceShot(guest, "placed-cobblestone-highlight");
+    await guest.keyboard.up("l");
     await expect.poll(() => stones(guest)).toBe(1);
     await readWorld(
       guest,

@@ -4,9 +4,18 @@ import { isSolid, WORLD_EDGE, Z_LEVELS_BELOW } from "./world.js";
 import { tileVisibility } from "./visibility.js";
 import { centerTile } from "./locomotion.js";
 import { FLOOR_Z, PLAY_Z, SPAWN_FLOOR } from "./single-plane.js";
-import { readOreStyle, readTile } from "./terrain.js";
 import {
+  chunkCoord,
+  hasChunk,
+  OPEN,
+  readOreStyle,
+  readTile,
+  UNKNOWN,
+} from "./terrain.js";
+import {
+  COBBLESTONE,
   materialInfo,
+  ORE_DEFAULT_PATTERNS,
   ORE_FLIPS,
   ORE_FRAMES,
   ORE_STYLES,
@@ -37,17 +46,26 @@ export function shadowMaskToAtlasId(mask) {
 /** @param {World} world @param {number} x @param {number} y @param {number} viewZ @param {string} mode @param {Visibility} visibility @returns {Surface|null} */
 export function surfaceAt(world, x, y, viewZ, mode, visibility) {
   if (world.planeZ !== undefined) {
-    const z = isSolid(world, x, y, PLAY_Z) ? PLAY_Z : FLOOR_Z;
-    if (!isSolid(world, x, y, z)) return null;
     // Sight belongs to the playable cell, including its permanent support.
     const seen = mode === "master"
       ? "visible"
       : tileVisibility(visibility, x, y, PLAY_Z, world);
-    return seen === "unseen" ? null : {
+    if (seen === "unseen") return null;
+    const memory = mode === "entity" ? visibility.rememberedTerrain : undefined;
+    const cx = chunkCoord(x), cy = chunkCoord(y);
+    const useMemory = memory &&
+      (seen === "remembered" || !hasChunk(world, cx, cy));
+    const terrain = useMemory ? memory : world;
+    if (useMemory && !hasChunk(terrain, cx, cy)) return null;
+    const cell = readTile(terrain, x, y, PLAY_Z);
+    const z = cell === OPEN ? FLOOR_Z : PLAY_Z;
+    const material = z === PLAY_Z ? cell : readTile(terrain, x, y, z);
+    if (material === OPEN || (useMemory && material === UNKNOWN)) return null;
+    return {
       z,
       depth: 0,
-      seen,
-      material: readTile(world, x, y, z),
+      seen: useMemory ? "remembered" : seen,
+      material,
       authoredFloor: world.floorStyle === "spawn-room" && z === FLOOR_Z &&
         x >= SPAWN_FLOOR.minX && x <= SPAWN_FLOOR.maxX &&
         y >= SPAWN_FLOOR.minY && y <= SPAWN_FLOOR.maxY,
@@ -242,10 +260,11 @@ export const NATURAL_TERRAIN_TEXTURES = [
   "diorite",
   "granite",
 ];
-/** Authored room paving only; never selected by natural terrain noise. */
+/** Authored paving and placed blocks follow the natural textures. */
 export const TERRAIN_TEXTURES = [
   ...NATURAL_TERRAIN_TEXTURES,
   "smooth_stone",
+  "cobblestone",
   "polished_andesite",
   "polished_diorite",
   "polished_granite",
@@ -253,8 +272,9 @@ export const TERRAIN_TEXTURES = [
 export const TERRAIN_FRAMES = TERRAIN_TEXTURES.length;
 /** Fixed dark square paving throughout the authored spawn-room floor. */
 const SPAWN_FLOOR_FRAME = TERRAIN_TEXTURES.indexOf("smooth_stone");
-/** Natural rock and smooth stone share one palette upload. */
-export const INDEXED_TERRAIN_FRAMES = SPAWN_FLOOR_FRAME + 1;
+const COBBLESTONE_FRAME = TERRAIN_TEXTURES.indexOf("cobblestone");
+/** Natural rock, smooth stone, and cobblestone share one palette upload. */
+export const INDEXED_TERRAIN_FRAMES = COBBLESTONE_FRAME + 1;
 
 /** Smooth coordinate noise makes coherent patches independent of chunks and load order. @param {number} x @param {number} y */
 export function terrainPatch(x, y) {
@@ -277,7 +297,9 @@ export function terrainFrame(x, y, _z) {
 }
 /** @param {Surface} tile @param {number} x @param {number} y @returns {[number,number,number,number]} */
 export function terrainUv(tile, x, y) {
-  const frame = tile.authoredFloor && tile.z === FLOOR_Z
+  const frame = tile.material === COBBLESTONE
+    ? COBBLESTONE_FRAME
+    : tile.authoredFloor && tile.z === FLOOR_Z
     ? SPAWN_FLOOR_FRAME
     : terrainFrame(x, y, tile.z);
   return [
@@ -288,15 +310,17 @@ export function terrainUv(tile, x, y) {
   ];
 }
 
-/** @param {World} world @param {Surface} tile @param {number} x @param {number} y @returns {[number,number,number,number]|null} */
-export function oreUv(world, tile, x, y) {
+/** @param {World} world @param {Surface} tile @param {number} x @param {number} y @param {Visibility} [visibility] @returns {[number,number,number,number]|null} */
+export function oreUv(world, tile, x, y, visibility) {
   const palette = materialInfo(tile.material)?.oreFrame;
   if (palette === null || palette === undefined) return null;
-  const style = readOreStyle(world, x, y, tile.z);
+  const memory = tile.seen === "remembered"
+    ? visibility?.rememberedTerrain
+    : undefined;
+  const style = readOreStyle(memory ?? world, x, y, tile.z);
   // Authored ores use their own pattern with coordinate-stable flips.
-  const column = style
-    ? style - 1
-    : palette * ORE_FLIPS + Math.floor(hash(x, y) * ORE_FLIPS);
+  const column = style ? style - 1 : ORE_DEFAULT_PATTERNS[palette] * ORE_FLIPS +
+    Math.floor(hash(x, y) * ORE_FLIPS);
   return [
     column / ORE_STYLES,
     palette / ORE_FRAMES,

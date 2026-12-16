@@ -20,6 +20,7 @@ import { setHeldItem } from "../../src/shared/held-item.js";
 import { enableLocomotion } from "../../src/shared/locomotion.js";
 import { completeMining, startMining } from "../../src/shared/mining.js";
 import { IN_THE_WAY, placeStone } from "../../src/shared/placing.js";
+import { COBBLESTONE } from "../../src/shared/materials.js";
 import { SHOPKEEPER_TILE } from "../../src/shared/spawn-room.js";
 import { addTrader } from "./fixtures.ts";
 import { decodeControl } from "../../src/shared/wire.js";
@@ -41,7 +42,7 @@ test("placing turns an open adjacent tile to stone and spends one stone", () => 
   const { world } = builder();
   const result = placeStone(world, "self", { x: 6, y: 5, z: 1 });
   assertEquals(result, { ok: true, tile: { x: 6, y: 5, z: 1 } });
-  assertEquals(readTile(world, 6, 5, 1), STONE);
+  assertEquals(readTile(world, 6, 5, 1), COBBLESTONE);
   assertEquals(stoneCount(world), 2);
   assertEquals(drainTileChanges(world).map((c) => [c.x, c.y, c.z]), [[
     6,
@@ -87,7 +88,7 @@ test("the host rejects a place out of reach or unseen, and allows another level"
   assertEquals(placeStone(world, "self", { x: 8, y: 5, z: 2 }).ok, false);
   assertEquals(stoneCount(world), 3);
   assert(placeStone(world, "self", { x: 6, y: 5, z: 2 }).ok, "level above");
-  assertEquals(readTile(world, 6, 5, 2), STONE);
+  assertEquals(readTile(world, 6, 5, 2), COBBLESTONE);
   assertEquals(stoneCount(world), 2);
   assert(
     placeStone(world, "self", { x: 6, y: 6, z: 1 }, () => true).ok,

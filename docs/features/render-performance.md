@@ -80,21 +80,23 @@ flight on the current level. Inventory, flight, and landing remain host logic.
 ## Stone palette
 
 `public/assets/terrain-shades.json` stores one shade index per pixel in the
-four natural atlas frames and the spawn room's smooth-stone paving. All five
-frames share the Deep Joints palette. That palette deepens the three darkest
-shades and keeps the three lighter shades from plain stone. Andesite maps its
+four natural atlas frames, the spawn room's smooth-stone paving, and placed
+cobblestone. All six frames share the Deep Joints palette. It deepens the three
+darkest shades and keeps the three lighter shades from plain stone. Andesite maps its
 most common midtone one shade darker to match plain stone more closely. The
-paving uses the brightness stops from the masonry comparison. The browser
-uploads all five recolored frames to the same terrain texture. Cached meshes
-and dynamic tiles share that texture, so palette edits update both without a
-mesh rebuild. The rock under an ore follows this palette while deposits keep
-their own colors. Floor lighting and remembered color still apply.
+paving and cobblestone use the brightness stops from the masonry comparison.
+The browser uploads all six recolored frames to the same terrain texture.
+Cached meshes and dynamic tiles share that texture, so palette edits update
+both without a mesh rebuild. The rock under an ore follows this palette while
+deposits keep their own colors. Floor lighting and remembered color still apply.
 
 On desktop, `/palette` opens the shade editor. Select a swatch and enter red,
-green, and blue values from 0 to 255. Choose any natural stone texture to
-preview those values as you edit. Apply updates the world and leaves the
-editor open. `/palette export` copies the applied ramp as versioned JSON.
-Reload restores the defaults. Palette edits stay in that tab.
+green, and blue values from 0 to 255. Preview your edits on natural stone or
+any of the imported Excalibur masonry tiles. Choose a palette preset to try
+six shades sampled from that tile's original colors on the selected texture.
+Apply updates the world's stone palette and leaves the editor open.
+`/palette export` copies the applied ramp as versioned JSON. Reload restores
+the defaults. Palette edits stay in that tab.
 Both render paths pass world X and Y to the surface color lookup, where a
 future per-tile tint can complement the shared texture palette.
 

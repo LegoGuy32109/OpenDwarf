@@ -176,6 +176,7 @@ test("motion has full coordinate precision and strips simulation/chat fields", (
     typing: true,
     messageUntil: 100,
     free: true,
+    sprinting: true,
     vx: 0.2,
     vy: 0,
   });
@@ -202,6 +203,7 @@ test("motion has full coordinate precision and strips simulation/chat fields", (
     players: encoded,
   });
   assert(decoded);
+  assertEquals(decoded.players.guest.sprinting, true);
   assertEquals(decoded.players.guest.message, "");
   assertEquals(decoded.players.guest.typing, false);
   assertEquals(decoded.players.guest.x, player.x);

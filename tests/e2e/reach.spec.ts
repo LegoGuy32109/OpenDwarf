@@ -1,7 +1,11 @@
-import { openWorld, readWorld } from "./world.ts";
+import { openWorld, placePlayer, readWorld, startWorld } from "./world.ts";
 import { expect, test } from "./fixtures.ts";
 import { evidenceShot } from "./evidence.ts";
+import { waitFor } from "./time.ts";
 import { ready } from "./ui.ts";
+import { OPEN, STONE } from "../../src/shared/terrain.js";
+import { worldBuilder } from "../../src/shared/world-builder.js";
+
 test("a guest sees drops only on visible play cells, with hidden drops behind a wall", async ({ browser }) => {
   const host = await browser.newPage();
   const guest = await browser.newPage();
@@ -13,9 +17,7 @@ test("a guest sees drops only on visible play cells, with hidden drops behind a 
   await expect.poll(() => readWorld(guest, (__world) => __world.scene.localId))
     .toMatch(/^peer-/);
   const guestId = await readWorld(guest, (__world) => __world.scene.localId);
-  // A pillar north of the guest: the open tiles beside it are not in sight, but
-  // the floor under them is. It goes in with the room, before the guest moves
-  // in, so the host's first sight from the new tile already has it.
+  // Put the pillar in place before the guest first sees the room.
   await readWorld(host, (__world, who) => {
     const terrain = __world.materials;
     const scene = __world.scene;
@@ -115,4 +117,52 @@ test("a guest sees drops only on visible play cells, with hidden drops behind a 
   expect(await seen()).not.toContain("7,3,1");
   await evidenceShot(guest, "reach-item-around-corner");
   await Promise.all([host.close(), guest.close()]);
+});
+
+test("a guest can see a diagonal opening after mining it through one open side", async ({ page: host, context }) => {
+  const site = worldBuilder().planar().base(STONE)
+    .tile({ x: 2, y: 2, z: 1 }, OPEN)
+    .tile({ x: 6, y: 6, z: 1 }, OPEN)
+    .tile({ x: 7, y: 6, z: 1 }, OPEN)
+    .spawn({ x: 2, y: 2, z: 1 })
+    .spawn({ x: 6, y: 6, z: 1 })
+    .definition();
+  await startWorld(host, site);
+  await ready(host);
+  const guest = await context.newPage();
+  const session = await readWorld(host, (w) => w.scene.sessionId);
+  await openWorld(guest, `/join/${session}?harness=1`);
+  await ready(guest);
+  await waitFor(
+    guest,
+    async () =>
+      await readWorld(guest, (w) => w.scene.localId.startsWith("peer-")),
+  );
+  const id = await readWorld(guest, (w) => w.scene.localId);
+  await placePlayer(host, 6, 6, 1, id);
+  await waitFor(
+    guest,
+    async () =>
+      await readWorld(guest, (w) => w.scene.visibility.visible.has("7,5,1")),
+  );
+  let renewAt = 0;
+  await waitFor(guest, async () => {
+    const { open, sent, tick } = await readWorld(guest, (w, next) => {
+      const tick = w.scene.world.tick;
+      const open = w.scene.world.chunks.get("0,0")?.[256 + 5 * 16 + 7] ===
+        w.materials.OPEN;
+      const sent = !open && tick >= next &&
+        w.send({ type: "mine-hold", x: 7, y: 5, z: 1 });
+      return { open, sent, tick };
+    }, renewAt);
+    if (sent) renewAt = tick + 4;
+    return open;
+  }, { message: "guest receives the opened diagonal" });
+  const seen = await readWorld(guest, (w) => ({
+    opening: w.scene.visibility.visible.has("7,5,1"),
+    floor: w.scene.visibility.visible.has("7,5,0"),
+    beyond: w.scene.visibility.visible.has("7,4,1"),
+  }));
+  expect(seen).toEqual({ opening: true, floor: true, beyond: false });
+  await evidenceShot(guest, "reach-mined-diagonal-opening");
 });

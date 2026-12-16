@@ -1,12 +1,15 @@
 // bun scripts/make-ore-atlas.ts
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { MATERIALS, ORE_FRAMES } from "../src/shared/materials.js";
+import {
+  ORE_FRAMES,
+  ORE_PALETTES,
+  ORE_PATTERNS,
+} from "../src/shared/materials.js";
 import {
   INDEXED_TERRAIN_FRAMES,
   NATURAL_TERRAIN_TEXTURES,
-  TERRAIN_FRAMES,
 } from "../src/shared/surface.js";
 import { runCommand } from "./run-command.ts";
 
@@ -17,15 +20,14 @@ type TerrainShades = {
   shades: RGB[];
   indices: number[];
 };
-type Ore = {
+type Palette = { name: string; frame: number; shades: RGB[] };
+type Pattern = {
   name: string;
   frame: number;
-  playable: boolean;
-  shades: RGB[];
+  steps: number;
   indices: number[];
   verticalIndices: number[];
 };
-type LightMask = { top: number; rows: string[] };
 
 const tile = 16;
 const tilePixels = tile * tile;
@@ -40,14 +42,6 @@ const firstOreColumn = baseColumn + 1;
 const headerRows = 2;
 const panelRows = headerRows + ORE_FRAMES;
 const output = resolve("art/ores");
-const copperRamp: RGB[] = [
-  [91, 49, 45],
-  [127, 65, 56],
-  [181, 102, 68],
-  [219, 127, 88],
-  [255, 170, 127],
-];
-
 async function command(name: string, args: string[], cwd?: string) {
   const result = await runCommand(name, args, { cwd });
   if (!result.success) {
@@ -68,124 +62,60 @@ async function readRgba(path: string, width: number, height: number) {
   return command("magick", [path, "-alpha", "on", "-depth", "8", "rgba:-"]);
 }
 
-function luminance([r, g, b]: RGB) {
-  return 2126 * r + 7152 * g + 722 * b;
-}
-
-function depositColor(name: string, rgb: RGB): RGB {
-  if (name === "redstone" && rgb.join(",") === "66,57,47") {
-    return [102, 20, 35];
-  }
-  if (name === "copper") {
-    const brightness = luminance(rgb);
-    return copperRamp.reduce((closest, shade) =>
-      Math.abs(luminance(shade) - brightness) <
-          Math.abs(luminance(closest) - brightness)
-        ? shade
-        : closest
-    );
-  }
-  return rgb;
-}
-
-function readShadeMask(
-  label: string,
-  mask: LightMask | undefined,
-  shadeCount: number,
-) {
+async function readPalette(name: string, frame: number): Promise<Palette> {
+  const shades = await Bun.file(join(output, "palettes", name + ".json"))
+    .json();
   if (
-    !mask || !Number.isInteger(mask.top) || mask.top < 0 ||
-    mask.top + mask.rows.length > tile ||
-    mask.rows.some((row) => row.length !== tile || !/^[.1-9]+$/.test(row))
-  ) throw new Error(`Invalid shade mask for ${label}`);
-
-  return Array.from({ length: tilePixels }, (_, index) => {
-    const x = index % tile, y = Math.floor(index / tile);
-    const pixel = mask.rows[y - mask.top]?.[x] ?? ".";
-    const rank = pixel === "." ? 0 : Number(pixel);
-    if (rank > shadeCount) {
-      throw new Error(`Invalid shade rank for ${label} at ${x},${y}`);
-    }
-    return rank;
-  });
+    !Array.isArray(shades) || !shades.length ||
+    shades.some((rgb) =>
+      !Array.isArray(rgb) || rgb.length !== 3 ||
+      rgb.some((v) => !Number.isInteger(v) || v < 0 || v > 255)
+    )
+  ) throw new Error("Invalid RGB palette: " + name);
+  return { name, frame, shades };
 }
 
-function readOres(
-  source: Uint8Array,
-  stoneShades: RGB[],
-  lighting: Record<string, LightMask>,
-  redstoneMask: LightMask,
-  redstoneV: Uint8Array,
-): Ore[] {
-  // The ore backgrounds use several stone patterns with the same RGB swatches.
-  const stone = new Set(stoneShades.map((rgb) => rgb.join(",")));
-  return Array.from({ length: ORE_FRAMES }, (_, frame) => {
-    const material = MATERIALS.find((entry) => entry.oreFrame === frame);
-    if (!material && frame !== 5) throw new Error(`Unknown ore frame ${frame}`);
-    const name = material?.name.replace(/ ore$/, "") ?? "copper";
-    const pixels = Array.from({ length: tilePixels }, (_, index): RGB => {
-      const at = (frame * tilePixels + index) * 4;
-      if (source[at + 3] !== 255) {
-        throw new Error(`Source ore ${frame} is not opaque`);
-      }
-      return [source[at], source[at + 1], source[at + 2]];
-    });
-    const deposits = pixels.map((rgb) =>
-      stone.has(rgb.join(",")) ? null : depositColor(name, rgb)
-    );
-    const byColor = new Map(
-      deposits.flatMap((rgb) => rgb ? [[rgb.join(","), rgb] as const] : []),
-    );
-    const shades = [...byColor.values()].sort((a, b) =>
-      luminance(a) - luminance(b)
-    );
-    const byShade = new Map(
-      shades.map((rgb, index) => [rgb.join(","), index + 1]),
-    );
-    const indices = name === "redstone"
-      ? readShadeMask(name, redstoneMask, shades.length)
-      : deposits.map((rgb) => rgb ? byShade.get(rgb.join(","))! : 0);
-    if (!indices.includes(0) || !indices.some(Boolean)) {
-      throw new Error(`Could not separate deposit and background for ${name}`);
-    }
-    const verticalIndices = name === "redstone"
-      ? indicesFromPixels(redstoneV, byShade)
-      : readShadeMask(`${name} V`, lighting[name], shades.length);
-    // Redstone's two silhouettes are authored independently.
-    if (name !== "redstone") {
-      for (const [index, rank] of verticalIndices.entries()) {
-        const x = index % tile, y = Math.floor(index / tile);
-        if ((rank === 0) !== (indices[(tile - 1 - y) * tile + x] === 0)) {
-          throw new Error(`Invalid vertical geometry for ${name} at ${x},${y}`);
-        }
-      }
-    }
-    return {
-      name,
-      frame,
-      playable: material !== undefined,
-      shades,
-      indices,
-      verticalIndices,
-    };
-  });
-}
+// Read palette indices directly so changing preview colors cannot alter the mask.
+const extractPattern = `
+local s = app.open(app.params.source)
+assert(s and s.width == 16 and s.height == 32 and s.colorMode == ColorMode.INDEXED)
+assert(s.transparentColor == 0 and #s.frames == 1 and #s.layers == 1)
+local image = Image(s.spec)
+image:drawSprite(s, 1)
+local f = assert(io.open(app.params.target, "wb"))
+f:write(string.char(#s.palettes[1]-1), image.bytes)
+f:close()
+`;
 
-function indicesFromPixels(pixels: Uint8Array, byShade: Map<string, number>) {
-  return Array.from({ length: tilePixels }, (_, index) => {
-    const offset = index * 4;
-    const alpha = pixels[offset + 3];
-    if (alpha === 0) return 0;
-    const shade = byShade.get(pixels.subarray(offset, offset + 3).join(","));
-    if (alpha !== 255 || shade === undefined) {
-      throw new Error(
-        `Invalid redstone V color at ${index % tile},${
-          Math.floor(index / tile)
-        }`,
-      );
-    }
-    return shade;
-  });
+async function readPatterns(work: string): Promise<Pattern[]> {
+  const script = join(work, "extract.lua");
+  await Bun.write(script, extractPattern);
+  const patterns: Pattern[] = [];
+  for (const [frame, name] of ORE_PATTERNS.entries()) {
+    const source = join(output, "patterns", name + ".ase");
+    const target = join(work, name + ".bin");
+    await command("aseprite", [
+      "-b",
+      "--script-param",
+      "source=" + source,
+      "--script-param",
+      "target=" + target,
+      "--script",
+      script,
+    ]);
+    const [steps, ...pixels] = await Bun.file(target).bytes();
+    const indices = pixels.slice(0, tilePixels);
+    const verticalIndices = pixels.slice(tilePixels);
+    if (
+      !steps || pixels.length !== 2 * tilePixels || pixels.some((rank) =>
+        rank > steps
+      ) || [indices, verticalIndices].some((mask) =>
+        !mask.includes(0) || !mask.some(Boolean)
+      )
+    ) throw new Error("Invalid pattern: " + name);
+    patterns.push({ name, frame, steps, indices, verticalIndices });
+  }
+  return patterns;
 }
 
 class Sheet {
@@ -256,7 +186,7 @@ class Sheet {
   }
 }
 
-function orientedIndices(shape: Ore, { h, v } = orientations[0]) {
+function orientedIndices(shape: Pattern, { h, v } = orientations[0]) {
   const indices = v ? shape.verticalIndices : shape.indices;
   return indices.map((_, index) => {
     const x = index % tile, y = Math.floor(index / tile);
@@ -264,14 +194,12 @@ function orientedIndices(shape: Ore, { h, v } = orientations[0]) {
   });
 }
 
-function paintDeposit(shape: Ore, shades: RGB[], flip = orientations[0]) {
+function paintDeposit(shape: Pattern, shades: RGB[], flip = orientations[0]) {
   const pixels = new Uint8Array(tilePixels * 4);
   for (const [index, rank] of orientedIndices(shape, flip).entries()) {
     if (rank === 0) continue;
     // Preserve darkest and lightest roles when two ramps differ in length.
-    const fraction = shape.shades.length === 1
-      ? 0.5
-      : (rank - 1) / (shape.shades.length - 1);
+    const fraction = shape.steps === 1 ? 0.5 : (rank - 1) / (shape.steps - 1);
     const rgb = shades[Math.round(fraction * (shades.length - 1))];
     pixels.set([...rgb, 255], index * 4);
   }
@@ -280,11 +208,12 @@ function paintDeposit(shape: Ore, shades: RGB[], flip = orientations[0]) {
 
 function makeCombinations(
   terrain: TerrainShades,
-  ores: Ore[],
+  patterns: Pattern[],
+  palettes: Palette[],
   font: Uint8Array,
 ) {
   const sheet = new Sheet(
-    (firstOreColumn + ores.length * orientations.length) * tile,
+    (firstOreColumn + patterns.length * orientations.length) * tile,
     NATURAL_TERRAIN_TEXTURES.length * panelRows * tile,
   );
   const base = sheet.addLayer("Base rock");
@@ -303,7 +232,7 @@ function makeCombinations(
     sheet.text(labels, font, rock.toUpperCase(), 0, panelY);
     sheet.text(labels, font, "COLOR", 0, panelY + tile);
     sheet.text(labels, font, "BASE", baseColumn * tile - 18, panelY + tile);
-    for (const [shapeIndex, shape] of ores.entries()) {
+    for (const [shapeIndex, shape] of patterns.entries()) {
       const groupX = (firstOreColumn + shapeIndex * orientations.length) * tile;
       sheet.text(labels, font, shape.name.toUpperCase(), groupX, panelY);
       for (const [flipIndex, flip] of orientations.entries()) {
@@ -316,13 +245,13 @@ function makeCombinations(
         );
       }
     }
-    for (const [paletteIndex, palette] of ores.entries()) {
+    for (const [paletteIndex, palette] of palettes.entries()) {
       const y = panelY + (headerRows + paletteIndex) * tile;
       sheet.text(labels, font, palette.name, 0, y);
       for (let col = baseColumn; col < sheet.width / tile; col++) {
         sheet.blit(base, stone, tile, col * tile, y);
       }
-      for (const [shapeIndex, shape] of ores.entries()) {
+      for (const [shapeIndex, shape] of patterns.entries()) {
         for (const [flipIndex, flip] of orientations.entries()) {
           const x =
             (firstOreColumn + shapeIndex * orientations.length + flipIndex) *
@@ -341,67 +270,56 @@ function makeCombinations(
   return sheet;
 }
 
-function makeSources(source: Uint8Array, ores: Ore[], font: Uint8Array) {
-  const firstIndexX = 112;
-  const swatchesX = 184;
-  const sheet = new Sheet(256, (1 + ores.length) * tile);
-  const originals = sheet.addLayer("Original ore tiles");
-  const deposits = sheet.addLayer("Ore deposits");
+function makeSources(
+  patterns: Pattern[],
+  palettes: Palette[],
+  font: Uint8Array,
+) {
+  const sheet = new Sheet(
+    288,
+    (1 + Math.max(patterns.length, palettes.length)) * tile,
+  );
   const ranks = sheet.addLayer("Shade index preview");
   const swatches = sheet.addLayer("Palette swatches");
   const labels = sheet.addLayer("Labels");
   sheet.guide(labels, 0, 0, sheet.width, tile);
-  for (
-    const [name, x] of [["SOURCE", 0], ["MASK", 76], [
-      "SWATCHES",
-      swatchesX,
-    ]] as const
-  ) {
-    sheet.text(labels, font, name, x, 0);
-  }
+  sheet.text(labels, font, "PATTERN", 0, 0);
+  sheet.text(labels, font, "PALETTE", 160, 0);
   for (const [column, flip] of orientations.entries()) {
     sheet.text(
       labels,
       font,
       flip.name === "none" ? "0" : flip.name,
-      firstIndexX + column * tile,
+      80 + column * tile,
       0,
     );
   }
-  for (const ore of ores) {
-    const y = (ore.frame + 1) * tile;
-    const start = ore.frame * tilePixels * 4;
-    const muted = ore.shades.map((_, i): RGB => {
-      const gray = 32 +
-        Math.round(208 * i / Math.max(1, ore.shades.length - 1));
-      return [gray, gray, gray];
+  for (const shape of patterns) {
+    const y = (shape.frame + 1) * tile;
+    sheet.text(labels, font, shape.name, 0, y);
+    const muted = Array.from({ length: shape.steps }, (_, i): RGB => {
+      const value = 32 + Math.round(208 * i / Math.max(1, shape.steps - 1));
+      return [value, value, value];
     });
-    sheet.blit(
-      originals,
-      source.subarray(start, start + tilePixels * 4),
-      tile,
-      0,
-      y,
-    );
-    sheet.guide(labels, 16, y, 66, tile);
-    sheet.text(labels, font, ore.name, 18, y);
-    sheet.blit(deposits, paintDeposit(ore, ore.shades), tile, 84, y);
     for (const [column, flip] of orientations.entries()) {
       sheet.blit(
         ranks,
-        paintDeposit(ore, muted, flip),
+        paintDeposit(shape, muted, flip),
         tile,
-        firstIndexX + column * tile,
+        80 + column * tile,
         y,
       );
     }
-    for (const [index, rgb] of ore.shades.entries()) {
-      const x = swatchesX + index * 4;
+  }
+  for (const palette of palettes) {
+    const y = (palette.frame + 1) * tile;
+    sheet.text(labels, font, palette.name, 160, y);
+    for (const [index, rgb] of palette.shades.entries()) {
       sheet.blit(
         swatches,
         Uint8Array.from(Array.from({ length: 32 }, () => [...rgb, 255]).flat()),
         4,
-        x,
+        232 + index * 4,
         y + 4,
       );
     }
@@ -409,10 +327,10 @@ function makeSources(source: Uint8Array, ores: Ore[], font: Uint8Array) {
   return sheet;
 }
 
-async function writeIndexTexture(work: string, ores: Ore[]) {
-  const sheet = new Sheet(orientations.length * tile, ores.length * tile);
+async function writeIndexTexture(work: string, patterns: Pattern[]) {
+  const sheet = new Sheet(orientations.length * tile, patterns.length * tile);
   const layer = sheet.addLayer("Index");
-  for (const ore of ores) {
+  for (const ore of patterns) {
     for (const [column, flip] of orientations.entries()) {
       const pixels = Uint8Array.from(
         orientedIndices(ore, flip).flatMap((
@@ -425,14 +343,18 @@ async function writeIndexTexture(work: string, ores: Ore[]) {
   await writePng(work, sheet, layer, join(output, "ore-indices.png"));
 }
 
-async function writeDepositTexture(work: string, ores: Ore[]) {
+async function writeDepositTexture(
+  work: string,
+  patterns: Pattern[],
+  palettes: Palette[],
+) {
   const sheet = new Sheet(
-    ores.length * orientations.length * tile,
-    ores.length * tile,
+    patterns.length * orientations.length * tile,
+    palettes.length * tile,
   );
   const layer = sheet.addLayer("Ore deposits");
-  for (const palette of ores) {
-    for (const shape of ores) {
+  for (const palette of palettes) {
+    for (const shape of patterns) {
       for (const [flipColumn, flip] of orientations.entries()) {
         const x = (shape.frame * orientations.length + flipColumn) * tile;
         sheet.blit(
@@ -511,41 +433,15 @@ async function writeSheets(work: string, sheets: Record<string, Sheet>) {
   }
 }
 
-async function readRedstoneV(work: string) {
-  const png = join(work, "redstone-v.png");
-  await command("aseprite", [
-    "-b",
-    "--layer",
-    "Ore deposits",
-    join(output, "redstone-v.ase"),
-    "--save-as",
-    png,
-  ], work);
-  return readRgba(png, tile, tile);
-}
-
 const work = await mkdtemp(join(tmpdir(), "od-ores-"));
 try {
-  const [
-    terrain,
-    source,
-    originalRock,
-    font,
-    lighting,
-    redstoneMask,
-    redstoneV,
-  ] = await Promise.all([
+  const [terrain, font, patterns, palettes] = await Promise.all([
     Bun.file("public/assets/terrain-shades.json").json() as Promise<
       TerrainShades
     >,
-    readRgba("public/assets/ores.png", tile, ORE_FRAMES * tile),
-    readRgba("public/assets/terrain.png", tile, TERRAIN_FRAMES * tile),
     readRgba("public/assets/font.png", 256, 48),
-    Bun.file(join(output, "vertical-lighting.json")).json() as Promise<
-      Record<string, LightMask>
-    >,
-    Bun.file(join(output, "redstone-mask.json")).json() as Promise<LightMask>,
-    readRedstoneV(work),
+    readPatterns(work),
+    Promise.all(ORE_PALETTES.map(readPalette)),
   ]);
   if (
     terrain.width !== tile ||
@@ -555,49 +451,12 @@ try {
   ) {
     throw new Error("Unexpected natural rock shade atlas");
   }
-  // Source ore tiles use the original stone RGB values.
-  const originalStoneShades = Array.from(
-    { length: tilePixels },
-    (_, i): RGB => {
-      const offset = i * 4;
-      return [
-        originalRock[offset],
-        originalRock[offset + 1],
-        originalRock[offset + 2],
-      ];
-    },
-  );
-  const ores = readOres(
-    source,
-    originalStoneShades,
-    lighting,
-    redstoneMask,
-    redstoneV,
-  );
-  await mkdir(output, { recursive: true });
   await writeSheets(work, {
-    "ore-combinations": makeCombinations(terrain, ores, font),
-    "ore-overlays": makeSources(source, ores, font),
+    "ore-combinations": makeCombinations(terrain, patterns, palettes, font),
+    "ore-overlays": makeSources(patterns, palettes, font),
   });
-  await writeIndexTexture(work, ores);
-  await writeDepositTexture(work, ores);
-  await Bun.write(
-    join(output, "ore-palettes.json"),
-    JSON.stringify(
-      {
-        version: 1,
-        tileSize: tile,
-        terrainShades: "public/assets/terrain-shades.json",
-        rocks: NATURAL_TERRAIN_TEXTURES,
-        orientations,
-        indexTexture: "ore-indices.png",
-        combinations: { baseColumn, firstOreColumn, panelRows, headerRows },
-        ores,
-      },
-      null,
-      2,
-    ) + "\n",
-  );
+  await writeIndexTexture(work, patterns);
+  await writeDepositTexture(work, patterns, palettes);
 } finally {
   await rm(work, { recursive: true, force: true });
 }

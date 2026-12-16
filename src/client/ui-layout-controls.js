@@ -18,7 +18,6 @@ export function layoutSprint(ctx, x, y, size, touch) {
     on: stamina?.on,
     locked: stamina?.locked,
     recovering: stamina?.recovering,
-    fill: stamina?.value ?? 1,
   });
   return rect;
 }

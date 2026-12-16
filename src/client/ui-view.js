@@ -127,7 +127,6 @@ function uiView(ctx) {
     actionGesture:
       (/** @type {import("./scene-types.js").Scene} */ (scene)).actionGesture,
     stamina: {
-      value: stamina.value,
       on: stamina.sprint,
       locked: ctx.sprintInput.latched,
       recovering: stamina.locked,

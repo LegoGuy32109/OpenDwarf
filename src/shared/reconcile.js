@@ -159,6 +159,7 @@ function mergeFreePlayer(existing, incoming, local) {
       ...keepPosition(existing, incoming),
       vx: existing.vx,
       vy: existing.vy,
+      sprinting: existing.sprinting,
       previousX: existing.previousX,
       previousY: existing.previousY,
     },

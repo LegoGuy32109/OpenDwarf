@@ -16,7 +16,7 @@ import {
   stepsTaken,
   stepTags,
 } from "../shared/sound.js";
-import { materialInfo } from "../shared/materials.js";
+import { materialSound } from "../shared/materials.js";
 import { readTile } from "../shared/terrain.js";
 import { renderPosition } from "../shared/world.js";
 
@@ -63,7 +63,7 @@ export function createSoundEvents({ scene, sfx }) {
 
   /** @param {number} x @param {number} y @param {number} z */
   function materialName(x, y, z) {
-    return materialInfo(readTile(scene.world, x, y, z))?.name ?? "stone";
+    return materialSound(readTile(scene.world, x, y, z)) ?? "stone";
   }
 
   return {

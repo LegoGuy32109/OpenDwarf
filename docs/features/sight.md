@@ -4,7 +4,8 @@
 Supporting-floor visibility follows the playable cell. Unused levels do not cast
 rays or reveal caves through the floor. Explicit legacy 3D fixtures retain the
 three-axis sight rule. Terrain leaving view is remembered with a soft
-yellow-white parchment tint; unseen terrain is black. The remembered multiplier
+yellow-white parchment tint. Unexplored space shows a dark 16×16 Smoked
+Paper sprite that repeats once per world tile. The remembered multiplier
 `[1, 0.95, 0.78, 1]` applies after surface shading, preserving the floor’s 0.62
 brightness relative to walls. The tile stays opaque. The warm tint is lighter
 and less saturated than the former yellow, and it preserves floor shading.
@@ -28,14 +29,19 @@ These commands grant no movement or world-editing powers.
 
 The browser host computes each joining player's sight and sends only currently
 visible entities and discovered terrain in `/entity`. The host sends only
-entities whose center tile is visible. Terrain remembered from earlier sight
-keeps its last observed state. The host browser still owns the full world, so
+entities whose center tile is visible. The host and guests keep the last
+observed floor and walls in explored areas even after the live chunk unloads.
+The host browser still owns the full world, so
 this is a view protocol, not a security boundary. Guest packet filtering is not
 an anti-cheat boundary.
 
-Same-level rays check every grid cell touched at a corner, making sight
-reciprocal between stationary positions. Different-height sight retains the
-legacy ray rule in [visibility](../../src/shared/visibility.js).
+Same-level rays check every grid cell touched at a corner, so the ray works
+the same in both directions. On the playing plane, an immediately diagonal
+tile and its floor are visible if either cardinal tile on the way is open.
+This lets a dwarf keep seeing that diagonal after mining a wall there. The
+extra tile cannot reveal tiles farther around the corner. Different-height
+sight retains the legacy ray rule in
+[visibility](../../src/shared/visibility.js).
 
 The host sends a view filtered for each joining tab every 500 ms, and when that
 player's sight moves to another tile. Visibility uses one bit mask per chunk in

@@ -9,7 +9,7 @@ import { runCommand } from "./run-command.ts";
 // Deep Joints uses darker shadow shades and keeps the three lighter stone shades.
 const STONE_SHADOW_SHADES = [[60, 51, 44], [78, 71, 63], [99, 91, 82]];
 // Brightness stops used by the masonry palette comparison.
-const PAVING_SHADE_STOPS = [58, 76, 96, 113, 132, 155];
+const MASONRY_SHADE_STOPS = [58, 76, 96, 113, 132, 155];
 
 export async function writeTerrainShades(path = "public/assets/terrain.png") {
   const size = await runCommand("magick", [
@@ -50,9 +50,9 @@ export async function writeTerrainShades(path = "public/assets/terrain.png") {
       for (const value of brightness) {
         let shade = 0;
         while (
-          shade < PAVING_SHADE_STOPS.length - 1 &&
+          shade < MASONRY_SHADE_STOPS.length - 1 &&
           value >
-            (PAVING_SHADE_STOPS[shade] + PAVING_SHADE_STOPS[shade + 1]) / 2
+            (MASONRY_SHADE_STOPS[shade] + MASONRY_SHADE_STOPS[shade + 1]) / 2
         ) {
           shade++;
         }

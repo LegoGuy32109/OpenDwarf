@@ -121,6 +121,10 @@ export function createContext() {
     tileAimMarker: false,
     swordAim:
       /** @type {import('./scene-types.js').Scene["swordAim"]} */ (null),
+    staminaDisplay:
+      /** @type {import('./scene-types.js').Scene["staminaDisplay"]} */ (
+        undefined
+      ),
     showHitboxes: false,
     /** Transport interruptions consume input without executing release. */
     cancelAction: () => cancelPendingAction(ctx),
@@ -130,6 +134,7 @@ export function createContext() {
     /** Mining actions a guest was told about by the world host. */
     mineFeed:
       /** @type {import('./network-common.js').MineFeed|undefined} */ (undefined),
+    terrainParticles: /** @type {boolean|undefined} */ (undefined),
     /** Dropped items to draw: the tiles the local player can see. */
     items: /** @type {import('../shared/items.js').DroppedEntry[]} */ ([]),
     /** The local player's inventory, for the panel and shop tickets. */
