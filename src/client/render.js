@@ -61,7 +61,7 @@ import {
   MESH_PASSES,
   meshIsFresh,
 } from "./terrain-mesh.js";
-import { EDGE_COLOR, emitEdgeShadow } from "./terrain-edge.js";
+import { EDGE_COLOR, emitEdgeShadow, FOG_EDGE_COLOR } from "./terrain-edge.js";
 import { COBBLESTONE } from "../shared/materials.js";
 import { chunkKey } from "../shared/terrain.js";
 import {
@@ -904,6 +904,7 @@ export async function createRenderer(canvas, options = {}) {
           scene.visibility,
           surface,
           drawEdgeShadow,
+          drawFogEdge,
         );
       }
     }
@@ -940,6 +941,11 @@ export async function createRenderer(canvas, options = {}) {
   /** @type {import('./terrain-edge.js').EmitShadow} */
   function drawEdgeShadow(x, y, size, uv) {
     quad(textures.edge, false, x, y, size, size, uv, EDGE_COLOR);
+  }
+
+  /** @type {import('./terrain-edge.js').EmitShadow} */
+  function drawFogEdge(x, y, size, uv) {
+    quad(textures.edge, false, x, y, size, size, uv, FOG_EDGE_COLOR);
   }
 
   /** @param {number} x @param {number} y @param {number} w @param {number} h @param {number} alpha */

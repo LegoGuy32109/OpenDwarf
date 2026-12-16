@@ -101,6 +101,28 @@ test("the planar atlas draws only the known floor quadrant at a sight boundary",
   assertEquals(quads.length, 1);
 });
 
+test("unknown corners select the fog frame without changing wall shadows", () => {
+  const world = createWorld();
+  world.planeZ = 1;
+  const wall = { z: 1, depth: 0, seen: "visible", material: STONE };
+  const floor = { z: 0, depth: 0, seen: "remembered", material: STONE };
+  const fog: Parameters<EmitShadow>[] = [];
+  const edges: Parameters<EmitShadow>[] = [];
+  emitEdgeShadow(
+    world,
+    0,
+    0,
+    1,
+    "entity",
+    visibility,
+    (x, y) => x === 0 ? (y === 0 ? wall : floor) : null,
+    (...quad) => edges.push(quad),
+    (...quad) => fog.push(quad),
+  );
+  assertEquals(edges, [[32, 64, 32, [0, 3 / 15 + 1 / 30, 0.5, 1 / 30]]]);
+  assertEquals(fog, [[32, 32, 64, [0, 9 / 15, 1, 1 / 15]]]);
+});
+
 test("a mesh stays fresh while nothing it reads changes", () => {
   const world = loadedWorld();
   const mesh = buildTerrainMesh(world, 0, 0, Z, visibility);

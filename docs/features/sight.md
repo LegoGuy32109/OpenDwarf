@@ -5,7 +5,9 @@ Supporting-floor visibility follows the playable cell. Unused levels do not cast
 rays or reveal caves through the floor. Explicit legacy 3D fixtures retain the
 three-axis sight rule. Terrain leaving view is remembered with a soft
 yellow-white parchment tint. Unexplored space shows a dark 16×16 Smoked
-Paper sprite that repeats once per world tile. The remembered multiplier
+Paper sprite that repeats once per world tile. A dark-purple edge fades into
+known walls and floors wherever they border unexplored space. The edge uses
+the wall shadow atlas with a tint sampled from Smoked Paper. The remembered multiplier
 `[1, 0.95, 0.78, 1]` applies after surface shading, preserving the floor’s 0.62
 brightness relative to walls. The tile stays opaque. The warm tint is lighter
 and less saturated than the former yellow, and it preserves floor shading.

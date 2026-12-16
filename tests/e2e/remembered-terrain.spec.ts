@@ -103,3 +103,85 @@ test("remembered terrain preserves floor shading with a soft parchment tint", as
     .toBeGreaterThan(0.15);
   await evidenceShot(page, "remembered-floor-wall-shading");
 });
+
+test("the purple fog edge shades known walls and floors beside the fog", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 384 });
+  await openWorld(page, "/?harness=1");
+  await ready(page);
+  const samples = await readWorld(page, async (api) => {
+    const { createRenderer } = await import("../../src/client/render.js");
+    const { createVisibility } = await import("../../src/shared/visibility.js");
+    const canvas = document.createElement("canvas");
+    canvas.style.cssText =
+      "position:fixed;inset:0;width:640px;height:384px;z-index:99999";
+    document.body.append(canvas);
+    const renderer = await createRenderer(canvas);
+    await renderer.ready;
+    const gl = canvas.getContext("webgl2")!;
+    const visibility = createVisibility();
+    api.edit({
+      tiles: [
+        {
+          bounds: { minX: 8, maxX: 13, minY: 8, maxY: 12, minZ: 1, maxZ: 1 },
+          material: api.materials.OPEN,
+        },
+        {
+          bounds: { minX: 10, maxX: 10, minY: 9, maxY: 9, minZ: 1, maxZ: 1 },
+          material: api.materials.STONE,
+        },
+      ],
+    });
+    const scene = {
+      ...api.scene,
+      world: { ...api.scene.world, players: {} },
+      camera: { x: 11 * 64, y: 10 * 64 },
+      zoom: 2,
+      viewMode: "entity" as const,
+      ui: undefined,
+      visibility,
+    };
+    const sample = (x: number, y: number) => {
+      const pixel = new Uint8Array(4);
+      gl.readPixels(
+        x,
+        canvas.height - y - 1,
+        1,
+        1,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        pixel,
+      );
+      return Array.from(pixel.slice(0, 3));
+    };
+    const capture = (lastKnownColumn: number) => {
+      visibility.visible.clear();
+      visibility.memory.clear();
+      for (let y = 8; y <= 12; y++) {
+        for (let x = 8; x <= lastKnownColumn; x++) {
+          visibility.visible.add(`${x},${y},1`);
+        }
+      }
+      renderer.render(scene, 0);
+      return [128, 256].map((y) => ({
+        edge: sample(318, y),
+        inside: sample(252, y),
+        fog: sample(322, y),
+      }));
+    };
+    const unknown = capture(7);
+    const clear = capture(13);
+    const boundary = capture(10);
+    return { unknown, clear, boundary };
+  });
+  for (const [i, boundary] of samples.boundary.entries()) {
+    expect(boundary.inside).toEqual(samples.clear[i].inside);
+    expect(boundary.fog).toEqual(samples.unknown[i].fog);
+    expect(boundary.edge[0]).toBeLessThan(samples.clear[i].edge[0] - 5);
+    // Purple adds more blue relative to red than a black shadow would.
+    const clear = samples.clear[i].edge;
+    expect(boundary.edge[2] / clear[2]).toBeGreaterThan(
+      boundary.edge[0] / clear[0],
+    );
+  }
+  await evidenceShot(page, "fog-purple-boundary");
+});
