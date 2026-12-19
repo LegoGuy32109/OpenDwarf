@@ -222,7 +222,9 @@ test.describe("phone held action", () => {
     await waitTicks(page, 12);
     expect(await material(page, 4)).toBe(8);
     expect(await material(page, 5, 2)).toBe(8);
-    expect(await mining(page)).toEqual([]);
+    const stopped = await mining(page);
+    expect(stopped.some((entry) => entry.x === 5 && entry.paused)).toBe(true);
+    expect(stopped.every((entry) => entry.paused)).toBe(true);
     await evidenceShot(page, "134-portrait-cancelled-mining");
   });
 });

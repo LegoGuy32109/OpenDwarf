@@ -12,6 +12,11 @@ stops the previous action even if the new target is refused. Without a renewal,
 mining stops at the lease deadline before completing or making another hit
 sound. Disconnect and held-item changes also cancel mining.
 
+When mining stops, the tile keeps its cracks and progress. After five seconds
+without a miner, the cracks recede by one stage. They recede one more stage
+every five seconds until the tile is unmined. Any dwarf can resume from the
+remaining progress. Breaking the tile clears its saved progress.
+
 The host checks integer tile coordinates, the play plane, the held pickaxe,
 [reach](reach.md), sight, and the material. Movement preserves progress while
 the pinned target remains in reach. Closed corners prevent mining. Stone takes 1
@@ -22,11 +27,11 @@ legacy worlds without `planeZ`; playable worlds use `mine-hold`.
 `stepMining` cancels invalid actions and completes finished ones. Completion
 writes air through `writeTile` and drops one material item on the tile. The host
 reveals terrain edits only to peers that see them. A reliable `mining` feed
-carries visible actions and the recipient's own action, including elapsed and
-total time for the breaking stages. Each stage darkens the terrain pixels
+carries visible cracks and the recipient's own active action, including
+elapsed and total time for the breaking stages. Each stage darkens the terrain pixels
 under the crack pattern, preserving the tile's base texture and palette.
-The action's starting tick and tile choose independent horizontal and vertical
-flips. The same orientation holds through all ten frames for host and guest.
+The tile chooses independent horizontal and vertical flips. The same crack
+orientation holds while mining, pausing, and resuming.
 
 The mining crack atlas stores black pixels with varying opacity. Generate it
 with `bun scripts/make-item-sheet.ts` so the browser can load the effect

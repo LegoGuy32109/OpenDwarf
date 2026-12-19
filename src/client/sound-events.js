@@ -35,7 +35,7 @@ const BREAK_PROGRESS = 0.9;
 const BREAK_WAIT_MS = 1000;
 
 /**
- * @param {{scene:{world:import('../shared/world.js').World,localId:string,presentation:{timeOfTick:(tick:number)=>number|null},mining:{id:string,x:number,y:number,z:number,progress:number}[]},sfx:{play:(tags:string[],options?:import('./sfx.js').PlayOptions)=>void,setListener:(listener:{x:number,y:number,z:number}|undefined)=>void}}} deps
+ * @param {{scene:{world:import('../shared/world.js').World,localId:string,presentation:{timeOfTick:(tick:number)=>number|null},mining:NonNullable<import('./scene-types.js').Scene["mining"]>},sfx:{play:(tags:string[],options?:import('./sfx.js').PlayOptions)=>void,setListener:(listener:{x:number,y:number,z:number}|undefined)=>void}}} deps
  */
 export function createSoundEvents({ scene, sfx }) {
   /** The events this client chose to play, for `__od.sounds`. @type {PlayedSound[]} */
@@ -138,7 +138,9 @@ export function createSoundEvents({ scene, sfx }) {
       sfx.setListener(
         player ? renderPosition(player, scene.world.tick + alpha) : undefined,
       );
-      const entry = scene.mining.find((item) => item.id === scene.localId);
+      const entry = scene.mining.find((item) =>
+        !item.paused && item.id === scene.localId
+      );
       if (entry) {
         const key = `${entry.x},${entry.y},${entry.z}`;
         if (mining?.key !== key) {

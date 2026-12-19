@@ -160,15 +160,20 @@ A joining participant is a player. See the [decision on trader NPCs](../decision
 for the earlier shop-tile design.
 
 The [spawn room](world-and-terrain.md) uses this recipe API. Fixtures can opt
-into the corner patrol with `roomRecipe(seed, { npc: true })`.
+into the corner patrol with `roomRecipe(seed, { npc: true })` or the trader
+with `roomRecipe(seed, { trader: true })`.
 
-Built-in recipes call `planar()`. The optional serializable `planeZ` field is
+The test recipe and the standalone room recipe call `planar()`. The optional serializable `planeZ` field is
 validated as `PLAY_Z=1`. Their spawn points, entities and initial drops must use
 that level. Terrain normalization runs after ordered paint operations, restoring
 ore-free stone at Z=0 and air at Z=2 through Z=7. Gameplay edits then apply only
-to Z=1. Definitions without `planeZ` retain explicit 3D fixture behavior.
+to Z=1. The default [tutorial recipe](tutorial-dungeon.md) uses
+`floorStyle: "tutorial-world"` in place of `planeZ`. It moves the existing
+room and cave terrain up by three levels and uses oriented stair materials
+for elevation changes. Other definitions without `planeZ` retain explicit
+3D fixture behavior.
 
-The room recipe also sets the optional `floorStyle: "spawn-room"` field. This
+The standalone room recipe sets `floorStyle: "spawn-room"`. This
 authored presentation opt-in requires `planeZ=1` and retains paving only within
 the room's interior supporting floor. Every interior tile uses the same dark
 square `smooth_stone` texture with the shared Deep Joints palette. Other

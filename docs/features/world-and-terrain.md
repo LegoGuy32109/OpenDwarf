@@ -1,30 +1,27 @@
 # World and terrain
 
-Players join inside a 9×7 paved spawn room on Z=1. [Ulgar](../../entities/ulgar.md)
-stands against the north wall, and the [training dummy](../../entities/training-dummy.md)
-stands near the southwest corner. The south doorway opens into solid stone. A
-flat east tunnel leads to the caves. A stone shell protects the authored room
-and tunnel from generated cave openings. The [room recipe](../../src/shared/world-recipes.js)
-owns these placements. Test fixtures can add a corner patrol.
+Players join the [tutorial dungeon](tutorial-dungeon.md) at Z=1. The
+tutorial stairwell rises to the 9×7 paved upper room at Z=4. Its south
+doorway connects to the staircase. A flat east tunnel leads to the caves.
+The [upper room recipe](../../src/shared/world-recipes.js) supplies the
+room, tunnel, and cave connection. The
+[tutorial recipe](../../src/shared/tutorial-dungeon.js) adds the dungeon and
+sets the initial arrival points.
 
-All built-in playable recipes set `world.planeZ=PLAY_Z` (1). Z=0 is permanent,
-ore-free stone support. Z=2 through Z=7 are air. Chunk storage still allocates
-all eight levels. Gameplay edits through `writeTile` can change only Z=1. Mining
-a wall exposes the supporting floor without removing it.
+Chunks retain eight levels. The default world has solid stone below the
+caves, apart from the tutorial rooms and the stairwell. Mining and placing
+stay on the dwarf's current level, and only stair tiles change elevation.
 
-Built-in playable worlds use `WORLD_SEED` in `src/shared/generation.js`, made from the text
+Generated caves use `WORLD_SEED` in `src/shared/generation.js`, made from
 `opendwarf-1`, unless `?seed=` replaces it. The east exit searches for a natural
 cave with at least 96 connected cells beyond the room shell, then carves a flat
-connection to it. A bounded search falls back to an east gallery. The default
-seed gives more than 500 walkable cells within three chunks of spawn, all at
-Z=1. `tests/shared/spawn_room_test.ts` checks connectivity.
+connection to it. A bounded search falls back to an east gallery.
 
-`?layout=test` selects planar obstacles and an ore row, with no staircase.
-`?world=32` expands the authored region from 16×16 to 32×32. Browser tests
-construct the same playable recipes through `tests/e2e/world.ts`, adding a
-corner NPC only when requested. `createAuthoredWorld` in `authored-terrain.js`
-is an explicit legacy unit-test helper, with no production imports and no
-`planeZ`, so engine tests can continue to cover 3D climbs and descents.
+`?layout=test` selects planar obstacles and an ore row at Z=1.
+`?world=32` expands the authored test region from 16×16 to 32×32.
+Browser fixtures can load the old planar room directly and add a corner patrol
+or trader when requested. `createAuthoredWorld` in `authored-terrain.js` is a
+legacy unit-test helper for general 3D climbs and descents.
 
 Terrain is stored per 16×16 chunk in a map keyed by chunk coordinates, which can
 be negative ([ADR 0003](../decisions.md#seeded-terrain-0003)).
@@ -46,9 +43,9 @@ The world host creates generated terrain from the session seed in
 `src/shared/generation.js`: every chunk within one chunk of any player is
 created, at most two per 50 ms tick, nearest first, and an existing chunk,
 including the authored area, is never replaced. A chunk has stone support, an XY
-cave field on Z=1, and air above. The smooth noise field uses global tile
+cave field, and air above. The default recipe places the cave field at Z=4. The smooth noise field uses global tile
 coordinates (`isCaveTile`), so caves continue across chunk borders. Ore clusters
-take horizontal random walks through stone on Z=1. All seven ores remain
+take horizontal random walks through stone at the cave elevation. All seven ores remain
 available: coal and iron are common, followed by redstone, lapis and gold, with
 diamond and emerald rare. Attempts per chunk are 3 coal, 2 iron, 1 redstone, 0.7
 lapis, 0.6 gold, 0.25 diamond and 0.12 emerald. Fractional attempts use seeded

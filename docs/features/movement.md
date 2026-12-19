@@ -2,10 +2,15 @@
 
 Players and the corner NPC use continuous x/y centers and half-tile square
 footprints. They stop between tiles, slide along flat walls, and block one
-another when footprints overlap. Playable worlds set `world.planeZ=1`.
-Continuous movement, NPC movement and legacy tile move intents remain on that
-plane. Walls refuse climbing and unsupported ground refuses descending. The host
-and local prediction call the same shared movement rules.
+another when footprints overlap. In the default world, player movement stays
+on the current level until it crosses an oriented stair edge. Ascending at the
+edge uses 70% of the regular speed. Descending keeps the regular speed. A
+dwarf reserves both ends until the crossing finishes. See the
+[tutorial stairwell](tutorial-dungeon.md#stair-exit).
+
+Planar test recipes set `world.planeZ=1` and keep all movement on that plane.
+Ordinary walls and floor edges never change the player's level. The host and
+local prediction call the same shared movement rules.
 
 Explicit low-level fixtures without `planeZ` retain one-level climbs and
 descents, with reserved origin and landing footprints and elevation
@@ -19,9 +24,9 @@ control to lock or unlock sprint. ZL still toggles this lock on a gamepad.
 The reserve drains only while sprinting and making progress. It replenishes
 while walking or standing still, including while sprint is locked.
 
-The stamina square appears above and to the left of the local dwarf. It shrinks
-from four sprite pixels wide in dark green while stamina drains. It fills in
-orange during normal recovery and in red after exhaustion locks sprint.
+The rotating stamina square appears above and to the left of the local dwarf.
+Its animation follows the remaining reserve. It drains in dark green, fills in
+orange during normal recovery, and fills in red after exhaustion locks sprint.
 The square draws at 25% opacity above entity sprites.
 The square disappears when stamina is full. The sprint button is above the
 equipped item. Its arrows turn green when sprint is on, and a padlock shows
@@ -45,8 +50,7 @@ eight-direction octant. Blocked movement still turns the entity. Neutral input
 preserves facing. Horizontal input continues to update `facingLeft` for sprite
 flipping. A malformed off-plane entity cannot move until its state is corrected.
 
-In a planar world, targeting defaults to the adjacent tile in retained facing.
-An explicit aim can override that direction. Targets and reach must remain at
-Z=1, including while a player is stationary. The existing diagonal reach rule
+In the default world and planar test worlds, targeting defaults to the adjacent tile in retained facing.
+An explicit aim can override that direction. Targets and reach stay on the player's current level. The existing diagonal reach rule
 still requires at least one open side, so actions cannot pass through a closed
 corner. Legacy fixtures without `planeZ` retain their previous 3D target rules.

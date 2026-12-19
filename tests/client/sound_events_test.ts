@@ -35,6 +35,7 @@ function setup() {
       x: number;
       y: number;
       z: number;
+      paused?: true;
       progress: number;
     }[],
   };
@@ -176,11 +177,11 @@ test("cancelled mining makes no break, and another's mining is not ours", () => 
   assertEquals(played.map((call) => call.tags[1]), ["hit"]);
 });
 
-test("mining cancelled late, with the tile still solid, makes no break", () => {
+test("paused mining cracks make no hits or break sounds", () => {
   const { sounds, played, scene } = setup();
   scene.mining = [{ id: "me", x: 6, y: 5, z: 1, progress: 0.95 }];
   sounds.frame(1000, 0);
-  scene.mining = [];
+  scene.mining = [{ id: "me", x: 6, y: 5, z: 1, progress: 0.95, paused: true }];
   sounds.frame(1100, 0);
   sounds.frame(2500, 0);
   assertEquals(played.map((call) => call.tags[1]), ["hit"]);

@@ -51,7 +51,7 @@ const placeAt = (page: Page, x: number, y: number) =>
     });
   }, [x, y]);
 async function startHost(page: Page, query = "") {
-  await openWorld(page, `/?harness=1&layout=room${query}`);
+  await openWorld(page, `/?harness=1&layout=room${query}`, { trader: true });
   await ready(page);
 }
 /** Wait until the local player stands still on a tile center. */

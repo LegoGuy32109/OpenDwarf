@@ -2,6 +2,15 @@
 import { throwVisible } from "./render-items.js";
 import { createTerrainParticles } from "./terrain-particles.js";
 import { HEALTH_BAR_FRAMES, healthBarFrames } from "./health-bar.js";
+import {
+  loadTutorialInlays,
+  PROTECTED_BRICK_TINT,
+  protectedBrickUv,
+  tutorialHitInlays,
+  tutorialInlays,
+  tutorialMasonry,
+} from "./tutorial-art.js";
+import { FLOOR_Z } from "../shared/single-plane.js";
 import { terrainBands } from "../shared/terrain-bands.js";
 
 import {
@@ -62,7 +71,15 @@ import {
   meshIsFresh,
 } from "./terrain-mesh.js";
 import { EDGE_COLOR, emitEdgeShadow, FOG_EDGE_COLOR } from "./terrain-edge.js";
-import { COBBLESTONE } from "../shared/materials.js";
+import {
+  COBBLESTONE,
+  PROTECTED_BRICK,
+  STAIR_LANDING,
+  STAIR_NORTH,
+  stairDirection,
+  TUTORIAL_FLOOR,
+  TUTORIAL_WALL,
+} from "../shared/materials.js";
 import { chunkKey } from "../shared/terrain.js";
 import {
   ceilingMask,
@@ -79,9 +96,8 @@ import { arrowAtlas, createArrowPaletteLoader } from "./arrow-palettes.js";
 
 const TILE = 64;
 const HEALTH_BAR_GAP = TILE / 16;
-const STAMINA_FRAMES = 37;
-// Aseprite frame 17 is a centered 4×4 square.
-const STAMINA_MAX_FRAME = 16;
+const STAMINA_FRAMES = 9;
+const STAMINA_RESERVE_STEPS = 16;
 const STAMINA_OFFSET = TILE * 8 / 16;
 /** @type {[number,number,number,number]} */
 const STAMINA_DRAIN = [26 / 255, 138 / 255, 66 / 255, 0.25];
@@ -244,7 +260,7 @@ function vertexAttributes(gl) {
 }
 
 /** @param {HTMLCanvasElement} canvas
- * @param {{onAsset?:(loaded:number,total:number)=>void,swingHandedness?:SwingHandedness}} [options]
+ * @param {{onAsset?:(loaded:number,total:number)=>void,swingHandedness?:SwingHandedness,tutorial?:import("./tutorial-art.js").TutorialInput}} [options]
  */
 export async function createRenderer(canvas, options = {}) {
   const worldImages = [
@@ -262,12 +278,13 @@ export async function createRenderer(canvas, options = {}) {
     "assets/ui/touch-guide.png",
     "assets/ui/touch-guide-square.png",
     "assets/ui/progress-square.png",
-    "assets/ui/progress-square-center.png",
+    "assets/ui/progress-square-rotate.png",
     "assets/fog-smoked-paper-dark-16.png",
     "assets/ui/health-bar.png",
   ];
   // The font, terrain shade data, and throw palette also report progress.
-  const totalAssets = worldImages.length + 3;
+  const inlays = options.tutorial ? tutorialInlays[options.tutorial] : [];
+  const totalAssets = worldImages.length + 3 + (options.tutorial ? 3 : 0);
   let assetCount = 0;
   /** @param {string} source */
   const asset = async (source) => {
@@ -367,7 +384,17 @@ export async function createRenderer(canvas, options = {}) {
     setArrowPalette("throw", "assets/ui/palettes/gold.json").then(() => {
       options.onAsset?.(++assetCount, totalAssets);
     }),
-  ]).then(([images, terrainData]) => {
+    options.tutorial
+      ? Promise.all([
+        asset("assets/tutorial/masonry.png"),
+        asset("assets/tutorial/stone-stairs.png"),
+        loadTutorialInlays().then((letters) => {
+          options.onAsset?.(++assetCount, totalAssets);
+          return letters;
+        }),
+      ])
+      : undefined,
+  ]).then(([images, terrainData, , tutorial]) => {
     const [
       floor,
       sprite,
@@ -383,7 +410,7 @@ export async function createRenderer(canvas, options = {}) {
       touchGuide,
       touchGuideSquare,
       progressSquare,
-      progressSquareCenter,
+      progressSquareRotate,
       fog,
       healthBar,
     ] = images;
@@ -398,7 +425,7 @@ export async function createRenderer(canvas, options = {}) {
     textures.touchGuide = texture(gl, touchGuide);
     textures.touchGuideSquare = texture(gl, touchGuideSquare);
     textures.progressSquare = texture(gl, progressSquare);
-    textures.progressSquareCenter = texture(gl, progressSquareCenter);
+    textures.progressSquareRotate = texture(gl, progressSquareRotate);
     textures.edge = texture(gl, edge);
     textures.ceiling = texture(gl, ceiling);
     textures.ores = texture(gl, ores);
@@ -406,6 +433,12 @@ export async function createRenderer(canvas, options = {}) {
     textures.cracks = texture(gl, cracks);
     textures.fog = texture(gl, fog, gl.REPEAT);
     textures.healthBar = texture(gl, healthBar);
+    if (tutorial) {
+      textures.tutorialMasonry = texture(gl, tutorial[0]);
+      textures.stairs = texture(gl, tutorial[1]);
+      textures.tutorialInlays = texture(gl, tutorial[2].brass);
+      textures.tutorialHit = texture(gl, tutorial[2].white);
+    }
     loaded = true;
   });
   /** The join QR code, drawn by the UI layer. @type {WebGLTexture|null} */
@@ -909,11 +942,37 @@ export async function createRenderer(canvas, options = {}) {
       }
     }
     flush();
+    if (scene.world.floorStyle === "tutorial-world") {
+      for (
+        const [decals, atlas] of /** @type {const} */ ([
+          [inlays, textures.tutorialInlays],
+          [tutorialHitInlays, textures.tutorialHit],
+        ])
+      ) {
+        for (const { x, y, uv } of decals) {
+          if (x < left || x > right || y < top || y > bottom) continue;
+          const tile = surface(x, y);
+          if (tile?.z !== FLOOR_Z || tile.material !== TUTORIAL_FLOOR) continue;
+          quad(
+            atlas,
+            false,
+            x * TILE,
+            y * TILE,
+            TILE,
+            TILE,
+            uv,
+            surfaceColor(tile, scene.viewZ === FLOOR_Z + 1),
+          );
+        }
+      }
+    }
+    flush();
     if (scene.world.planeZ !== undefined) return;
     for (let y = top; y <= bottom; y++) {
       for (let x = left; x <= right; x++) drawBandsTile(surface, x, y);
     }
     flush();
+    if (scene.world.floorStyle === "tutorial-world") return;
     for (let y = top; y <= bottom; y++) {
       for (let x = left; x <= right; x++) drawCeilingTile(scene, surface, x, y);
     }
@@ -925,16 +984,52 @@ export async function createRenderer(canvas, options = {}) {
     if (!tile) return;
     drawnTiles++;
     const planar = scene.world.planeZ !== undefined;
-    const usesTerrain = planar || tile.material === COBBLESTONE;
+    const tutorial = scene.world.floorStyle === "tutorial-world";
+    const { material } = tile;
+    const tread = stairDirection(material);
+    const squareStone = material === STAIR_LANDING && !tile.authoredFloor;
+    const brick = material === PROTECTED_BRICK;
+    const masonry = brick || material === TUTORIAL_WALL ||
+      material === TUTORIAL_FLOOR ||
+      squareStone;
+    const usesTerrain = planar || tutorial || material === COBBLESTONE;
+    let tint = surfaceColor(tile, planar, x, y);
+    if (
+      tutorial && !brick && (tile.depth === 1 || (tread && tile.depth === 0))
+    ) {
+      tint = surfaceColor({ ...tile, z: FLOOR_Z }, true);
+    }
+    if (brick) {
+      tint = [
+        tint[0] * PROTECTED_BRICK_TINT[0],
+        tint[1] * PROTECTED_BRICK_TINT[1],
+        tint[2] * PROTECTED_BRICK_TINT[2],
+        tint[3],
+      ];
+    }
     quad(
-      usesTerrain ? textures.terrain : textures.floor,
+      tread
+        ? textures.stairs
+        : masonry
+        ? textures.tutorialMasonry
+        : usesTerrain
+        ? textures.terrain
+        : textures.floor,
       false,
       x * TILE,
       y * TILE,
       TILE,
       TILE,
-      usesTerrain ? terrainUv(tile, x, y) : FLOOR_UV,
-      surfaceColor(tile, planar, x, y),
+      tread
+        ? [(material - STAIR_NORTH) / 4, 0, 1 / 4, 1]
+        : brick || squareStone
+        ? protectedBrickUv
+        : masonry
+        ? tutorialMasonry(x, y, material !== TUTORIAL_WALL)
+        : usesTerrain
+        ? terrainUv(tile, x, y)
+        : FLOOR_UV,
+      tint,
     );
   }
 
@@ -1061,7 +1156,9 @@ export async function createRenderer(canvas, options = {}) {
   /** @param {Frame} frame */
   function drawTerrain(frame) {
     const { scene, left, top, right, bottom } = frame;
-    if (scene.viewMode === "master") {
+    if (
+      scene.viewMode === "master" && scene.world.floorStyle !== "tutorial-world"
+    ) {
       drawMeshes(scene, left, top, right, bottom);
       return;
     }
@@ -1084,14 +1181,23 @@ export async function createRenderer(canvas, options = {}) {
   /** @param {Frame} frame */
   function drawMining(frame) {
     const { scene } = frame;
-    for (const entry of scene.mining ?? []) {
+    if (!scene.mining?.length) return;
+    /** @type {Map<string, NonNullable<Scene["mining"]>[number]>} */
+    const crackedTiles = new Map();
+    for (const entry of scene.mining) {
       if (entry.z !== scene.viewZ) continue;
+      const key = `${entry.x},${entry.y},${entry.z}`;
+      if ((crackedTiles.get(key)?.progress ?? -1) < entry.progress) {
+        crackedTiles.set(key, entry);
+      }
+    }
+    for (const entry of crackedTiles.values()) {
       const px = entry.x * TILE;
       const py = entry.y * TILE;
       // Excalibur's destroy stages, one per tenth of the mining time.
       const frame = decalFrame(entry.progress);
       const flip = seedFromText(
-        `${entry.id}:${entry.x},${entry.y},${entry.z}:${entry.startTick ?? 0}`,
+        `${entry.x},${entry.y},${entry.z}`,
       ) >>> 16;
       const flipX = flip & 1;
       const flipY = (flip >> 1) & 1;
@@ -1112,7 +1218,11 @@ export async function createRenderer(canvas, options = {}) {
   ) {
     const enabled = scene.terrainParticles ?? !reducedMotion?.matches;
     const runners = [];
-    if (enabled && scene.world.planeZ !== undefined) {
+    if (
+      enabled &&
+      (scene.world.planeZ !== undefined ||
+        scene.world.floorStyle === "tutorial-world")
+    ) {
       for (const { player, pos, opacity } of players) {
         if (
           !player.sprinting || player.health === 0 || pos.z !== scene.viewZ ||
@@ -1137,12 +1247,19 @@ export async function createRenderer(canvas, options = {}) {
     );
     if (!chips.length) return;
     for (const pass of /** @type {const} */ (["rock", "ore"])) {
-      const texture = pass === "rock" ? textures.terrain : textures.ores;
       for (const chip of chips) {
         const { x, y, size, opacity, shade } = chip;
         const uv = chip[pass];
         if (!uv || x < left || x > right || y < top || y > bottom) continue;
         const edge = size * TILE;
+        const texture = pass === "ore"
+          ? textures.ores
+          : chip.brick
+          ? textures.tutorialMasonry
+          : textures.terrain;
+        const tint = chip.brick
+          ? PROTECTED_BRICK_TINT.map((channel) => channel * shade)
+          : [shade, shade, shade];
         quad(
           texture,
           false,
@@ -1151,7 +1268,7 @@ export async function createRenderer(canvas, options = {}) {
           edge,
           edge,
           uv,
-          [shade, shade, shade, opacity],
+          [tint[0], tint[1], tint[2], opacity],
         );
         if (pass === "rock") {
           if (chip.sprint) drawnSprintChips++;
@@ -1465,13 +1582,13 @@ export async function createRenderer(canvas, options = {}) {
     const { reserve, draining, locked } = stamina;
     const index = Math.max(
       locked ? 1 : 0,
-      Math.round(reserve * STAMINA_MAX_FRAME),
+      Math.ceil(Math.round(reserve * STAMINA_RESERVE_STEPS) / 2),
     );
     if (index === 0) return;
     const x = (local.pos.x + scene.renderOffset.x) * TILE - STAMINA_OFFSET;
     const y = (local.pos.y + scene.renderOffset.y) * TILE - STAMINA_OFFSET;
     quad(
-      textures.progressSquareCenter,
+      textures.progressSquareRotate,
       false,
       snap(x, cameraX, width),
       snap(y, cameraY, height),

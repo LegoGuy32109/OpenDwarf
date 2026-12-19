@@ -13,6 +13,7 @@ the experience the project is working toward.
 | A social interaction                   | [Local speech and hearing](features/chat.md), [NPC conversations](features/npc-conversations.md), or [trade](features/inventory-and-shop.md#shop)                                                                                                              |
 | A UI element                           | [Menu navigation](features/controls-and-ui.md#menu-navigation), [aim indicators](features/cursor.md), [hotbar](features/hotbar-and-melee.md), or [portrait controls](features/portrait-presentation.md)                                                        |
 | A guarantee shared by several features | [Engine behavior](engine-behavior.md) for world ownership, time and reproducibility; [vocabulary](../CONTEXT.md) for shared terms                                                                                                                              |
+| A place to practice                    | [Tutorial dungeon](features/tutorial-dungeon.md)                                                                                                                                                                                                               |
 | Another feature                        | [Full feature index](../README.md#documentation)                                                                                                                                                                                                               |
 
 ## Where a change belongs

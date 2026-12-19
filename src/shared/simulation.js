@@ -5,6 +5,13 @@ import { createCaveEncounters } from "./cave-encounters.js";
 import { createCaveBats } from "./cave-bats.js";
 import { createEncounterAI } from "./encounter-ai.js";
 import { ENCOUNTER_ROOMS } from "./encounter-rooms.js";
+import { UPPER_ROOM_Z } from "./single-plane.js";
+import {
+  enteredUpperRoom,
+  openTutorialGate,
+  TUTORIAL_DUMMY_ID,
+  UPPER_CHECKPOINT,
+} from "./tutorial-dungeon.js";
 import { buildWorld } from "./world-builder.js";
 import {
   addPlayer,
@@ -26,7 +33,13 @@ import { cancelMining, holdMining, startMining, stepMining } from "./mining.js";
 import { startThrow, stepThrows } from "./throws.js";
 import { placeStone } from "./placing.js";
 import { decodeControl } from "./control-wire.js";
-import { collectOverlappingDrops, pickUp, pickupLine } from "./items.js";
+import {
+  collectOverlappingDrops,
+  inventoryOf,
+  pickUp,
+  pickupLine,
+  STONE_SWORD,
+} from "./items.js";
 import { setHeldItem } from "./held-item.js";
 import { createConversations } from "./npc-conversation.js";
 import {
@@ -148,18 +161,20 @@ export function createSimulation(definition, options = {}) {
   const built = buildWorld(definition);
   const { world } = built;
   definition = built.definition;
-  const combat = options.combat === true && world.planeZ !== undefined;
+  const tutorial = world.floorStyle === "tutorial-world";
+  const playable = world.planeZ !== undefined || tutorial;
+  const combat = (options.combat === true || tutorial) && playable;
   const combatAudio = options.combatAudio === true;
   const encounterCombat = combat && options.encounters === true;
-  const caveMobs =
-    combat && options.caveMobs && world.floorStyle === "spawn-room"
-      ? createCaveEncounters(world, options.random)
-      : null;
+  const caveMobs = combat && options.caveMobs &&
+      (world.floorStyle === "spawn-room" || tutorial)
+    ? createCaveEncounters(world, options.random)
+    : null;
   const caveBats = caveMobs ? createCaveBats(world, options.random) : null;
   /** @type {Array<(contactHits:import('./world.js').Player[])=>boolean>} */
   const encounters = [];
-  if (combat && !caveMobs) {
-    const roomWorld = world.floorStyle === "spawn-room";
+  if (combat && !caveMobs && (!tutorial || encounterCombat)) {
+    const roomWorld = world.floorStyle === "spawn-room" || tutorial;
     const species = encounterCombat && roomWorld
       ? /** @type {const} */ (["zombie", "skeleton", "spider"])
       : /** @type {const} */ (["zombie", "skeleton"]);
@@ -170,7 +185,7 @@ export function createSimulation(definition, options = {}) {
       const home = {
         x: room?.x ?? (roomWorld ? 23 : 9) + offset,
         y: room?.y ?? (roomWorld ? 12 : 7),
-        z: world.planeZ ?? 1,
+        z: tutorial ? UPPER_ROOM_Z : world.planeZ ?? 1,
       };
       const id = `monster-${monster}`;
       const spawn = () => {
@@ -223,6 +238,8 @@ export function createSimulation(definition, options = {}) {
   const conversations = createConversations(world, options.random);
   /** @type {Map<string,{direction:{x:number,y:number},stamina:ReturnType<typeof createStamina>,visibility:ReturnType<typeof createVisibility>,master:boolean,sequence:number}>} */
   const actors = new Map();
+  /** @type {WeakSet<import("./world.js").Player>} */
+  const checkpoints = new WeakSet();
   /** @type {(()=>void)[]} */
   const npcs = [];
   /** @type {(()=>void)[]} */
@@ -306,7 +323,7 @@ export function createSimulation(definition, options = {}) {
       return { ok: true };
     },
     "mine": (id, _message, tile) => {
-      return world.planeZ === undefined
+      return !playable
         ? startMining(world, id, tile, sees(id))
         : { ok: false, reason: "use mine-hold" };
     },
@@ -318,7 +335,7 @@ export function createSimulation(definition, options = {}) {
     },
     "place": (id, _message, tile) => placeStone(world, id, tile, sees(id)),
     "hold": (id, message) => {
-      return combat
+      return world.players[id].hotbar
         ? equipFromBag(world, world.players[id], String(message.kind))
         : setHeldItem(world, id, String(message.kind));
     },
@@ -395,6 +412,12 @@ export function createSimulation(definition, options = {}) {
       ) && !decodeControl(message)
     ) return { ok: false, reason: "invalid action" };
     if (
+      !combat && typeof message.type === "string" &&
+      message.type.startsWith("sword-")
+    ) {
+      return { ok: false, reason: "combat unavailable" };
+    }
+    if (
       player.hotbar?.pending &&
       ["mine", "mine-hold", "place", "throw", "sword-prepare", "sword-release"]
         .includes(
@@ -436,8 +459,10 @@ export function createSimulation(definition, options = {}) {
     join(id) {
       const p = enableLocomotion(addPlayer(world, id, built.spawn()));
       p.npc = false;
-      if (combat) startHotbar(p);
-      if (encounterCombat || caveMobs) p.health = ENCOUNTER_HEALTH;
+      if (tutorial) {
+        inventoryOf(p).push({ kind: STONE_SWORD, count: 1 });
+      } else if (combat) startHotbar(p);
+      if (encounterCombat || caveMobs || tutorial) p.health = ENCOUNTER_HEALTH;
       actor(id);
       return p;
     },
@@ -516,27 +541,44 @@ export function createSimulation(definition, options = {}) {
         /** @type {import('./world.js').Player[]} */
         const contactHits = [];
         let combatChanged = false;
+        const cavePlayers = tutorial
+          ? players.filter((player) => player.z === UPPER_ROOM_Z)
+          : players;
         if (combat) {
           for (const step of encounters) {
             if (step(contactHits)) combatChanged = true;
           }
-          if (caveMobs?.(players, contactHits)) combatChanged = true;
+          if (caveMobs?.(cavePlayers, contactHits)) combatChanged = true;
         }
         recordSteps(world, (id) => actors.get(id)?.stamina.sprint ?? false);
         for (const tick of afterSteps) tick();
         if (combat) {
           // Bats hear the movement from this tick, then move before melee impact.
-          if (caveBats?.(players)) combatChanged = true;
+          if (caveBats?.(cavePlayers)) combatChanged = true;
           if (stepMelee(world, combatAudio, contactHits)) combatChanged = true;
+          if (
+            tutorial &&
+            world.players[TUTORIAL_DUMMY_ID]?.hitTick === world.tick &&
+            openTutorialGate(world, TUTORIAL_DUMMY_ID)
+          ) {
+            combatChanged = true;
+          }
           for (const player of players) {
-            if (player.health !== 0) continue;
+            if (player.health !== 0) {
+              if (tutorial && enteredUpperRoom(player)) checkpoints.add(player);
+              continue;
+            }
             const deathTick = player.hitTick ?? world.tick;
             if (deathTick === world.tick) cancelMining(world, player.id);
             if (world.tick < deathTick + DEATH_FADE_TICKS) continue;
-            Object.assign(player, built.spawn(), {
-              health: ENCOUNTER_HEALTH,
-              move: null,
-            });
+            Object.assign(
+              player,
+              checkpoints.has(player) ? UPPER_CHECKPOINT : built.spawn(),
+              {
+                health: ENCOUNTER_HEALTH,
+                move: null,
+              },
+            );
             enableLocomotion(player);
             delete player.hitTick;
             delete player.healthBeforeHit;
@@ -549,11 +591,12 @@ export function createSimulation(definition, options = {}) {
           }
         }
         stepThrows(world);
-        if (world.planeZ !== undefined) {
+        if (playable) {
           for (const id of actors.keys()) {
             const player = world.players[id];
             if (
-              player?.z === world.planeZ && !player.npc && player.health !== 0
+              player && (tutorial || player.z === world.planeZ) &&
+              !player.npc && player.health !== 0
             ) {
               collectOverlappingDrops(world, player, options.onPickup);
             }

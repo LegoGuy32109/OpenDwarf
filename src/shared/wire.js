@@ -24,7 +24,7 @@ import { unpackVisibility } from "./visibility-wire.js";
 /** @typedef {Envelope & {type:"motion",tick:number,planeZ?:number,players:World['players'],acknowledgedSequence:number}} MotionPacket */
 /** @typedef {Envelope & {type:"chat",tick:number,chat:ChatRecord[]}} ChatPacket */
 
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 16;
 export const MAX_PACKET_BYTES = 256 * 1024;
 const MAX_ENTITIES = 1024;
 
@@ -298,8 +298,8 @@ function validWorldLimits(b) {
   return true;
 }
 
-/** @param {unknown} value */
-function validThrows(value) {
+/** @param {unknown} value @param {boolean} multiLevel */
+function validThrows(value, multiLevel) {
   if (!Array.isArray(value) || value.length > 4096) return false;
   const ids = new Set();
   return value.every((entry) => {
@@ -307,7 +307,8 @@ function validThrows(value) {
       !record(entry) || !identifier(entry.id) || ids.has(entry.id) ||
       !identifier(entry.owner) || !hasItemTag(entry.kind, "throwable") ||
       !tile(entry) ||
-      entry.z !== PLAY_Z ||
+      !Number.isInteger(entry.z) || Number(entry.z) < PLAY_Z ||
+      Number(entry.z) > WORLD_TOP || (!multiLevel && entry.z !== PLAY_Z) ||
       !finite(entry.dx, -1, 1) || !finite(entry.dy, -1, 1) ||
       Math.abs(Math.hypot(entry.dx, entry.dy) - 1) > 1e-9 ||
       (entry.dx !== 0 && entry.dy !== 0 &&
@@ -324,9 +325,13 @@ function worldMetadata(world) {
   if (world.planeZ !== undefined && world.planeZ !== PLAY_Z) return false;
   if (
     world.floorStyle !== undefined &&
-    (world.floorStyle !== "spawn-room" || world.planeZ !== PLAY_Z)
+    !(world.floorStyle === "spawn-room" && world.planeZ === PLAY_Z ||
+      world.floorStyle === "tutorial-world" && world.planeZ === undefined)
   ) return false;
-  if (world.throws !== undefined && !validThrows(world.throws)) return false;
+  if (
+    world.throws !== undefined &&
+    !validThrows(world.throws, world.floorStyle === "tutorial-world")
+  ) return false;
   if (world.limits !== undefined) {
     if (!validWorldLimits(world.limits)) return false;
   }

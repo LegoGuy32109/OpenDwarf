@@ -253,7 +253,9 @@ test("the thinking delay does not choose the reply text", () => {
 });
 
 test("a talk action runs through the simulation, and the host picks the reply", () => {
-  const sim = createSimulation(roomRecipe(), { random: () => 0 });
+  const sim = createSimulation(roomRecipe(undefined, { trader: true }), {
+    random: () => 0,
+  });
   const ulgar = sim.world.players["npc-ulgar"];
   const joined = sim.join("ada");
   joined.x = ulgar.x;
@@ -469,7 +471,9 @@ test("walking away does not cancel a confirmed sale or its reply", () => {
 });
 
 test("a sale talk action runs through the simulation and returns the seller's line", () => {
-  const sim = createSimulation(roomRecipe(), { random: () => 0 });
+  const sim = createSimulation(roomRecipe(undefined, { trader: true }), {
+    random: () => 0,
+  });
   const ulgar = sim.world.players["npc-ulgar"];
   const joined = sim.join("ada");
   joined.x = ulgar.x;

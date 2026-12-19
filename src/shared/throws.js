@@ -24,14 +24,15 @@ export function startThrow(world, id, dx, dy) {
     Math.abs(dy) > 1 || (!dx && !dy)
   ) return { ok: false, reason: "invalid direction" };
   if (
-    player.z !== PLAY_Z ||
+    (world.floorStyle !== "tutorial-world" && player.z !== PLAY_Z) ||
     (world.planeZ !== undefined && world.planeZ !== PLAY_Z)
   ) {
     return { ok: false, reason: "not on the play plane" };
   }
   if (
     !Number.isFinite(player.x) || !Number.isFinite(player.y) ||
-    readTile(world, centerTile(player.x), centerTile(player.y), PLAY_Z) !== OPEN
+    readTile(world, centerTile(player.x), centerTile(player.y), player.z) !==
+      OPEN
   ) {
     return { ok: false, reason: "invalid origin" };
   }
@@ -55,7 +56,7 @@ export function startThrow(world, id, dx, dy) {
     kind,
     x: player.x,
     y: player.y,
-    z: PLAY_Z,
+    z: player.z,
     dx: dx / length,
     dy: dy / length,
     remaining: THROW_RANGE,

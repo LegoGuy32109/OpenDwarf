@@ -301,7 +301,8 @@ function updateMovementMining(ctx) {
   const direction = inputDirection(ctx);
   if (
     !player || viewMode !== "entity" || chatOpen || openLevel(ctx) !== null ||
-    world.planeZ === undefined || attackLocked(ctx) || displayedSwitch(ctx) ||
+    (world.planeZ === undefined && world.floorStyle !== "tutorial-world") ||
+    attackLocked(ctx) || displayedSwitch(ctx) ||
     !actionCapabilities(heldDisplay(ctx)).mine ||
     (!direction.x && !direction.y)
   ) return cancelMovementMining(ctx);

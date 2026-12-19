@@ -157,7 +157,9 @@ test("the world buttons: ZR interacts, ZL sprints, A and B zoom, Y bags", async 
 });
 test("B backs out of the shop, and X replaces it with the menu", async ({ page }) => {
   await fakePad(page);
-  await openWorld(page, "/?harness=1&layout=room&gamepad-debug=1");
+  await openWorld(page, "/?harness=1&layout=room&gamepad-debug=1", {
+    trader: true,
+  });
   await ready(page);
   await page.locator("#world").click();
   await placeAt(page, 16, 13);

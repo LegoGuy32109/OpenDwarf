@@ -265,6 +265,55 @@ test("a player who leaves stops mining", () => {
   assertEquals(miningActions(world).size, 0);
 });
 
+test("paused cracks lose one stage every five seconds, including the first crack", () => {
+  const { world } = miner();
+  const tile = { x: 6, y: 5, z: 1 };
+  assert(startMining(world, "self", tile).ok);
+  advanceTicks(world, 6);
+  assert(cancelMining(world, "self"));
+  const stage = () => {
+    const [entry] = miningEntries(world);
+    if (!entry) return -1;
+    assert(entry.paused);
+    return decalFrame(entry.elapsedMs / entry.totalMs);
+  };
+  assertEquals(stage(), 3);
+  advanceTicks(world, 99);
+  stepMining(world);
+  assertEquals(stage(), 3);
+  advanceTicks(world);
+  stepMining(world);
+  assertEquals(stage(), 2);
+  advanceTicks(world, 200);
+  stepMining(world);
+  assertEquals(stage(), 0);
+  advanceTicks(world, 100);
+  stepMining(world);
+  assertEquals(stage(), -1);
+  assertEquals(readTile(world, tile.x, tile.y, tile.z), STONE);
+});
+
+test("another miner resumes tile damage after decay, and breaking clears it", () => {
+  const { world } = miner();
+  const tile = { x: 6, y: 5, z: 1 };
+  assert(startMining(world, "self", tile).ok);
+  advanceTicks(world, 9);
+  assert(cancelMining(world, "self"));
+  advanceTicks(world, 100);
+  addPlayer(world, "guest", { x: 6, y: 4, z: 1 });
+  assert(startMining(world, "guest", tile).ok);
+  assertEquals(
+    miningEntries(world).find((entry) => !entry.paused)?.elapsedMs,
+    350,
+  );
+  advanceTicks(world, 12);
+  assertEquals(stepMining(world), []);
+  advanceTicks(world);
+  assertEquals(stepMining(world).map((entry) => entry.playerId), ["guest"]);
+  assertEquals(miningEntries(world), []);
+  assertEquals(readTile(world, tile.x, tile.y, tile.z), OPEN);
+});
+
 test("entries report elapsed and total time and drive the decal frames", () => {
   const { world } = miner();
   startMining(world, "self", { x: 6, y: 5, z: 1 });
@@ -337,11 +386,14 @@ test("mining messages from the host are validated", () => {
     totalMs: 1000,
   };
   assertEquals(decodeMining({ type: "mining", entries: [entry] }), [entry]);
+  const paused = { ...entry, paused: true as const };
+  assertEquals(decodeMining({ type: "mining", entries: [paused] }), [paused]);
   assertEquals(decodeMining({ type: "mining", entries: [] }), []);
   for (
     const bad of [
       { type: "mining" },
       { type: "mining", entries: [{ ...entry, totalMs: 0 }] },
+      { type: "mining", entries: [{ ...entry, paused: "true" }] },
       { type: "mining", entries: [{ ...entry, startTick: -1 }] },
       { type: "mining", entries: [{ ...entry, id: "" }] },
       { type: "mining", entries: [{ ...entry, z: 9 }] },

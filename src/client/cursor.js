@@ -49,7 +49,7 @@ export function localCursor(scene) {
     ? scene.aim
     : facingOf(player);
   const mining = (scene.mining ?? []).find((entry) =>
-    entry.id === scene.localId && entry.z === scene.viewZ
+    !entry.paused && entry.id === scene.localId && entry.z === scene.viewZ
   );
   const tile = scene.tileAim ?? mining ??
     highlightedTile(player, aim ?? facingOf(player), scene.viewZ, scene.world);

@@ -108,11 +108,17 @@ export function miningDisplay(ctx, alpha) {
       y: entry.y,
       z: entry.z,
       startTick: entry.startTick,
-      progress: clamp((entry.elapsedMs + now - feed.at) / entry.totalMs, 0, 1),
+      paused: entry.paused,
+      progress: clamp(
+        (entry.elapsedMs + (entry.paused ? 0 : now - feed.at)) / entry.totalMs,
+        0,
+        1,
+      ),
     }));
   }
   return miningEntries(scene.world).filter((entry) =>
-    entry.id === scene.localId || scene.viewMode === "master" ||
+    (!entry.paused && entry.id === scene.localId) ||
+    scene.viewMode === "master" ||
     tileVisibility(scene.visibility, entry.x, entry.y, entry.z) === "visible"
   ).map((entry) => ({
     id: entry.id,
@@ -120,8 +126,9 @@ export function miningDisplay(ctx, alpha) {
     y: entry.y,
     z: entry.z,
     startTick: entry.startTick,
+    paused: entry.paused,
     progress: clamp(
-      (entry.elapsedMs + alpha * TICK_MS) / entry.totalMs,
+      (entry.elapsedMs + (entry.paused ? 0 : alpha * TICK_MS)) / entry.totalMs,
       0,
       1,
     ),

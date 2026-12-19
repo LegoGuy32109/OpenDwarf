@@ -24,6 +24,9 @@ export function pathReach(world, player, tile) {
     world.planeZ !== undefined &&
     (player.z !== world.planeZ || tile.z !== world.planeZ)
   ) return false;
+  if (world.floorStyle === "tutorial-world" && tile.z !== player.z) {
+    return false;
+  }
   const bounds = world.limits;
   if (
     bounds && !world.generateChunk &&

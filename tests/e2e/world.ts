@@ -53,7 +53,11 @@ export async function startWorld(
   await page.goto(url);
 }
 
-async function worldRecipe(params: URLSearchParams, npc: boolean) {
+async function worldRecipe(
+  params: URLSearchParams,
+  npc: boolean,
+  trader: boolean,
+) {
   const { authoredRecipe, roomRecipe } = await import(
     "../../src/shared/world-recipes.js"
   );
@@ -62,7 +66,7 @@ async function worldRecipe(params: URLSearchParams, npc: boolean) {
   );
   const seed = worldSeedFromParams(params);
   const definition = params.get("layout") === "room"
-    ? roomRecipe(seed, { npc, encounters: params.has("encounters") })
+    ? roomRecipe(seed, { npc, trader, encounters: params.has("encounters") })
     : authoredRecipe(params.get("world") === "32" ? 32 : 16, {
       npc: npc,
       generator: true,
@@ -80,14 +84,20 @@ async function worldRecipe(params: URLSearchParams, npc: boolean) {
 export async function openWorld(
   page: Page,
   url: string,
-  options: { npc?: boolean } & NonNullable<Parameters<Page["goto"]>[1]> = {},
+  options:
+    & { npc?: boolean; trader?: boolean }
+    & NonNullable<Parameters<Page["goto"]>[1]> = {},
 ) {
   const params = new URL(url, "http://127.0.0.1").searchParams;
   if (params.has("harness")) {
-    const definition = await worldRecipe(params, options.npc ?? false);
+    const definition = await worldRecipe(
+      params,
+      options.npc ?? false,
+      options.trader ?? false,
+    );
     await configureWorld(page, definition);
   }
-  const { npc: _npc, ...navigation } = options;
+  const { npc: _npc, trader: _trader, ...navigation } = options;
   return page.goto(url, navigation);
 }
 

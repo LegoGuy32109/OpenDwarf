@@ -3,8 +3,11 @@
 
 export const PLAY_Z = 1;
 export const FLOOR_Z = 0;
+export const UPPER_ROOM_Z = PLAY_Z + 3;
 /** The authored room floor alone uses fixed dark square paving. */
 export const SPAWN_FLOOR = { minX: 12, maxX: 20, minY: 12, maxY: 18 };
+// The tutorial flight lines up with the upper room's south doorway.
+export const UPPER_ROOM_FLOOR = { ...SPAWN_FLOOR, minX: 5, maxX: 13 };
 /** Keep the optional 2×2 patrol clear of the training dummy. */
 export const ROOM_PATROL_ORIGIN = {
   x: SPAWN_FLOOR.minX,

@@ -4,7 +4,7 @@ import { ready } from "./ui.ts";
 import { waitFrames, waitTicks } from "./time.ts";
 import { evidenceShot } from "./evidence.ts";
 
-test("spawn uses fixed dark paving and its two fixtures while natural caves use the stone palette", async ({ page }) => {
+test("spawn uses fixed dark paving and its training dummy while natural caves use the stone palette", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await openWorld(page, "/?harness=1&layout=room");
@@ -30,7 +30,7 @@ test("spawn uses fixed dark paving and its two fixtures while natural caves use 
     };
   });
   expect(spawn.frames).toEqual([4]);
-  expect(spawn.npcs).toEqual(["npc-ulgar", "training-dummy"]);
+  expect(spawn.npcs).toEqual(["training-dummy"]);
   await evidenceShot(page, "spawn-dark-paving");
   const floorClip = { x: 520, y: 300, width: 32, height: 32 };
   const dynamicRoom = await page.screenshot({ clip: floorClip });

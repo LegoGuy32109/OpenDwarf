@@ -47,7 +47,7 @@ const MOVE_TICKS = 10;
 /** @typedef {{text:string,until:number,start?:number,group?:number,part?:number,parts?:number,softHyphen?:boolean}} Bubble */
 /** @typedef {{id:string,name:string,x:number,y:number,z:number,facingLeft:boolean,facing?:import('./single-plane.js').Direction,move:Move|null,typing:boolean,message:string,messageUntil:number,messages?:Bubble[],messageSequence?:number,viewMotion?:ViewMotion,free?:boolean,sprinting?:boolean,size?:number,vx?:number,vy?:number,previousX?:number,previousY?:number,npc?:boolean,role?:EntityRole,held?:string,hotbar?:import('./hotbar.js').Hotbar,monster?:'zombie'|'skeleton'|'spider'|'bat',crouching?:boolean,spiderRecoveryUntil?:number,health?:number,healthBeforeHit?:number,hitTick?:number,attackHitTick?:number,critTick?:number,stunUntil?:number}} Player */
 /** @typedef {import('./terrain.js').ChunkData} ChunkData */
-/** @typedef {{tick:number,chunks:Map<string,ChunkData>,players:Record<string,Player>,generateChunk?:((cx:number,cy:number)=>ChunkData)|null,changes?:Map<string,import('./terrain.js').TileChange>,pinned?:Set<string>,edits?:Map<string,Map<number,number>>,limits?:WorldBounds,planeZ?:number,floorStyle?:'spawn-room',throws?:import('./single-plane.js').ThrownItem[]}} World */
+/** @typedef {{tick:number,chunks:Map<string,ChunkData>,players:Record<string,Player>,generateChunk?:((cx:number,cy:number)=>ChunkData)|null,changes?:Map<string,import('./terrain.js').TileChange>,pinned?:Set<string>,edits?:Map<string,Map<number,number>>,limits?:WorldBounds,planeZ?:number,floorStyle?:'spawn-room'|'tutorial-world',throws?:import('./single-plane.js').ThrownItem[]}} World */
 
 /**
  * A tile blocks movement and sight unless its material is open. Unknown
@@ -140,7 +140,9 @@ function resolveMove(world, origin, dx, dy) {
   if (!isSolid(world, x, y, z) && isSolid(world, x, y, z - 1)) {
     return { x, y, z };
   }
-  if (world.planeZ !== undefined) return null;
+  if (world.planeZ !== undefined || world.floorStyle === "tutorial-world") {
+    return null;
+  }
   if (
     isSolid(world, x, y, z) && !isSolid(world, x, y, z + 1) &&
     !isSolid(world, origin.x, origin.y, z + 1)
@@ -244,6 +246,12 @@ export function advanceTicks(world, count = 1) {
           player.x = move.target.x;
           player.y = move.target.y;
           player.z = move.target.z;
+          if (player.free) {
+            // Resume free interpolation from the completed step, including
+            // fast steps that reached 75% and 100% on the same tick.
+            player.previousX = move.target.x;
+            player.previousY = move.target.y;
+          }
           player.move = null;
         }
       }

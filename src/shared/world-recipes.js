@@ -1,6 +1,11 @@
 // @ts-check
 // Built-in recipes use the same declarative builder as custom worlds.
-import { PLAY_Z, ROOM_PATROL_ORIGIN, SPAWN_FLOOR } from "./single-plane.js";
+import {
+  PLAY_Z,
+  ROOM_PATROL_ORIGIN,
+  SPAWN_FLOOR,
+  UPPER_ROOM_FLOOR,
+} from "./single-plane.js";
 import { worldBuilder } from "./world-builder.js";
 import { isCaveTile, WORLD_SEED } from "./generation.js";
 import { ENCOUNTER_ROOMS } from "./encounter-rooms.js";
@@ -88,20 +93,22 @@ export function authoredRecipe(edge = 16, options = {}) {
   }
   return b.definition();
 }
-/** The spawn room's local terrain and session contributions. @param {number} [seed] @param {{npc?:boolean,encounters?:boolean}} [options] */
-export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
+/** The spawn room's local terrain and session contributions. @param {number} [seed] @param {{npc?:boolean,encounters?:boolean,trader?:boolean,tutorial?:boolean}} [options] */
+export function roomRecipe(seed = WORLD_SEED, options = {}) {
   const b = worldBuilder().planar().bounds(bounds(32)).seed(seed).generator(
     "caves",
   ).pin(
     0,
     0,
   ).pin(1, 0).pin(0, 1).pin(1, 1);
+  const floor = options.tutorial ? UPPER_ROOM_FLOOR : SPAWN_FLOOR;
+  const centerX = (floor.minX + floor.maxX) / 2;
   /** @type {Structure} */
   const room = {
     paints: [
       {
         bounds: {
-          minX: 10,
+          minX: floor.minX - 2,
           maxX: 27,
           minY: 10,
           maxY: 20,
@@ -112,20 +119,14 @@ export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
       },
       {
         bounds: {
-          ...SPAWN_FLOOR,
+          ...floor,
           minZ: PLAY_Z,
           maxZ: PLAY_Z,
         },
         material: OPEN,
       },
     ],
-    entities: [{
-      id: "npc-ulgar",
-      name: "Ulgar",
-      role: "trader",
-      at: { x: 16, y: 12, z: PLAY_Z },
-      behavior: { id: "still" },
-    }, {
+    entities: options.tutorial ? [] : [{
       id: "training-dummy",
       role: "training-dummy",
       at: { x: SPAWN_FLOOR.minX + 1, y: SPAWN_FLOOR.maxY - 1, z: PLAY_Z },
@@ -143,6 +144,15 @@ export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
       { x: 17, y: 14, z: PLAY_Z },
     ],
   };
+  if (options.trader) {
+    room.entities?.unshift({
+      id: "npc-ulgar",
+      name: "Ulgar",
+      role: "trader",
+      at: { x: 16, y: 12, z: PLAY_Z },
+      behavior: { id: "still" },
+    });
+  }
   if (options.npc) {
     room.entities?.push({
       id: "npc-corner",
@@ -161,9 +171,16 @@ export function roomRecipe(seed = WORLD_SEED, options = { npc: false }) {
     });
   }
   b.place(room, { x: 0, y: 0, z: 0 });
-  b.tile({ x: 16, y: 19, z: PLAY_Z }, OPEN);
+  b.tile({ x: centerX, y: floor.maxY + 1, z: PLAY_Z }, OPEN);
   b.fill(
-    { minX: 20, maxX: 27, minY: 12, maxY: 12, minZ: PLAY_Z, maxZ: PLAY_Z },
+    {
+      minX: floor.maxX,
+      maxX: 27,
+      minY: floor.minY,
+      maxY: floor.minY,
+      minZ: PLAY_Z,
+      maxZ: PLAY_Z,
+    },
     OPEN,
   );
   if (options.encounters) {

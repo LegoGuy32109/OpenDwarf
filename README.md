@@ -52,6 +52,7 @@ element. The feature index below also covers development and operations.
 
 ### World and actions
 
+- [Tutorial dungeon](docs/features/tutorial-dungeon.md)
 - [World and terrain](docs/features/world-and-terrain.md)
 - [World building](docs/features/world-building.md)
 - [Movement](docs/features/movement.md)

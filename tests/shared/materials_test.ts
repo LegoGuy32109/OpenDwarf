@@ -18,7 +18,16 @@ import {
   ORE_PALETTES,
   ORE_PATTERNS,
   ORE_STYLES,
+  PROTECTED_BRICK,
   REDSTONE,
+  STAIR_BACKING,
+  STAIR_EAST,
+  STAIR_LANDING,
+  STAIR_NORTH,
+  STAIR_SOUTH,
+  STAIR_WEST,
+  TUTORIAL_FLOOR,
+  TUTORIAL_WALL,
 } from "../../src/shared/materials.js";
 import {
   CHUNK_CELLS,
@@ -66,10 +75,19 @@ test("material ids are stable", () => {
       DIAMOND,
       EMERALD,
       COBBLESTONE,
+      TUTORIAL_WALL,
+      TUTORIAL_FLOOR,
+      PROTECTED_BRICK,
+      STAIR_NORTH,
+      STAIR_EAST,
+      STAIR_SOUTH,
+      STAIR_WEST,
+      STAIR_LANDING,
+      STAIR_BACKING,
     ],
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
   );
-  assertEquals(MAX_MATERIAL, COBBLESTONE);
+  assertEquals(MAX_MATERIAL, STAIR_BACKING);
   MATERIALS.forEach((info, id) => assertEquals(info.id, id));
 });
 

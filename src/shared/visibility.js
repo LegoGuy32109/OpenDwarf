@@ -4,13 +4,15 @@ import { isSolid } from "./world.js";
 import {
   chunkCoord,
   chunkIndex,
+  chunkVersion,
   getChunk,
-  hasChunk,
   localCoord,
   nearLoadedTerrain,
+  readTile,
   UNKNOWN,
   WORLD_TOP,
 } from "./terrain.js";
+import { stairDirection } from "./materials.js";
 import { centerTile } from "./locomotion.js";
 
 export const FOV_RADIUS = 12;
@@ -168,7 +170,12 @@ function loadedAround(world, position) {
       cx <= chunkCoord(minX + 2 * FOV_RADIUS + 1);
       cx++
     ) {
-      bits += hasChunk(world, cx, cy) ? "1" : "0";
+      const chunk = getChunk(world, cx, cy);
+      bits += world.floorStyle === "tutorial-world"
+        ? (chunk ? `:${chunkVersion(chunk)}` : ":-")
+        : chunk
+        ? "1"
+        : "0";
     }
   }
   return bits;
@@ -183,8 +190,9 @@ function directSight(world, position) {
   const direct = [];
   const minX = Math.floor(position.x) - FOV_RADIUS;
   const minY = Math.floor(position.y) - FOV_RADIUS;
-  const minZ = world.planeZ ?? -1;
-  const maxZ = world.planeZ ?? WORLD_TOP + 1;
+  const tutorial = world.floorStyle === "tutorial-world";
+  const minZ = world.planeZ ?? (tutorial ? 1 : -1);
+  const maxZ = world.planeZ ?? (tutorial ? position.z : WORLD_TOP + 1);
   for (let z = minZ; z <= maxZ; z++) {
     for (let y = minY; y <= minY + 2 * FOV_RADIUS + 1; y++) {
       for (let x = minX; x <= minX + 2 * FOV_RADIUS + 1; x++) {
@@ -224,6 +232,15 @@ function visibleWithinRadius(world, position) {
       next.add(key);
     }
     if (z <= position.z) next.add(tileKey(x, y, z - 1));
+    if (world.floorStyle === "tutorial-world" && z === position.z) {
+      let floor = z - 1;
+      while (floor > 0 && !isSolid(world, x, y, floor)) floor--;
+      if (stairDirection(readTile(world, x, y, floor))) {
+        for (let level = floor; level < z; level++) {
+          next.add(tileKey(x, y, level));
+        }
+      }
+    }
   }
   if (world.planeZ !== undefined) {
     // Supporting floors inherit sight from both visible centers and wall edges.
@@ -233,7 +250,7 @@ function visibleWithinRadius(world, position) {
   // A reachable diagonal stays visible when its wall becomes air. Add these
   // cells after the wall pass so they do not reveal anything farther around it.
   const { x, y, z } = position;
-  if (z === world.planeZ) {
+  if (z === world.planeZ || world.floorStyle === "tutorial-world") {
     for (const [dx, dy] of DIAGONAL_NEIGHBORS) {
       if (isSolid(world, x + dx, y, z) && isSolid(world, x, y + dy, z)) {
         continue;
@@ -285,13 +302,21 @@ export function tileVisibility(state, x, y, z, world) {
 /** Fade other entities through the overlap interval of their occupied tiles. */
 /** @param {Player} player @param {number} tick @param {(x:number,y:number,z:number)=>boolean} visible @param {{x:number,y:number,z:number}} [position] */
 export function entityOpacity(player, tick, visible, position = player) {
-  if (player.free) {
+  const move = player.move;
+  if (player.free && (!move || move.origin.z === move.target.z)) {
     return boundaryOpacity({ ...position, z: player.z }, visible);
   }
-  const move = player.move;
   if (!move) return visible(player.x, player.y, player.z) ? 1 : 0;
-  const originSeen = visible(move.origin.x, move.origin.y, move.origin.z);
-  const targetSeen = visible(move.target.x, move.target.y, move.target.z);
+  const originSeen = visible(
+    centerTile(move.origin.x),
+    centerTile(move.origin.y),
+    move.origin.z,
+  );
+  const targetSeen = visible(
+    centerTile(move.target.x),
+    centerTile(move.target.y),
+    move.target.z,
+  );
   if (originSeen === targetSeen) return originSeen ? 1 : 0;
   const progress = (tick - move.startTick) / move.durationTicks;
   const blend = Math.max(0, Math.min(1, (progress - 0.25) / 0.5));

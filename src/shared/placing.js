@@ -2,7 +2,7 @@
 
 import { droppedAt, inventoryOf, STONE_ITEM, takeStack } from "./items.js";
 import { centerTile, PLAYER_SIZE } from "./locomotion.js";
-import { COBBLESTONE } from "./materials.js";
+import { COBBLESTONE, STAIR_LANDING, stairDirection } from "./materials.js";
 import { heldItem } from "./mining.js";
 import { inReach } from "./reach.js";
 import { recordSound } from "./sound.js";
@@ -56,6 +56,15 @@ export function placeRefusal(world, player, tile, sees = () => true) {
     tile.y === centerTile(player.y)
   ) return IN_THE_WAY;
   if (!inReach(world, player, tile, sees)) return "out of reach";
+  if (world.floorStyle === "tutorial-world") {
+    // An open shaft above a tread also stays free of placed blocks.
+    let z = tile.z - 1;
+    let support = readTile(world, tile.x, tile.y, z);
+    while (z > 0 && support === OPEN) {
+      support = readTile(world, tile.x, tile.y, --z);
+    }
+    if (support === STAIR_LANDING || stairDirection(support)) return IN_THE_WAY;
+  }
   if (readTile(world, tile.x, tile.y, tile.z) !== OPEN) {
     return "tile is not open";
   }

@@ -47,7 +47,9 @@ const selectedLabel = (page: Page, id: string) =>
     id,
   );
 async function startHost(page: Page, query = "") {
-  await openWorld(page, `/?harness=1${query}`);
+  await openWorld(page, `/?harness=1${query}`, {
+    trader: query.includes("layout=room"),
+  });
   await ready(page);
 }
 /** Walk one tile west with S and wait for the walk to settle. */

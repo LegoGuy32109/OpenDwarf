@@ -9,8 +9,10 @@ import { addStack, dropItem, inventoryOf } from "./items.js";
 import { setHeldItem } from "./held-item.js";
 import { createChunkGenerator } from "./generation.js";
 import {
+  CHUNK_EDGE,
   chunkCoord,
   chunkIndex,
+  chunkOreStyles,
   copyChunkData,
   createChunkData,
   localCoord,
@@ -26,12 +28,30 @@ import {
 /** @typedef {{id:string,params?:Record<string,unknown>}} Component */
 /** @typedef {{id:string,at:Tile,name?:string,role?:import('./world.js').EntityRole,behavior?:Component,inventory?:import('./items.js').Stack[],held?:string,free?:boolean}} EntityDefinition */
 /** @typedef {{bounds:Box,material:number}} Paint */
-/** @typedef {{version:1,planeZ?:number,floorStyle?:'spawn-room',seed:number,base:number,bounds:Box,generator:Component|null,paints:Paint[],entities:EntityDefinition[],spawns:Tile[],drops:{at:Tile,kind:string,count:number}[],pinned:{cx:number,cy:number}[],unloadGraceTicks:number}} WorldDefinition */
+/** @typedef {{version:1,planeZ?:number,floorStyle?:'spawn-room'|'tutorial-world',seed:number,base:number,bounds:Box,generator:Component|null,paints:Paint[],entities:EntityDefinition[],spawns:Tile[],drops:{at:Tile,kind:string,count:number}[],pinned:{cx:number,cy:number}[],unloadGraceTicks:number}} WorldDefinition */
 /** @typedef {{paints?:Paint[],entities?:EntityDefinition[],spawns?:Tile[]}} Structure */
 /** @typedef {(seed:number,params:Record<string,unknown>) => (cx:number,cy:number)=>Uint8Array} GeneratorFactory */
 /** @type {Map<string,GeneratorFactory>} */
 const generators = new Map();
-generators.set("caves", (seed) => createChunkGenerator(seed));
+generators.set("caves", (seed, params) => {
+  const generate = createChunkGenerator(seed);
+  const offset = Number(params.zOffset ?? 0);
+  if (!Number.isInteger(offset) || offset < 0 || PLAY_Z + offset >= WORLD_TOP) {
+    throw new RangeError("Invalid cave elevation");
+  }
+  if (!offset) return generate;
+  return (cx, cy) => {
+    const data = generate(cx, cy);
+    const planeCells = CHUNK_EDGE ** 2;
+    const raised = createChunkData();
+    const styles = chunkOreStyles(data);
+    for (let i = 0; i < (PLAY_Z + 1) * planeCells; i++) {
+      setChunkCell(raised, offset * planeCells + i, data[i], styles?.[i]);
+    }
+    raised.fill(OPEN, (PLAY_Z + offset + 1) * planeCells);
+    return raised;
+  };
+});
 generators.set(
   "solid",
   (_seed, params) => () => createChunkData(Number(params.material ?? STONE)),
@@ -132,7 +152,9 @@ function validateWorldDefinition(definition) {
   }
   if (
     definition.floorStyle !== undefined &&
-    (definition.floorStyle !== "spawn-room" || definition.planeZ !== PLAY_Z)
+    !(definition.floorStyle === "spawn-room" && definition.planeZ === PLAY_Z ||
+      definition.floorStyle === "tutorial-world" &&
+        definition.planeZ === undefined)
   ) {
     throw new RangeError("Invalid authored floor style");
   }

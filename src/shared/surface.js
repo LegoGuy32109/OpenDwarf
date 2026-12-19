@@ -3,7 +3,13 @@
 import { isSolid, WORLD_EDGE, Z_LEVELS_BELOW } from "./world.js";
 import { tileVisibility } from "./visibility.js";
 import { centerTile } from "./locomotion.js";
-import { FLOOR_Z, PLAY_Z, SPAWN_FLOOR } from "./single-plane.js";
+import {
+  FLOOR_Z,
+  PLAY_Z,
+  SPAWN_FLOOR,
+  UPPER_ROOM_FLOOR,
+  UPPER_ROOM_Z,
+} from "./single-plane.js";
 import {
   chunkCoord,
   hasChunk,
@@ -19,6 +25,8 @@ import {
   ORE_FLIPS,
   ORE_FRAMES,
   ORE_STYLES,
+  STAIR_BACKING,
+  STAIR_LANDING,
 } from "./materials.js";
 
 /** @typedef {import('./visibility.js').Visibility} Visibility */
@@ -71,14 +79,35 @@ export function surfaceAt(world, x, y, viewZ, mode, visibility) {
         y >= SPAWN_FLOOR.minY && y <= SPAWN_FLOOR.maxY,
     };
   }
+  const tutorial = world.floorStyle === "tutorial-world";
   for (let depth = 0; depth <= Z_LEVELS_BELOW; depth++) {
     const z = viewZ - depth;
-    if (!isSolid(world, x, y, z)) continue;
+    if (z < 0 && tutorial) break;
+    if (!tutorial && !isSolid(world, x, y, z)) continue;
     const seen = mode === "master"
       ? "visible"
       : tileVisibility(visibility, x, y, z, world);
+    const memory = tutorial && seen === "remembered"
+      ? visibility.rememberedTerrain
+      : undefined;
+    const terrain = memory ?? world;
+    const material = readTile(terrain, x, y, z);
+    if (tutorial && material === OPEN) continue;
+    if (
+      tutorial &&
+      (seen === "unseen" || material === UNKNOWN || material === STAIR_BACKING)
+    ) return null;
     if (seen !== "unseen") {
-      return { z, depth, seen, material: readTile(world, x, y, z) };
+      return {
+        z,
+        depth,
+        seen,
+        material,
+        authoredFloor: tutorial && z === UPPER_ROOM_Z - 1 &&
+          (material === STAIR_LANDING ||
+            x >= UPPER_ROOM_FLOOR.minX && x <= UPPER_ROOM_FLOOR.maxX &&
+              y >= UPPER_ROOM_FLOOR.minY && y <= UPPER_ROOM_FLOOR.maxY),
+      };
     }
   }
   return null;
@@ -299,7 +328,7 @@ export function terrainFrame(x, y, _z) {
 export function terrainUv(tile, x, y) {
   const frame = tile.material === COBBLESTONE
     ? COBBLESTONE_FRAME
-    : tile.authoredFloor && tile.z === FLOOR_Z
+    : tile.authoredFloor
     ? SPAWN_FLOOR_FRAME
     : terrainFrame(x, y, tile.z);
   return [

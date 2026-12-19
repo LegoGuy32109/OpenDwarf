@@ -15,8 +15,26 @@ export const REDSTONE = 7;
 export const DIAMOND = 8;
 export const EMERALD = 9;
 export const COBBLESTONE = 10;
+export const TUTORIAL_WALL = 11;
+export const TUTORIAL_FLOOR = 12;
+export const PROTECTED_BRICK = 13;
+export const STAIR_NORTH = 14;
+export const STAIR_EAST = 15;
+export const STAIR_SOUTH = 16;
+export const STAIR_WEST = 17;
+export const STAIR_LANDING = 18;
+export const STAIR_BACKING = 19;
 /** The largest material id the wire accepts. */
-export const MAX_MATERIAL = COBBLESTONE;
+export const MAX_MATERIAL = STAIR_BACKING;
+
+/** @param {number} material */
+export function stairDirection(material) {
+  return STAIR_DIRECTIONS[material - STAIR_NORTH];
+}
+
+const STAIR_DIRECTIONS = /** @type {readonly (readonly [number,number])[]} */ (
+  [[0, -1], [1, 0], [0, 1], [-1, 0]]
+);
 
 /**
  * @typedef {{id:number,name:string,itemKind:string|null,oreFrame:number|null,miningSeconds:number|null}} MaterialInfo
@@ -97,6 +115,69 @@ export const MATERIALS = Object.freeze([
     itemKind: "stone",
     oreFrame: null,
     miningSeconds: 1,
+  },
+  {
+    id: TUTORIAL_WALL,
+    name: "stone brick",
+    itemKind: "stone",
+    oreFrame: null,
+    miningSeconds: 1,
+  },
+  {
+    id: TUTORIAL_FLOOR,
+    name: "stone paving",
+    itemKind: null,
+    oreFrame: null,
+    miningSeconds: null,
+  },
+  {
+    id: PROTECTED_BRICK,
+    name: "protected brick",
+    itemKind: null,
+    oreFrame: null,
+    miningSeconds: null,
+  },
+  {
+    id: STAIR_NORTH,
+    name: "north stair",
+    itemKind: null,
+    oreFrame: null,
+    miningSeconds: null,
+  },
+  {
+    id: STAIR_EAST,
+    name: "east stair",
+    itemKind: null,
+    oreFrame: null,
+    miningSeconds: null,
+  },
+  {
+    id: STAIR_SOUTH,
+    name: "south stair",
+    itemKind: null,
+    oreFrame: null,
+    miningSeconds: null,
+  },
+  {
+    id: STAIR_WEST,
+    name: "west stair",
+    itemKind: null,
+    oreFrame: null,
+    miningSeconds: null,
+  },
+  {
+    id: STAIR_LANDING,
+    name: "stair landing",
+    itemKind: null,
+    oreFrame: null,
+    miningSeconds: null,
+  },
+  {
+    id: STAIR_BACKING,
+    name: "stair backing",
+    itemKind: null,
+    oreFrame: null,
+    miningSeconds: null,
   },
 ]);
 

@@ -291,7 +291,9 @@ test.describe("phone", () => {
     await evidenceShot(page, "keyboard-sent");
   });
   test("evidence: the inventory and shop panels on a phone", async ({ page }) => {
-    await openWorld(page, "/?harness=1&layout=room&safe=47,0,34,0");
+    await openWorld(page, "/?harness=1&layout=room&safe=47,0,34,0", {
+      trader: true,
+    });
     await ready(page);
     await readWorld(page, (__world) => {
       const { scene } = __world;

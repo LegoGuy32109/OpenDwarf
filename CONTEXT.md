@@ -192,8 +192,18 @@ sprint.
 
 **Shopkeeper**: The trader who buys ore in the spawn room. See [Ulgar](entities/ulgar.md).
 
-**Spawn room**: The authored room in the spawn chunk where joining players first
-appear.
+**Upper room**: The authored room at the top of the tutorial stairwell. Its
+east tunnel leads to the generated caves.
+
+**Tutorial stairwell**: The protected passage in the combat room’s northwest
+corner that connects it to the upper room.
+
+**Tutorial gate**: The three purple blackstone bricks at the lower entrance
+to the tutorial stairwell.
+
+**Upper-room checkpoint**: The respawn destination a dwarf unlocks by entering
+the upper room from the tutorial stairwell. It lasts for that dwarf's current
+world session.
 
 **Generated terrain**: Terrain outside the authored area, made from the
 session's seed.
@@ -229,6 +239,9 @@ authority decides whether it becomes a move.
 
 **Timed move**: A move between whole tiles with a start tick and duration.
 Clients use it to draw continuous sprite movement.
+
+**Stair tile**: A raised tread that a dwarf can climb onto in the direction
+it points. The crossing connects neighboring elevations in both directions.
 
 **Elevation step**: A committed move between neighboring z levels while crossing
 a one-level terrain height change. It can go up or down. _Avoid_: Climb, when

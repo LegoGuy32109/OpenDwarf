@@ -130,7 +130,7 @@ export function createContext() {
     cancelAction: () => cancelPendingAction(ctx),
     /** Mining actions to draw, with progress from 0 to 1. */
     mining:
-      /** @type {{id:string,x:number,y:number,z:number,startTick?:number,progress:number}[]} */ ([]),
+      /** @type {NonNullable<import('./scene-types.js').Scene["mining"]>} */ ([]),
     /** Mining actions a guest was told about by the world host. */
     mineFeed:
       /** @type {import('./network-common.js').MineFeed|undefined} */ (undefined),

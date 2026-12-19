@@ -45,4 +45,4 @@ Give [Ulgar](../entities/ulgar.md) the same entity rules as other NPCs. A mercha
 
 ## Single-plane play 0011
 
-Play on one plane while retaining the existing chunk layers. Flat play supports portrait navigation and preserves the terrain streaming and edit machinery. See [world and terrain](features/world-and-terrain.md).
+Play on one plane while retaining the existing chunk layers. Flat play supports portrait navigation and preserves the terrain streaming and edit machinery. The [tutorial stairwell](features/tutorial-dungeon.md#stair-exit) adds an explicit exception for player movement between planes. See [world and terrain](features/world-and-terrain.md).

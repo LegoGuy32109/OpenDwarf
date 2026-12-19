@@ -185,10 +185,30 @@ test("guest mining expires without renewal and renewed holds finish on both peer
     async () =>
       await readWorld(
         guest,
-        (world) => (world.scene.mineFeed?.entries.length ?? -1) === 0,
+        (world) =>
+          world.scene.mineFeed?.entries.some((entry) =>
+            entry.x === 6 && entry.y === 5 && entry.paused
+          ) ?? false,
       ),
-    { message: "expired mining feed" },
+    { message: "an expired mining action leaves paused cracks" },
   );
+  const pausedElapsed = () =>
+    readWorld(
+      guest,
+      (world) =>
+        world.scene.mineFeed?.entries.find((entry) =>
+          entry.x === 6 && entry.y === 5 && entry.paused
+        )?.elapsedMs,
+    );
+  const initialCracks = (await pausedElapsed())!;
+  await waitFor(
+    guest,
+    async () => await pausedElapsed() === initialCracks - 100,
+    {
+      message: "the guest sees one stage of crack decay after five seconds",
+    },
+  );
+  await evidenceShot(guest, "mining-crack-stage-decay", false);
   for (let i = 0; i < 7; i++) {
     await readWorld(guest, (world, target) => world.send(target), target);
     await waitTicks(host, 4);

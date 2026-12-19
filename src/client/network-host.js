@@ -7,6 +7,7 @@ import { visibleThrows as flightView } from "./host-action-view.js";
 import { build } from "./build.js";
 import { createPeerItemFeed } from "./peer-item-feed.js";
 import { miningEntries } from "../shared/mining.js";
+import { MAX_MINING_ENTRIES } from "../shared/mining-wire.js";
 import { chunkCoord, drainTileChanges } from "../shared/terrain.js";
 import {
   createPendingReveal,
@@ -648,15 +649,17 @@ export function startHost(scene, session, sounds = {}) {
       peer?.close();
     }
 
-    /** Tell the peer which mining actions it can see, when that list changes. */
+    /** Send visible mining and crack stage changes. */
     function sendMining() {
       if (!joined || channel?.readyState !== "open") return;
       const entries = miningEntries(scene.world).filter((entry) =>
-        entry.id === playerId || mode === "master" ||
+        (!entry.paused && entry.id === playerId) || mode === "master" ||
         sight.visible.has(tileKey(entry.x, entry.y, entry.z))
-      );
+      ).slice(0, MAX_MINING_ENTRIES);
       const signature = entries.map((entry) =>
-        `${entry.id}:${entry.x},${entry.y},${entry.z}:${entry.startTick}`
+        `${entry.id}:${entry.x},${entry.y},${entry.z}:${
+          entry.paused ? `paused:${entry.elapsedMs}` : entry.startTick
+        }`
       ).join(";");
       if (signature === lastMining) return;
       lastMining = signature;

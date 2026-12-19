@@ -5,7 +5,14 @@ import { centerTile } from "./locomotion.js";
 import { materialInfo, materialSound } from "./materials.js";
 import { inReach } from "./reach.js";
 import { MINE_HIT_MS, recordSound } from "./sound.js";
-import { OPEN, readTile, WORLD_TOP, writeTile } from "./terrain.js";
+import {
+  chunkCoord,
+  hasChunk,
+  OPEN,
+  readTile,
+  WORLD_TOP,
+  writeTile,
+} from "./terrain.js";
 import { MINING_LEASE_TICKS } from "./single-plane.js";
 import { TICK_MS } from "./world.js";
 
@@ -23,6 +30,7 @@ import { TICK_MS } from "./world.js";
  * @property {number} material what the tile held when mining started
  * @property {string} held the item in hand when mining started
  * @property {number} startTick
+ * @property {number} [carriedCredit] progress in tenths of a tick
  * @property {number} durationTicks
  * @property {number} [leaseUntil]
  * @property {number} [hits] mining hit sounds recorded so far
@@ -53,6 +61,45 @@ export function miningTicks(material) {
 
 /** @type {WeakMap<World,Map<string,MiningAction>>} */
 const stores = new WeakMap();
+
+/** @typedef {Tile & {playerId:string,material:number,durationTicks:number,credit:number,nextDecay:number}} PausedMining */
+/** @type {WeakMap<World, Map<string, PausedMining>>} */
+const pausedStores = new WeakMap();
+
+/** @param {Tile} tile */
+const miningKey = ({ x, y, z }) => `${x},${y},${z}`;
+const CRACK_DECAY_TICKS = 5_000 / TICK_MS;
+
+/** @param {World} world @param {MiningAction} action */
+function miningCredit(world, action) {
+  const tick = Math.min(world.tick, action.leaseUntil ?? world.tick);
+  return (action.carriedCredit ?? 0) +
+    Math.max(0, tick - action.startTick) * DECAL_FRAMES;
+}
+
+/** Apply whole stages without losing the fraction within a stage.
+ * @param {World} world @param {Map<string, PausedMining>} store @param {string} key
+ */
+function updatePausedMining(world, store, key) {
+  const paused = store.get(key);
+  if (!paused) return undefined;
+  if (world.tick >= paused.nextDecay) {
+    const stages = 1 +
+      Math.floor((world.tick - paused.nextDecay) / CRACK_DECAY_TICKS);
+    paused.credit -= stages * paused.durationTicks;
+    paused.nextDecay += stages * CRACK_DECAY_TICKS;
+  }
+  const { x, y, z, material } = paused;
+  if (
+    paused.credit < 0 ||
+    (hasChunk(world, chunkCoord(x), chunkCoord(y)) &&
+      readTile(world, x, y, z) !== material)
+  ) {
+    store.delete(key);
+    return undefined;
+  }
+  return paused;
+}
 
 /** The host's active mining actions, one per entity. @param {World} world */
 export function miningActions(world) {
@@ -118,6 +165,11 @@ export function startMining(world, playerId, tile, sees = SEES_ALL) {
     current && current.x === tile.x && current.y === tile.y &&
     current.z === tile.z
   ) return { ok: true, action: current };
+  if (current) cancelMining(world, playerId);
+  const pausedStore = pausedStores.get(world);
+  const paused = pausedStore &&
+    updatePausedMining(world, pausedStore, miningKey(tile));
+  if (paused) paused.nextDecay = Infinity;
   /** @type {MiningAction} */
   const action = {
     playerId,
@@ -127,6 +179,7 @@ export function startMining(world, playerId, tile, sees = SEES_ALL) {
     material,
     held: heldItem(player),
     startTick: world.tick,
+    ...(paused?.credit ? { carriedCredit: paused.credit } : {}),
     durationTicks,
   };
   store.set(playerId, action);
@@ -135,7 +188,37 @@ export function startMining(world, playerId, tile, sees = SEES_ALL) {
 
 /** Cancel an entity's mining. Returns whether there was an action. @param {World} world @param {string} playerId */
 export function cancelMining(world, playerId) {
-  return miningActions(world).delete(playerId);
+  const actions = miningActions(world);
+  const action = actions.get(playerId);
+  if (!action) return false;
+  actions.delete(playerId);
+  const { x, y, z, material, durationTicks } = action;
+  if (readTile(world, x, y, z) !== material) return true;
+  let store = pausedStores.get(world);
+  const key = miningKey(action);
+  const previous = store && updatePausedMining(world, store, key);
+  const credit = Math.max(
+    previous?.credit ?? 0,
+    Math.min(miningCredit(world, action), durationTicks * DECAL_FRAMES - 1),
+  );
+  if (!store) {
+    store = new Map();
+    pausedStores.set(world, store);
+  }
+  const stillMining = [...actions.values()].some((other) =>
+    miningKey(other) === key
+  );
+  store.set(key, {
+    x,
+    y,
+    z,
+    playerId,
+    material,
+    durationTicks,
+    credit,
+    nextDecay: stillMining ? Infinity : world.tick + CRACK_DECAY_TICKS,
+  });
+  return true;
 }
 
 /**
@@ -171,6 +254,7 @@ export function miningCancelReason(world, action, sees = SEES_ALL) {
  * @param {World} world @param {MiningAction} action
  */
 export function completeMining(world, action) {
+  pausedStores.get(world)?.delete(miningKey(action));
   writeTile(world, action.x, action.y, action.z, OPEN);
   const tile = { x: action.x, y: action.y, z: action.z };
   const info = materialInfo(action.material);
@@ -197,8 +281,10 @@ export function stepMining(world, sightOf) {
   const finished = [];
   for (const [id, action] of [...store]) {
     if (miningCancelReason(world, action, sightOf?.(id))) {
-      store.delete(id);
-    } else if (world.tick - action.startTick >= action.durationTicks) {
+      cancelMining(world, id);
+    } else if (
+      miningCredit(world, action) >= action.durationTicks * DECAL_FRAMES
+    ) {
       store.delete(id);
       finished.push(completeMining(world, action));
     } else {
@@ -217,22 +303,43 @@ export function stepMining(world, sightOf) {
       }
     }
   }
+  const paused = pausedStores.get(world);
+  if (paused) {
+    for (const key of paused.keys()) updatePausedMining(world, paused, key);
+  }
   return finished;
 }
 
-/** @typedef {{id:string,x:number,y:number,z:number,startTick?:number,elapsedMs:number,totalMs:number}} MiningEntry */
+/** @typedef {{id:string,x:number,y:number,z:number,startTick?:number,paused?:true,elapsedMs:number,totalMs:number}} MiningEntry */
 
-/** Active actions as wire entries: how long each has run and how long it takes. @param {World} world @returns {MiningEntry[]} */
+/** Active progress and paused cracks as wire entries. @param {World} world @returns {MiningEntry[]} */
 export function miningEntries(world) {
-  return [...miningActions(world).values()].map((action) => ({
-    id: action.playerId,
-    x: action.x,
-    y: action.y,
-    z: action.z,
-    startTick: action.startTick,
-    elapsedMs: Math.max(0, world.tick - action.startTick) * TICK_MS,
-    totalMs: action.durationTicks * TICK_MS,
-  }));
+  const entries =
+    /** @type {MiningEntry[]} */ ([...miningActions(world).values()].map((
+      action,
+    ) => ({
+      id: action.playerId,
+      x: action.x,
+      y: action.y,
+      z: action.z,
+      startTick: action.startTick,
+      elapsedMs: miningCredit(world, action) * TICK_MS / DECAL_FRAMES,
+      totalMs: action.durationTicks * TICK_MS,
+    })));
+  for (const paused of pausedStores.get(world)?.values() ?? []) {
+    const { x, y, z, playerId, credit, durationTicks } = paused;
+    if (!hasChunk(world, chunkCoord(x), chunkCoord(y))) continue;
+    entries.push({
+      id: playerId,
+      x,
+      y,
+      z,
+      paused: true,
+      elapsedMs: credit * TICK_MS / DECAL_FRAMES,
+      totalMs: durationTicks * TICK_MS,
+    });
+  }
+  return entries;
 }
 
 /** Number of breaking decal frames. */
@@ -242,7 +349,7 @@ export const DECAL_FRAMES = 10;
 export function decalFrame(progress) {
   return Math.max(
     0,
-    Math.min(DECAL_FRAMES - 1, Math.floor(progress * DECAL_FRAMES)),
+    Math.min(DECAL_FRAMES - 1, Math.floor(progress * DECAL_FRAMES + 1e-9)),
   );
 }
 

@@ -70,7 +70,7 @@ test("keyboard stone taps place once and focus changes cancel aim", async ({ pag
 });
 
 test("the blocked placement square draws over an overlapping shopkeeper sprite", async ({ page }) => {
-  await openWorld(page, "/?harness=1&layout=room");
+  await openWorld(page, "/?harness=1&layout=room", { trader: true });
   await ready(page);
   await placePlayer(page, 15, 12, 1);
   await placePlayer(page, 16.45, 12.45, 1, "npc-ulgar");

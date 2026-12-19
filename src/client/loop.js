@@ -231,7 +231,10 @@ function localVisibility(ctx, local, rememberTerrain) {
           scene.world.tick + ctx.accumulator / TICK_MS,
         ),
       );
-      if (scene.world.planeZ !== undefined) {
+      if (
+        scene.world.planeZ !== undefined ||
+        scene.world.floorStyle === "tutorial-world"
+      ) {
         const memory = scene.visibility.rememberedTerrain ??= {
           chunks: new Map(),
         };

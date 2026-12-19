@@ -10,7 +10,8 @@
 
 import { addPlayer } from "../shared/world.js";
 import { enableLocomotion } from "../shared/locomotion.js";
-import { authoredRecipe, roomRecipe } from "../shared/world-recipes.js";
+import { authoredRecipe } from "../shared/world-recipes.js";
+import { tutorialDungeon } from "../shared/tutorial-dungeon.js";
 import { createSimulation } from "../shared/simulation.js";
 import { pickupLine } from "../shared/items.js";
 import { worldSeedFromParams } from "../shared/generation.js";
@@ -38,15 +39,15 @@ export async function startApp(startup = {}) {
   reportStartup("world");
   const ctx = createContext();
   const { scene, canvas } = ctx;
+  const params = new URL(location.href).searchParams;
   const mediaRandom =
     /** @type {{__musicRandom?:number}} */ (globalThis).__musicRandom;
   if (
-    new URL(location.href).searchParams.has("harness") &&
+    params.has("harness") &&
     typeof mediaRandom === "number"
   ) ctx.music.setRandom(() => mediaRandom);
   bindSafeArea(ctx);
   if (!ctx.isAdmin) {
-    const params = new URL(location.href).searchParams;
     const setup = startup.worldDefinition ??
       (params.has("harness")
         ? /** @type {{__worldDefinition?:import('../shared/world-builder.js').WorldDefinition}} */ (globalThis)
@@ -57,7 +58,7 @@ export async function startApp(startup = {}) {
     ctx.simulation = createSimulation(
       setup ??
         (scene.layout === "room"
-          ? roomRecipe(seed, { encounters })
+          ? tutorialDungeon(seed, { encounters })
           : authoredRecipe(params.get("world") === "32" ? 32 : 16, {
             npc: false,
             generator: true,
@@ -95,6 +96,7 @@ export async function startApp(startup = {}) {
       : "right-handed";
   const renderer = ctx.isSynthetic ? null : await createRenderer(canvas, {
     swingHandedness,
+    tutorial: ctx.touchQuery?.matches ? "touch" : "keyboard",
     onAsset: (loaded, total) =>
       reportStartup("graphics", `Textures ready: ${loaded}/${total}`),
   });
@@ -123,7 +125,7 @@ export async function startApp(startup = {}) {
     completeStartup();
   });
   exposeHarness(ctx, renderer);
-  if (new URL(location.href).searchParams.has("harness")) {
+  if (params.has("harness")) {
     bindTestDriver(createHarnessApi(ctx, renderer), {
       world: () => scene.world,
       isGuest: ctx.isAdmin,

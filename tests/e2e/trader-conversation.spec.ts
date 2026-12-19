@@ -63,7 +63,7 @@ async function askWhatYouBuy(page: Page) {
 }
 async function join(browser: import("@playwright/test").Browser) {
   const host = await browser.newPage();
-  await openWorld(host, "/?harness=1&layout=room");
+  await openWorld(host, "/?harness=1&layout=room", { trader: true });
   await ready(host);
   const session = await readWorld(host, (__world) => __world.scene.sessionId);
   const join = async () => {
@@ -153,7 +153,7 @@ test("walking out of range closes the menu, and the pending reply still arrives"
   }
 });
 test("a conversation with Ulgar shows both thought icons and a reply that names the player", async ({ page }) => {
-  await openWorld(page, "/?harness=1&layout=room");
+  await openWorld(page, "/?harness=1&layout=room", { trader: true });
   await ready(page);
   await say(page, "/nick Hana");
   await talkToUlgar(page, page, 16);

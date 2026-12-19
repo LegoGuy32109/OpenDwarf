@@ -1,6 +1,7 @@
 # Ulgar
 
-Ulgar buys ore in the spawn room. He stands in place, occupies his tile, and
+Ulgar is on hold and appears only in trader fixtures. In those fixtures, he buys
+ore from the north side of the spawn room. He stands in place, occupies his tile, and
 is safe from sword swings. From a neighboring tile a dwarf can ask what he
 buys or offer ore for coins. Browsing the choices is private. Once the player
 commits to a line, nearby listeners can hear the exchange. Ulgar answers one

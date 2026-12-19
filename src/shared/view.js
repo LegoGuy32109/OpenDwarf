@@ -127,15 +127,15 @@ function rememberVisibleTiles(
   }
 }
 
-/** @param {import('./world.js').Move} move @param {boolean} originSeen @param {boolean} targetSeen @param {number} progress @returns {boolean|null} */
-function boundaryDirection(move, originSeen, targetSeen, progress) {
+/** @param {boolean} originSeen @param {boolean} targetSeen @param {number} progress @returns {boolean|null} */
+function boundaryDirection(originSeen, targetSeen, progress) {
   if (
-    move.origin.z === move.target.z && originSeen && !targetSeen &&
+    originSeen && !targetSeen &&
     progress < 0.75
   ) {
     return false;
   } else if (
-    move.origin.z === move.target.z && targetSeen && !originSeen &&
+    targetSeen && !originSeen &&
     progress >= 0.25
   ) {
     return true;
@@ -145,14 +145,20 @@ function boundaryDirection(move, originSeen, targetSeen, progress) {
 
 /** @param {import('./world.js').Player} player @param {import('./world.js').Move} move @param {Visibility} sight @param {number} tick */
 function visibleMove(player, move, sight, tick) {
-  const originSeen = tileSeen(sight.visible, move.origin);
-  const targetSeen = tileSeen(sight.visible, move.target);
-  const startSeen = tileSeen(sight.visible, move.startPosition);
+  const seen = (/** @type {import("./world.js").Tile} */ at) =>
+    player.free
+      ? sight.visible.has(tileKey(centerTile(at.x), centerTile(at.y), at.z))
+      : tileSeen(sight.visible, at);
+  const originSeen = seen(move.origin);
+  const targetSeen = seen(move.target);
+  const startSeen = seen(move.startPosition);
   if (originSeen && targetSeen && startSeen) {
     return player;
   }
   const progress = (tick - move.startTick) / move.durationTicks;
-  const entering = boundaryDirection(move, originSeen, targetSeen, progress);
+  const entering = player.free || move.origin.z === move.target.z
+    ? boundaryDirection(originSeen, targetSeen, progress)
+    : null;
   if (entering !== null) return boundaryPlayer(player, entering);
   if (originSeen && progress < 0.5) {
     return { ...player, ...move.origin, move: null };
@@ -166,6 +172,9 @@ function visibleMove(player, move, sight, tick) {
 function visiblePlayer(player, viewer, sight, tick) {
   if (viewer) return player;
   if (player.free) {
+    if (player.move && player.move.origin.z !== player.move.target.z) {
+      return visibleMove(player, player.move, sight, tick);
+    }
     return sight.visible.has(
         tileKey(centerTile(player.x), centerTile(player.y), player.z),
       )

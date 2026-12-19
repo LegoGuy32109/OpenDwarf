@@ -189,7 +189,10 @@ function stateOf(player) {
 
 /** @param {World} world @param {Player} player */
 function readyWeapon(world, player) {
-  if (!player.hotbar || player.hotbar.pending || player.z !== world.planeZ) {
+  if (
+    player.hotbar?.pending ||
+    (world.floorStyle !== "tutorial-world" && player.z !== world.planeZ)
+  ) {
     return null;
   }
   const kind = heldItem(player);

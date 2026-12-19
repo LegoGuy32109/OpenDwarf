@@ -4,7 +4,14 @@ import { createTerrainParticles } from "../../src/client/terrain-particles.js";
 import { OPEN, STONE, writeTile } from "../../src/shared/terrain.js";
 import { FLOOR_Z, PLAY_Z } from "../../src/shared/single-plane.js";
 import { createVisibility } from "../../src/shared/visibility.js";
-import { createFixtureWorld } from "../../src/shared/world-builder.js";
+import {
+  openTutorialGate,
+  tutorialDungeon,
+} from "../../src/shared/tutorial-dungeon.js";
+import {
+  buildWorld,
+  createFixtureWorld,
+} from "../../src/shared/world-builder.js";
 
 test("digging alternates between opposite edges before the tile opens", () => {
   const world = createFixtureWorld();
@@ -66,4 +73,23 @@ test("sprint chips sample the floor, fly backward and upward, and stop with terr
   assert(inFlight.every(({ x, y }, i) => x < starts[i].x && y < starts[i].y));
   assertEquals(particles.frame(scene, 160, false, [runner]).length, 0);
   assertEquals(particles.frame(scene, 170, true, [runner]).length, 0);
+});
+
+test("the three tutorial gate bricks release one burst each", () => {
+  const { world } = buildWorld(tutorialDungeon());
+  const scene = {
+    world,
+    viewMode: "master" as const,
+    viewZ: PLAY_Z,
+    visibility: createVisibility(),
+  };
+  const particles = createTerrainParticles();
+  assertEquals(particles.frame(scene, 0, true).length, 0);
+  assert(openTutorialGate(world, "self"));
+  const broken = particles.frame(scene, 50, true);
+  assertEquals(broken.length, 36);
+  assert(broken.every(({ brick }) => brick));
+  assert(!openTutorialGate(world, "self"));
+  assertEquals(particles.frame(scene, 100, true).length, 36);
+  assertEquals(particles.frame(scene, 500, true).length, 0);
 });

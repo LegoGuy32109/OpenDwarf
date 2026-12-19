@@ -1,5 +1,7 @@
 // @ts-check
 
+import { stairDirection } from "./materials.js";
+import { readTile } from "./terrain.js";
 import { isSolid, TICK_MS, WORLD_TOP } from "./world.js";
 
 /** @typedef {import('./world.js').World} World */
@@ -150,7 +152,7 @@ function landingAxis(player, axis, direction) {
 }
 
 /** @param {World} world @param {Player} player @param {number} x @param {number} y @param {number} z */
-function beginStep(world, player, x, y, z) {
+function beginStep(world, player, x, y, z, durationTicks = STEP_TICKS) {
   if (z < 0 || z > WORLD_TOP || !clear(world, player, x, y, z)) {
     return false;
   }
@@ -159,9 +161,15 @@ function beginStep(world, player, x, y, z) {
   player.move = {
     origin,
     target,
-    startPosition: origin,
+    // The sweep may have moved partway toward the edge this tick. Start
+    // interpolation where the previous tick's rendered motion ended.
+    startPosition: {
+      x: player.previousX ?? origin.x,
+      y: player.previousY ?? origin.y,
+      z: origin.z,
+    },
     startTick: world.tick,
-    durationTicks: STEP_TICKS,
+    durationTicks,
     sequence: world.tick,
   };
   player.vx = 0;
@@ -169,9 +177,49 @@ function beginStep(world, player, x, y, z) {
   return true;
 }
 
+/** Try the two cardinal edges in the direction of a movement sweep.
+ * @param {World} world @param {Player} player @param {number} dx @param {number} dy
+ * @param {number} speed
+ */
+function tryStair(world, player, dx, dy, speed) {
+  if (player.npc) return false;
+  const cx = centerTile(player.x), cy = centerTile(player.y);
+  const z = player.z;
+  const size = player.size ?? PLAYER_SIZE;
+  const standingOn = stairDirection(readTile(world, cx, cy, z - 1));
+  for (
+    const [sx, sy, delta] of [[Math.sign(dx), 0, dx], [0, Math.sign(dy), dy]]
+  ) {
+    if (!delta) continue;
+    const offset = sx ? player.x - cx : player.y - cy;
+    const progress = (offset + delta) * (sx || sy);
+    const tx = cx + sx, ty = cy + sy;
+    const uphill = stairDirection(readTile(world, tx, ty, z));
+    const up = uphill?.[0] === sx && uphill?.[1] === sy &&
+      progress >= 0.5 - size / 2 - EPS &&
+      clear(world, player, player.x, player.y, z + 1);
+    const down = standingOn?.[0] === -sx && standingOn?.[1] === -sy &&
+      progress >= 0.5 && !isSolid(world, tx, ty, z - 1);
+    if (!up && !down) continue;
+    const x = landingAxis(player, player.x, sx);
+    const y = landingAxis(player, player.y, sy);
+    const nextZ = z + (up ? 1 : -1);
+    if (!supported(world, x, y, nextZ)) continue;
+    const distance = Math.hypot(x - player.x, y - player.y);
+    const ticks = Math.max(
+      1,
+      Math.ceil(distance * 1000 / (TICK_MS * speed * (up ? 0.7 : 1))),
+    );
+    if (beginStep(world, player, x, y, nextZ, ticks)) return true;
+  }
+  return false;
+}
+
 /** @param {World} world @param {Player} player @param {number} dx @param {number} dy */
 function tryClimb(world, player, dx, dy) {
-  if (world.planeZ !== undefined) return false;
+  if (world.planeZ !== undefined || world.floorStyle === "tutorial-world") {
+    return false;
+  }
   if (player.z >= WORLD_TOP) return false;
   const tx = centerTile(player.x) + Math.sign(dx);
   const ty = centerTile(player.y) + Math.sign(dy);
@@ -187,7 +235,9 @@ function tryClimb(world, player, dx, dy) {
 
 /** @param {World} world @param {Player} player @param {number} x @param {number} y */
 function tryDescend(world, player, x, y) {
-  if (world.planeZ !== undefined) return false;
+  if (world.planeZ !== undefined || world.floorStyle === "tutorial-world") {
+    return false;
+  }
   if (player.z <= 0 || supported(world, x, y, player.z)) return false;
   if (!supported(world, x, y, player.z - 1)) return false;
   const crossedX = centerTile(x) - centerTile(player.x);
@@ -224,6 +274,7 @@ function advanceClearPosition(world, player, x, y) {
 /** @param {World} world @param {Player} player @param {number} dx @param {number} dy @returns {0|2|-1} */
 function raisedContact(world, player, dx, dy) {
   if (tryClimb(world, player, dx, dy)) return 2;
+  if (world.floorStyle === "tutorial-world") return 0;
   // An occupied raised diagonal waits as one contact, rather than sliding around its corner.
   if (
     dx && dy &&
@@ -266,6 +317,10 @@ function slideTangent(world, player, dx, dy, speed, parts, contact) {
 }
 /** @param {World} world @param {Player} player @param {number} dx @param {number} dy @param {number} speed @param {number} parts @param {Contact} [report] @returns {1|2|-1} */
 function movePart(world, player, dx, dy, speed, parts, report) {
+  if (
+    world.floorStyle === "tutorial-world" && !report &&
+    tryStair(world, player, dx, dy, speed)
+  ) return 2;
   const x = player.x + dx, y = player.y + dy;
   if (terrainBlocked(world, player, x, y, player.z, report)) {
     const contact = raisedContact(world, player, dx, dy);
@@ -311,7 +366,8 @@ export function moveEntity(
  */
 export function movementContacts(world, player, dx, dy, speed, contact) {
   if (
-    !player.free || world.planeZ === undefined ||
+    !player.free ||
+    (world.planeZ === undefined && world.floorStyle !== "tutorial-world") ||
     world.tick < (player.stunUntil ?? 0) || (!dx && !dy)
   ) return;
   // Probe the intended step at walking speed, independent of braking or a
@@ -334,6 +390,7 @@ function stepMovement(world, player, dx, dy, speed, contact) {
   ) return false;
   if (!supported(world, player.x, player.y, player.z)) {
     return world.planeZ === undefined &&
+      world.floorStyle !== "tutorial-world" &&
       beginStep(world, player, player.x, player.y, player.z - 1);
   }
   updateVelocity(player, dx, dy, speed);

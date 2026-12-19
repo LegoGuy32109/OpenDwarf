@@ -11,7 +11,7 @@ import {
 import { WORLD_TOP } from "./terrain.js";
 
 /** Most mining entries one message may carry. */
-const MAX_MINING_ENTRIES = 256;
+export const MAX_MINING_ENTRIES = 256;
 
 /**
  * Host to guest: the mining actions the guest can see, replacing the earlier
@@ -33,6 +33,7 @@ export function decodeMining(value) {
       !finite(entry.y, -MAX_COORD, MAX_COORD) || !Number.isInteger(entry.y) ||
       !finite(entry.z, 0, WORLD_TOP) || !Number.isInteger(entry.z) ||
       (entry.startTick !== undefined && !counter(entry.startTick)) ||
+      (entry.paused !== undefined && entry.paused !== true) ||
       !finite(entry.elapsedMs, 0, 60_000) ||
       !finite(entry.totalMs, 1, 60_000)
     ) return null;
@@ -42,6 +43,7 @@ export function decodeMining(value) {
       y: entry.y,
       z: entry.z,
       ...(entry.startTick === undefined ? {} : { startTick: entry.startTick }),
+      ...(entry.paused ? { paused: true } : {}),
       elapsedMs: entry.elapsedMs,
       totalMs: entry.totalMs,
     });

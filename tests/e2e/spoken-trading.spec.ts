@@ -60,7 +60,7 @@ const sendSale = (page: Page, sale: Record<string, unknown>) =>
 test("a guest sells one kind and then all ore by speaking, and Ulgar's reply matches the result", async ({ browser, page: guest }) => {
   const host = await browser.newPage();
   try {
-    await openWorld(host, "/?harness=1&layout=room");
+    await openWorld(host, "/?harness=1&layout=room", { trader: true });
     await ready(host);
     const session = await readWorld(host, (__world) => __world.scene.sessionId);
     await openWorld(guest, `/join/${session}?harness=1&layout=room`);

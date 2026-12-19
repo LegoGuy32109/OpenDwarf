@@ -315,8 +315,11 @@ test("headless patrols, movement, stamina, and lifetimes progress entirely by ti
   assertEquals(sim.state("host").stamina.value, 1);
   drainSounds(sim.world);
 });
-test("built-in recipes preserve terrain and build Ulgar as an NPC", () => {
-  const room = buildWorld(roomRecipe());
+test("the default room keeps the dummy and the trader fixture adds Ulgar", () => {
+  assertEquals(Object.keys(buildWorld(roomRecipe()).world.players), [
+    "training-dummy",
+  ]);
+  const room = buildWorld(roomRecipe(undefined, { trader: true }));
   const ulgar = room.world.players["npc-ulgar"];
   assertEquals(
     { name: ulgar.name, npc: ulgar.npc, role: ulgar.role, free: ulgar.free },
@@ -341,7 +344,7 @@ test("built-in recipes preserve terrain and build Ulgar as an NPC", () => {
   );
 });
 test("Ulgar blocks movement: a move onto its tile is refused as occupied", () => {
-  const sim = createSimulation(roomRecipe(undefined, { npc: false }));
+  const sim = createSimulation(roomRecipe(undefined, { trader: true }));
   const ulgar = sim.world.players["npc-ulgar"];
   const guest = sim.join("guest");
   Object.assign(sim.world.players.guest, {

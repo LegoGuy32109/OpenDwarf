@@ -6,9 +6,9 @@ For session lifetime, world time, recipes and randomness, read
 ## Runtime
 
 The browser runs the WebGL2 client and loads plain JavaScript modules directly.
-Playable worlds use one plane above a permanent floor. The underlying chunks
-retain eight levels for storage and streaming. See
-[ADR 0011](decisions.md#single-plane-play-0011).
+The default world connects two playable planes through the
+[tutorial stairwell](features/tutorial-dungeon.md#stair-exit). The underlying
+chunks retain eight levels for storage and streaming.
 
 ## The pieces
 

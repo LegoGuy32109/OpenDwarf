@@ -1,5 +1,8 @@
 // @ts-check
 
+import { PROTECTED_BRICK } from "../shared/materials.js";
+import { TUTORIAL_GATE } from "../shared/tutorial-dungeon.js";
+import { protectedBrickUv } from "./tutorial-art.js";
 import { miningTicks } from "../shared/mining.js";
 import { oreUv, surfaceAt, terrainUv } from "../shared/surface.js";
 import { OPEN, readTile } from "../shared/terrain.js";
@@ -9,11 +12,11 @@ import { TICK_MS } from "../shared/world.js";
 /** @typedef {import('./scene-types.js').Scene} Scene */
 /** @typedef {Pick<Scene, "world"|"viewMode"|"viewZ"|"visibility"|"mining">} ParticleScene */
 /** @typedef {[number, number, number, number]} Uv */
-/** @typedef {{x:number,y:number,z:number,rock:Uv,ore:Uv|null}} ChipSurface */
+/** @typedef {{x:number,y:number,z:number,rock:Uv,ore:Uv|null,brick?:boolean}} ChipSurface */
 /** @typedef {ChipSurface & {id:string,startTick?:number,pulse:number}} MiningTarget */
 /** @typedef {{id:string,x:number,y:number,z:number}} Runner */
-/** @typedef {{x:number,y:number,vx:number,vy:number,z:number,started:number,lifetime:number,size:number,shade:number,lift:number,rock:Uv,ore:Uv|null,sprint:boolean}} Chip */
-/** @typedef {{x:number,y:number,size:number,opacity:number,shade:number,rock:Uv,ore:Uv|null,sprint:boolean}} DrawChip */
+/** @typedef {{x:number,y:number,vx:number,vy:number,z:number,started:number,lifetime:number,size:number,shade:number,lift:number,rock:Uv,ore:Uv|null,sprint:boolean,brick?:boolean}} Chip */
+/** @typedef {{x:number,y:number,size:number,opacity:number,shade:number,rock:Uv,ore:Uv|null,sprint:boolean,brick?:boolean}} DrawChip */
 
 const TEXELS = 16;
 const MAX_CHIPS = 144;
@@ -51,6 +54,7 @@ export function createTerrainParticles() {
   const chips = [];
   /** @type {DrawChip[]} */
   const draw = [];
+  const visibleGateBricks = new Set();
   /** @type {Scene["world"] | undefined} */
   let world;
   /** @type {Scene["viewMode"] | undefined} */
@@ -79,10 +83,11 @@ export function createTerrainParticles() {
       shade: 1 - Math.random() * 0.35,
       rock: crop(target.rock, u, v, size),
       ore: target.ore && crop(target.ore, u, v, size),
+      brick: target.brick,
     });
   }
 
-  /** @param {MiningTarget} target @param {number} now */
+  /** @param {ChipSurface} target @param {number} now */
   function burst(target, now) {
     for (let i = 0; i < 12; i++) {
       const x = ((i % 4) + 0.25 + Math.random() * 0.5) / 4;
@@ -185,12 +190,30 @@ export function createTerrainParticles() {
     draw.length = 0;
     if (!enabled || world !== scene.world || viewMode !== scene.viewMode) {
       watched.clear();
+      visibleGateBricks.clear();
       running.clear();
       chips.length = 0;
       world = scene.world;
       viewMode = scene.viewMode;
     }
-    if (!enabled || world.planeZ === undefined) return draw;
+    if (
+      !enabled ||
+      (world.planeZ === undefined && world.floorStyle !== "tutorial-world")
+    ) return draw;
+    if (world.floorStyle === "tutorial-world") {
+      for (const { x, y, z } of TUTORIAL_GATE) {
+        const seen = z === scene.viewZ && visible(scene, x, y, z);
+        const material = readTile(world, x, y, z);
+        if (seen && material === PROTECTED_BRICK) {
+          visibleGateBricks.add(x);
+        } else if (visibleGateBricks.delete(x) && seen && material === OPEN) {
+          burst(
+            { x, y, z, rock: protectedBrickUv, ore: null, brick: true },
+            now,
+          );
+        }
+      }
+    }
 
     for (const target of watched.values()) {
       const { x, y, z } = target;
@@ -200,8 +223,10 @@ export function createTerrainParticles() {
       ) burst(target, now);
     }
     nextWatched.clear();
-    for (const { id, x, y, z, startTick, progress } of scene.mining ?? []) {
-      if (z !== scene.viewZ || !visible(scene, x, y, z)) continue;
+    for (
+      const { id, x, y, z, startTick, paused, progress } of scene.mining ?? []
+    ) {
+      if (paused || z !== scene.viewZ || !visible(scene, x, y, z)) continue;
       const key = tileKey(x, y, z);
       if (nextWatched.has(key)) continue;
       const tile = surfaceAt(world, x, y, z, scene.viewMode, scene.visibility);
@@ -255,6 +280,7 @@ export function createTerrainParticles() {
         rock: chip.rock,
         ore: chip.ore,
         sprint: chip.sprint,
+        brick: chip.brick,
       });
     }
     chips.length = live;
