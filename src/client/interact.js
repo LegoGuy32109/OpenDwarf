@@ -11,30 +11,41 @@ import { highlightedTile } from "../shared/target.js";
 import { cancelMining } from "../shared/mining.js";
 import { hasItemTag, pickUp, pickupLine } from "../shared/items.js";
 import { traderAt } from "../shared/shop.js";
-import {
-  isPickupGridOpen,
-  markRequested,
-  openPickupGrid,
-  selectedStack,
-} from "./pickup-grid.js";
+import { isPickupGridOpen, openPickupGrid } from "./pickup-grid.js";
 import { flash } from "./client-actions.js";
-import { droppedHere, heldDisplay } from "./display.js";
+import { droppedHere, heldDisplay, itemSourcesAt } from "./display.js";
 import { actionDirection, shopDirection } from "./input-values.js";
-import { pickupGridStacks } from "./pickup-grid-view.js";
+import {
+  pickupGridStacks,
+  pickupSources,
+  refreshGridFocus,
+} from "./pickup-grid-view.js";
 
 /** @typedef {import('./client-context.js').Context} Context */
 
-/** Pick up the stack of one kind from a tile. The host checks reach and who asked first. @param {Context} ctx @param {{x:number,y:number,z:number}} target @param {string} kind */
-function pickUpAt(ctx, target, kind) {
+/** Pick up the stack of one kind from a tile. The host checks reach and who asked first. @param {Context} ctx @param {{x:number,y:number,z:number}} target @param {string} kind @param {number} count @param {string} [source] */
+function pickUpAt(ctx, target, kind, count, source) {
   const { scene } = ctx;
+  const entry = source ? undefined : droppedHere(ctx, target);
+  const stamp = entry?.stamps
+    ?.[entry.stacks.findIndex((stack) => stack.kind === kind)];
+  const message = {
+    type: "pickup",
+    ...target,
+    kind,
+    count,
+    ...(source ? { source } : {}),
+    ...(stamp === undefined ? {} : { stamp }),
+  };
+
   if (ctx.isAdmin) {
-    ctx.guest?.send({ type: "pickup", ...target, kind });
+    ctx.guest?.send(message);
     return true;
   }
   if (ctx.simulation) {
     ctx.simulation.enqueue(
       scene.localId,
-      { type: "pickup", ...target, kind },
+      message,
       (result) => {
         if (result.ok) {
           scene.systemLine(String(result.line));
@@ -44,22 +55,35 @@ function pickUpAt(ctx, target, kind) {
     );
     return true;
   }
-  const result = pickUp(scene.world, scene.localId, target, kind);
+  const result = pickUp(scene.world, scene.localId, target, kind, count, stamp);
   if (result.ok) {
     scene.systemLine(pickupLine(result.kind, result.count));
     ctx.sounds.own(["pickup"], target);
   } else flash(ctx, `Cannot pick up: ${result.reason}`);
 }
 
-/** Interact with the grid open: pick up the selected stack. @param {Context} ctx */
-function confirmPickupGrid(ctx) {
-  const tile = ctx.pickupGrid.tile;
-  const stack = selectedStack(ctx.pickupGrid, pickupGridStacks(ctx));
-  if (!tile || !stack) return;
-  if (ctx.isAdmin) {
-    markRequested(ctx.pickupGrid, stack.kind, performance.now());
+/** @param {Context} ctx @param {string|null} source */
+export function selectPickupSource(ctx, source) {
+  const grid = ctx.pickupGrid;
+  grid.source = source;
+  grid.columns = source === null ? 1 : source ? 4 : 3;
+  grid.selected = grid.top = 0;
+  grid.tapped = grid.focus = "";
+  refreshGridFocus(ctx, pickupGridStacks(ctx));
+}
+
+/** Interact with the grid open. @param {Context} ctx */
+export function confirmPickupGrid(ctx) {
+  const grid = ctx.pickupGrid;
+  if (!grid.tile) return;
+  if (grid.source === null) {
+    if (pickupSources(ctx).some(({ id }) => id === grid.focus)) {
+      selectPickupSource(ctx, grid.focus);
+    }
+    return;
   }
-  pickUpAt(ctx, tile, stack.kind);
+  const stack = pickupGridStacks(ctx).find(({ kind }) => kind === grid.focus);
+  if (stack) pickUpAt(ctx, grid.tile, stack.kind, stack.count, grid.source);
 }
 
 /** Resolve explicit panel, NPC, and pickup interactions on press. Return false for terrain actions.
@@ -107,13 +131,19 @@ export function interact(ctx, aim) {
     shop.open(shopDirection(ctx), { id: trader.id, name: trader.name });
     return true;
   }
-  const stacks = droppedHere(ctx, target);
-  if (stacks.length === 1) {
-    pickUpAt(ctx, target, stacks[0].kind);
-    return true;
-  }
-  if (stacks.length) {
-    openPickupGrid(ctx.pickupGrid, target, performance.now());
+  const sources = itemSourcesAt(ctx, target);
+  if (sources.length) {
+    const [source] = sources;
+    if (
+      sources.length === 1 && source.type === "ground" &&
+      source.stacks?.length === 1
+    ) {
+      pickUpAt(ctx, target, source.stacks[0].kind, source.stacks[0].count);
+      return true;
+    }
+    openPickupGrid(ctx.pickupGrid, target);
+    ctx.pickupGrid.fromList = sources.length > 1;
+    selectPickupSource(ctx, sources.length > 1 ? null : source.id);
     ctx.gridKeysAtOpen.clear();
     for (const code of ctx.held) ctx.gridKeysAtOpen.add(code);
     return true;

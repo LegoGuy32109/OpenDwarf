@@ -35,11 +35,12 @@ import { placeStone } from "./placing.js";
 import { decodeControl } from "./control-wire.js";
 import {
   collectOverlappingDrops,
-  inventoryOf,
+  dropFromBag,
+  grantStarterLoadout,
   pickUp,
   pickupLine,
-  STONE_SWORD,
 } from "./items.js";
+import { leaveCorpse, takeFromContainer } from "./containers.js";
 import { setHeldItem } from "./held-item.js";
 import { createConversations } from "./npc-conversation.js";
 import {
@@ -189,7 +190,7 @@ export function createSimulation(definition, options = {}) {
       };
       const id = `monster-${monster}`;
       const spawn = () => {
-        const enemy = enableLocomotion(addPlayer(world, id, home));
+        const enemy = enableLocomotion(addPlayer(world, id, home, true));
         enemy.npc = true;
         enemy.name = monster[0].toUpperCase() + monster.slice(1);
         enemy.monster = monster;
@@ -235,6 +236,10 @@ export function createSimulation(definition, options = {}) {
       });
     }
   }
+  /** @type {WeakMap<import("./world.js").Player,number>} */
+  const defeated = new WeakMap();
+  /** @type {WeakMap<import("./world.js").Player,number>} */
+  const lastItemRequest = new WeakMap();
   const conversations = createConversations(world, options.random);
   /** @type {Map<string,{direction:{x:number,y:number},stamina:ReturnType<typeof createStamina>,visibility:ReturnType<typeof createVisibility>,master:boolean,sequence:number}>} */
   const actors = new Map();
@@ -358,12 +363,27 @@ export function createSimulation(definition, options = {}) {
         world.players[id],
         message.octant === null ? null : Number(message.octant),
       ),
+    "drop": (id, message) => {
+      const result = dropFromBag(world, world.players[id], message.kind);
+      if (result.ok) cancelMining(world, id);
+      return result;
+    },
     "pickup": (id, message, tile) => {
-      const result = pickUp(world, id, tile, message.kind);
+      const result = typeof message.source === "string"
+        ? takeFromContainer(
+          world,
+          world.players[id],
+          message.source,
+          tile,
+          message.kind,
+          message.count,
+        )
+        : pickUp(world, id, tile, message.kind, message.count, message.stamp);
       return result.ok
         ? { ...result, line: pickupLine(result.kind, result.count) }
         : result;
     },
+    "trade": (id, message) => conversations.offer(id, message),
     "talk": (id, message) => {
       return conversations.ask(id, message.npc, message.choice, message.sale);
     },
@@ -400,6 +420,8 @@ export function createSimulation(definition, options = {}) {
         "throw",
         "place",
         "pickup",
+        "drop",
+        "trade",
         "hold",
         "hotbar-select",
         "hotbar-assign",
@@ -435,6 +457,8 @@ export function createSimulation(definition, options = {}) {
         "sword-prepare",
         "sword-release",
         "pickup",
+        "drop",
+        "trade",
         "talk",
       ]
         .includes(String(message.type)) && meleeActionLocked(world, player)
@@ -450,6 +474,15 @@ export function createSimulation(definition, options = {}) {
     ) {
       return { ok: false, reason: "unknown action" };
     }
+    if (
+      (message.type === "drop" || message.type === "pickup") &&
+      typeof message.request === "number"
+    ) {
+      if (message.request <= (lastItemRequest.get(player) ?? -1)) {
+        return { ok: false, reason: "duplicate item request" };
+      }
+      lastItemRequest.set(player, message.request);
+    }
     return actionsByType[message.type](id, message, tile);
   }
   const api = {
@@ -457,11 +490,11 @@ export function createSimulation(definition, options = {}) {
     definition: built.definition,
     /** Permissive player spawn. @param {string} id */
     join(id) {
+      if (actors.has(id) && Object.hasOwn(world.players, id)) {
+        return world.players[id];
+      }
       const p = enableLocomotion(addPlayer(world, id, built.spawn()));
-      p.npc = false;
-      if (tutorial) {
-        inventoryOf(p).push({ kind: STONE_SWORD, count: 1 });
-      } else if (combat) startHotbar(p);
+      if (combat && !tutorial) startHotbar(p);
       if (encounterCombat || caveMobs || tutorial) p.health = ENCOUNTER_HEALTH;
       actor(id);
       return p;
@@ -568,8 +601,14 @@ export function createSimulation(definition, options = {}) {
               if (tutorial && enteredUpperRoom(player)) checkpoints.add(player);
               continue;
             }
-            const deathTick = player.hitTick ?? world.tick;
-            if (deathTick === world.tick) cancelMining(world, player.id);
+            if (!defeated.has(player)) {
+              defeated.set(player, player.hitTick ?? world.tick);
+              leaveCorpse(world, player);
+              cancelMining(world, player.id);
+              cancelPreparation(player);
+              combatChanged = true;
+            }
+            const deathTick = defeated.get(player) ?? world.tick;
             if (world.tick < deathTick + DEATH_FADE_TICKS) continue;
             Object.assign(
               player,
@@ -579,6 +618,12 @@ export function createSimulation(definition, options = {}) {
                 move: null,
               },
             );
+            grantStarterLoadout(player);
+            if (combat && !tutorial) {
+              delete player.hotbar;
+              startHotbar(player);
+            }
+            defeated.delete(player);
             enableLocomotion(player);
             delete player.hitTick;
             delete player.healthBeforeHit;

@@ -19,14 +19,11 @@ const KINDS = [
   "pickaxe",
 ];
 const cells = (page: Page) =>
-  readWorld(page, (__world) => __world.scene.pickupCells);
+  readWorld(page, (__world) =>
+    [...__world.ui.layout().byId.values()]
+      .filter((el) => el.id.startsWith("take:")));
 const selected = async (page: Page) =>
-  (await cells(page)).find((cell) => cell.selected)?.index ?? -1;
-/** Every square has finished unfolding (the unfold eases on the page clock). */
-const unfolded = async (page: Page) => {
-  const all = await cells(page);
-  return all.length > 0 && all.every((cell) => cell.alpha === 1);
-};
+  (await cells(page)).findIndex((cell) => cell.on);
 const inventory = (page: Page) =>
   readWorld(page, (__world) => __world.scene.inventory);
 const menuOpen = (page: Page) =>
@@ -74,7 +71,6 @@ test("keyboard: interact opens the grid, IJKL selects, interact picks up, Escape
   await page.keyboard.press("Space");
   await page.keyboard.up("k");
   await expect.poll(async () => (await cells(page)).length).toBe(4);
-  await expect.poll(() => unfolded(page)).toBe(true);
   await expect.poll(() => selected(page)).toBe(0);
   await evidenceShot(page, "grid-four-stacks");
   await page.keyboard.press("l");
@@ -92,6 +88,7 @@ test("keyboard: interact opens the grid, IJKL selects, interact picks up, Escape
   await page.keyboard.press("Space"); // picks up coal ×2
   await expect.poll(() => inventory(page)).toEqual([
     { kind: "pickaxe", count: 1 },
+    { kind: "stone sword", count: 1 },
     { kind: "coal", count: 2 },
   ]);
   await expect.poll(async () => (await cells(page)).length).toBe(3);
@@ -195,6 +192,7 @@ test("gamepad: the D-pad moves the selector, ZR picks up", async ({ page }) => {
   });
   await expect.poll(() => inventory(page)).toEqual([
     { kind: "pickaxe", count: 1 },
+    { kind: "stone sword", count: 1 },
     { kind: "gold ore", count: 4 },
   ]);
 });
@@ -213,24 +211,13 @@ test.describe("touch", () => {
     // No aim: the player's own tile holds the stacks, so the interact button opens the grid.
     await tapUi(page, "btn:interact");
     await expect.poll(async () => (await cells(page)).length).toBe(6);
-    await expect.poll(() => unfolded(page)).toBe(true);
-    const target = (await cells(page)).find((cell) => cell.index === 4)!;
-    const view = await readWorld(page, (__world) => {
-      const scene = __world.scene;
-      return { zoom: scene.zoom, camera: scene.camera };
-    });
-    const canvas = (await page.locator("#world").boundingBox())!;
-    await page.touchscreen.tap(
-      canvas.x + canvas.width / 2 +
-        (target.x + target.size / 2 - view.camera.x) * view.zoom,
-      canvas.y + canvas.height / 2 +
-        (target.y + target.size / 2 - view.camera.y) * view.zoom,
-    );
+    await tapUi(page, "take:lapis");
     await expect.poll(() => selected(page)).toBe(4);
     await evidenceShot(page, "grid-touch-selected");
-    await tapUi(page, "btn:interact");
+    await tapUi(page, "btn:pickup-take");
     await expect.poll(() => inventory(page)).toEqual([
       { kind: "pickaxe", count: 1 },
+      { kind: "stone sword", count: 1 },
       { kind: "lapis", count: 5 },
     ]);
     await expect.poll(async () => (await cells(page)).length).toBe(5);

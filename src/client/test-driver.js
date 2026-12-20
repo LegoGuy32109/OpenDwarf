@@ -1,6 +1,7 @@
 // @ts-check
 // Test automation binds here. __od remains an independent manual inspection tool.
 import { addStack, dropItem, inventoryOf } from "../shared/items.js";
+import { addChest } from "../shared/containers.js";
 import { setHeldItem } from "../shared/held-item.js";
 import * as materials from "../shared/terrain.js";
 import * as items from "../shared/items.js";
@@ -8,7 +9,7 @@ import { writeTile } from "../shared/terrain.js";
 
 /** @typedef {import('../shared/world.js').Tile} Tile */
 /** @typedef {{world:()=>import('../shared/world.js').World,isGuest:boolean,invalidate:()=>void,publish:()=>void}} FixtureServices */
-/** @typedef {{players?:{id:string,at?:Tile,facing?:{x:number,y:number},inventory?:import('../shared/items.js').Stack[],held?:string}[],tiles?:import('../shared/world-builder.js').Paint[],drops?:{at:Tile,kind:string,count:number}[]}} WorldPatch */
+/** @typedef {{players?:{id:string,at?:Tile,facing?:{x:number,y:number},inventory?:import('../shared/items.js').Stack[],held?:string,health?:number}[],tiles?:import('../shared/world-builder.js').Paint[],drops?:{at:Tile,kind:string,count:number}[],chests?:{at:Tile,title?:string,stacks:import("../shared/items.js").Stack[]}[]}} WorldPatch */
 /** @type {ReturnType<typeof createTestDriver>|undefined} */
 let driver;
 /** @param {import('../shared/world.js').World} world @param {NonNullable<WorldPatch['tiles']>} tiles */
@@ -38,6 +39,7 @@ function editPlayers(world, players) {
         vy: 0,
       });
     }
+    if (entry.health !== undefined) player.health = entry.health;
     if (entry.facing) player.facing = { ...entry.facing };
     for (const stack of entry.inventory ?? []) {
       if (!addStack(inventoryOf(player), stack.kind, stack.count)) {
@@ -73,6 +75,9 @@ function createTestDriver(api, services) {
       editTiles(world, patch.tiles ?? []);
       editPlayers(world, patch.players ?? []);
       editDrops(world, patch.drops ?? []);
+      for (const { at, title = "Chest", stacks } of patch.chests ?? []) {
+        addChest(world, { ...at, title, stacks, facingLeft: false });
+      }
       services.invalidate();
       services.publish();
     },

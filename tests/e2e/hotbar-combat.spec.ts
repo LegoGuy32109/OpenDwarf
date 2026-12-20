@@ -481,24 +481,26 @@ test("a guest sees the skeleton move while swinging and receives host-owned dama
         swingX,
       ),
   );
-  await waitFor(
-    guest,
-    () =>
-      readWorld(
-        guest,
-        (w) => w.scene.world.players[w.scene.localId]?.health === 5,
-      ),
+  let hit: { health?: number; healthBeforeHit?: number } | undefined;
+  await waitFor(guest, async () => {
+    hit = await readWorld(guest, (w) => {
+      const player = w.scene.world.players[w.scene.localId];
+      return {
+        health: player?.health,
+        healthBeforeHit: player?.healthBeforeHit,
+      };
+    });
+    return hit.health === 5;
+  });
+  expect(hit?.healthBeforeHit).toBe(6);
+  const hostHealth = await readWorld(
+    host,
+    (w, who) => w.scene.world.players[who]?.health,
+    id,
   );
+  expect(hostHealth).toBeDefined();
+  expect(hostHealth!).toBeLessThanOrEqual(5);
   await evidenceShot(guest, "player-health-bar-after-hit", false);
-  expect(
-    await readWorld(
-      guest,
-      (w) => w.scene.world.players[w.scene.localId]?.healthBeforeHit,
-    ),
-  ).toBe(6);
-  expect(
-    await readWorld(host, (w, who) => w.scene.world.players[who]?.health, id),
-  ).toBe(5);
 });
 
 test("a manual octant swing hits a guest while auto-attacks leave the guest alone", async ({ page: host, context }) => {

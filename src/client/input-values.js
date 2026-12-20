@@ -60,16 +60,6 @@ function lookInput(ctx) {
   };
 }
 
-/** IJKL and the on-screen look stick, without the gamepad sticks, which step the panels by the stick step rule. @param {Context} ctx */
-export function panelLookInput(ctx) {
-  return {
-    x: Number(ctx.held.has("KeyL")) - Number(ctx.held.has("KeyJ")) +
-      ctx.cameraStick.x,
-    y: Number(ctx.held.has("KeyK")) - Number(ctx.held.has("KeyI")) +
-      ctx.cameraStick.y,
-  };
-}
-
 /** The open menu level, or null with none open. The panels and the menu never open together. @param {Context} ctx @returns {import('./menu-nav.js').MenuLevel|null} */
 export function openLevel(ctx) {
   if (ctx.bag.isOpen) return "bag";

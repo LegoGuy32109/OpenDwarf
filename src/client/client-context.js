@@ -15,7 +15,14 @@ import { createSoundEvents } from "./sound-events.js";
 import { createSfx, EFFECTS_KEY, parseEffectsLevel } from "./sfx.js";
 import { addSystemLine, createHearingLog } from "../shared/hearing-log.js";
 import { createStamina } from "../shared/stamina.js";
-import { flash, holdItem, talkRequest, typing } from "./client-actions.js";
+import {
+  dropBagItem,
+  flash,
+  holdItem,
+  submitTrade,
+  talkRequest,
+  typing,
+} from "./client-actions.js";
 import { build } from "./build.js";
 import { createInventoryPanel } from "./inventory-panel.js";
 import { createShopPanel } from "./shop-panel.js";
@@ -140,6 +147,15 @@ export function createContext() {
     /** The local player's inventory, for the panel and shop tickets. */
     inventory: /** @type {import('../shared/items.js').Stack[]} */ ([]),
     /** Dropped items and the inventory a guest was told about by the world host. */
+    containers:
+      /** @type {import('../shared/containers.js').Container[]} */ ([]),
+    containerFeed:
+      /** @type {import('../shared/containers.js').Container[]|undefined} */ (undefined),
+    traderFeed:
+      /** @type {import('../shared/shop.js').TraderStock[]|undefined} */ (undefined),
+    pendingDrops: /** @type {Map<number,string>} */ (new Map()),
+    itemActionReply:
+      /** @type {((type:string,ok:boolean)=>void)|undefined} */ (undefined),
     itemFeed:
       /** @type {import('../shared/items.js').DroppedEntry[]|undefined} */ (undefined),
     inventoryFeed:
@@ -150,8 +166,7 @@ export function createContext() {
       /** @type {import('../shared/hotbar.js').Hotbar|undefined} */ (undefined),
     swings:
       /** @type {import('../shared/melee.js').Swing[]|undefined} */ (undefined),
-    /** The pickup grid's squares to draw, in world pixels. Empty while it is closed. */
-    pickupCells: /** @type {import('./pickup-grid.js').GridCell[]} */ ([]),
+    pickupTarget: /** @type {import("../shared/items.js").Tile|null} */ (null),
     /** A short message that shows over the status line, such as a refused action. */
     notice: /** @type {{text:string,until:number}|undefined} */ (undefined),
     sessionId: "",
@@ -206,7 +221,13 @@ export function createContext() {
     diagnosticsOpen: false,
     diagnostics: "HOST  F3 close\nFPS …",
     /** Distance a drag or wheel has moved a list that is not yet a whole row. */
-    scrollRemainder: { log: 0, shop: 0 },
+    scrollRemainder: {
+      log: 0,
+      pickup: 0,
+      shop: 0,
+      tradeLeft: 0,
+      tradeRight: 0,
+    },
     sessions: {
       open: false,
       status: "Looking for visitors…",
@@ -257,6 +278,7 @@ export function createContext() {
 
     /** The inventory panel's selection and the held item. While it is open, interact and the look control drive it. */
     bag: createInventoryPanel({
+      onDrop: (kind) => dropBagItem(ctx, kind),
       onHold: (kind) => {
         holdItem(ctx, kind);
       },
@@ -266,8 +288,9 @@ export function createContext() {
     }),
     /** The shop panel's selection. */
     shop: createShopPanel({
-      talk: (npc, choice, sale) => {
-        talkRequest(ctx, npc, choice, sale);
+      offer: (offer) => submitTrade(ctx, offer),
+      talk: (npc, choice) => {
+        talkRequest(ctx, npc, choice);
       },
       flash: (text) => {
         flash(ctx, text);
@@ -337,5 +360,9 @@ export function createContext() {
   scene.hearSounds = (list) => ctx.sounds.hear(list);
   scene.ownAction = (result) => ctx.sounds.action(result);
   scene.followMusic = (cue, offset) => ctx.music.follow(cue, offset);
+  scene.itemActionReply = (type, ok) => {
+    if (type === "hold" && ok) ctx.bag.toggle(false);
+    if (type === "trade") ctx.shop.settled(ok);
+  };
   return ctx;
 }

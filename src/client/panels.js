@@ -8,18 +8,20 @@
  */
 
 import {
-  cellAtPoint,
-  clampSelection,
   closePickupGrid,
   closeReason,
-  gridCenter,
   isPickupGridOpen,
   moveSelection,
-  pickupGridCells,
+  scrollPickupSelection,
   selectStack,
   stepPickupSelection,
 } from "./pickup-grid.js";
-import { pickupGridStacks } from "./pickup-grid-view.js";
+import { confirmPickupGrid, selectPickupSource } from "./interact.js";
+import {
+  pickupGridStacks,
+  pickupSources,
+  refreshGridFocus,
+} from "./pickup-grid-view.js";
 import { reachesTrader } from "../shared/shop.js";
 import { openLevel, stickDirection } from "./input-values.js";
 import { VOICES_LEVELS } from "./chatter.js";
@@ -94,6 +96,13 @@ export function goBack(ctx) {
   if (level === null) {
     if (ctx.ui.logOpen) toggleLog(ctx, false);
     else toggleMenu(ctx);
+    return;
+  }
+  if (
+    level === "grid" && ctx.pickupGrid.source !== null &&
+    ctx.pickupGrid.fromList && pickupSources(ctx).length > 1
+  ) {
+    selectPickupSource(ctx, null);
     return;
   }
   const parent = parentLevel(level);
@@ -175,20 +184,28 @@ export function updatePickupGrid(ctx) {
   const { scene, pickupGrid } = ctx;
   const player = scene.world.players[scene.localId];
   if (!isPickupGridOpen(pickupGrid)) {
-    scene.pickupCells = [];
+    scene.pickupTarget = null;
     return;
   }
   const now = performance.now();
+  const sources = pickupSources(ctx);
   const stacks = pickupGridStacks(ctx);
+  const source = sources.find(({ id }) => id === pickupGrid.source);
   if (
     scene.viewMode !== "entity" || scene.chatOpen ||
-    closeReason(pickupGrid, player, stacks.length)
+    scene.viewZ !== pickupGrid.tile?.z ||
+    player?.health === 0 ||
+    closeReason(
+      pickupGrid,
+      player,
+      source?.type === "chest" ? 1 : stacks.length,
+    )
   ) {
     closePickupGrid(pickupGrid);
-    scene.pickupCells = [];
+    scene.pickupTarget = null;
     return;
   }
-  clampSelection(pickupGrid, stacks.length);
+  refreshGridFocus(ctx, stacks);
   // IJKL moves the selector on key press (`gridKey`); the sticks and D-pad here.
   const direction = ctx.gamepadDpad.x || ctx.gamepadDpad.y
     ? ctx.gamepadDpad
@@ -202,9 +219,8 @@ export function updatePickupGrid(ctx) {
   if (step) {
     moveSelection(pickupGrid, stacks.length, step.x, step.y);
   }
-  scene.pickupCells = scene.viewZ === pickupGrid.tile?.z && player
-    ? pickupGridCells(pickupGrid, stacks, gridCenter(player), now)
-    : [];
+  pickupGrid.focus = stacks[pickupGrid.selected]?.kind ?? "";
+  scene.pickupTarget = pickupGrid.tile;
 }
 
 /** @type {Record<string,[number,number]>} */
@@ -215,20 +231,32 @@ export function gridKey(ctx, code, repeat) {
   const step = GRID_KEYS[code];
   if (!step || !isPickupGridOpen(ctx.pickupGrid)) return;
   if (repeat && ctx.gridKeysAtOpen.has(code)) return;
-  moveSelection(ctx.pickupGrid, pickupGridStacks(ctx).length, step[0], step[1]);
+  const stacks = pickupGridStacks(ctx);
+  refreshGridFocus(ctx, stacks);
+  moveSelection(ctx.pickupGrid, stacks.length, step[0], step[1]);
+  ctx.pickupGrid.focus = stacks[ctx.pickupGrid.selected]?.kind ?? "";
 }
 
-/** A tap on a square selects it. @param {Context} ctx @param {number} x canvas x @param {number} y canvas y */
-export function tapPickupGrid(ctx, x, y) {
-  const { scene } = ctx;
-  if (!isPickupGridOpen(ctx.pickupGrid)) return;
-  const rect = ctx.canvas.getBoundingClientRect();
-  const cell = cellAtPoint(
-    scene.pickupCells,
-    (x - rect.width / 2) / scene.zoom + scene.camera.x,
-    (y - rect.height / 2) / scene.zoom + scene.camera.y,
-  );
-  if (cell) {
-    selectStack(ctx.pickupGrid, pickupGridStacks(ctx).length, cell.index);
+/** @param {Context} ctx @param {string} kind */
+export function tapPickupStack(ctx, kind) {
+  const grid = ctx.pickupGrid;
+  const stacks = pickupGridStacks(ctx);
+  const index = stacks.findIndex((stack) => stack.kind === kind);
+  if (!selectStack(grid, stacks.length, index)) return;
+  const confirm = grid.source === null ||
+    grid.tapped === kind && grid.focus === kind;
+  grid.tapped = grid.focus = kind;
+  if (confirm) {
+    grid.tapped = "";
+    confirmPickupGrid(ctx);
   }
+}
+
+/** @param {Context} ctx @param {number} rows */
+export function scrollPickup(ctx, rows) {
+  const grid = ctx.pickupGrid;
+  const stacks = pickupGridStacks(ctx);
+  scrollPickupSelection(grid, stacks.length, rows);
+  grid.focus = stacks[grid.selected]?.kind ?? "";
+  grid.tapped = "";
 }

@@ -140,15 +140,19 @@ test("sweeps stop at walls and closed corners, with last-open-tile landing", () 
 test("player and NPC half-tile hitboxes stop flight without damage or catch", () => {
   for (const npc of [false, true]) {
     const { world, player } = setup("coin");
-    const other = addPlayer(world, "other", { x: 6, y: 5.2, z: 1 });
-    other.npc = npc;
+    const other = addPlayer(world, "other", { x: 6, y: 5.2, z: 1 }, npc);
     startThrow(world, player.id, 1, 0);
     fly(world);
     assertEquals(droppedAt(world, { x: 6, y: 5, z: 1 }), [{
       kind: "coin",
       count: 1,
     }]);
-    assertEquals(inventoryOf(other), [{ kind: "pickaxe", count: 1 }]);
+    assertEquals(
+      inventoryOf(other),
+      npc
+        ? []
+        : [{ kind: "pickaxe", count: 1 }, { kind: "stone sword", count: 1 }],
+    );
     assertEquals(readTile(world, 6, 5, 1), OPEN);
   }
 });

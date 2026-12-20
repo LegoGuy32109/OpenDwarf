@@ -1,0 +1,430 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open Dwarf | Panel studies</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101018;color:#eae7fb;font:14px monospace}
+main{max-width:1410px;margin:auto;padding:36px 16px}
+header,nav,section,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #464157;padding-bottom:20px}
+strong{letter-spacing:3px}small,h2{font:12px monospace;letter-spacing:2px;color:#c6abfc}
+button{font:inherit;color:inherit;background:#242233;border:1px solid #575169;padding:12px;cursor:pointer}
+button:hover,button:focus{border-color:#cfadff}
+section{flex-wrap:nowrap;align-items:start;margin:24px 0}
+article{max-width:100%;min-width:0}article:last-child{flex-shrink:0}
+canvas{display:block;max-width:100%;height:auto;image-rendering:pixelated;cursor:pointer}
+footer{color:#b7b4ca;line-height:1.6;border-top:1px solid #464157;padding-top:16px}
+@media(max-width:1030px){article:first-child{display:none}main{padding:16px 4px}}
+</style>
+<main>
+<header><strong>OPEN DWARF <small>/ PANEL STUDIES</small></strong><nav><button>Inventory</button><button>Trade</button><button>Reset</button><button>Drop demo</button><button>Pickup</button><button>Chest</button><button>Corpse</button></nav></header>
+<section><article><h2>01 / KEYBOARD</h2><canvas width="944" height="700"></canvas></article>
+<article><h2>02 / TOUCH</h2><canvas width="400" height="700"></canvas></article></section>
+<footer>X drops one. Step aside to see the pile. Step back to collect it.<br>Tap once to select, twice to hold. Both views share one bag.<br>Trade shows offered / owned and unit price. Ulgar adds coins on acceptance, up to his balance.<br>Alt+J/L also steps 20% if Chromium intercepts Ctrl+J/L.<span>8 x 16 type &nbsp; / &nbsp; 16 x 16 sprites &nbsp; / &nbsp; 4x</span></footer>
+</main>
+<script type=module>
+const [font,items,world,dwarf,marker]=await Promise.all(['font','items','world','dwarf','ui/progress-square'].map(async name=>{
+ const img=new Image()
+ img.src=name==="world"?"world.png":'../../public/assets/'+name+'.png'
+ await img.decode()
+ return img
+}))
+const names=['Stone','Coal','Iron ore','Gold ore','Lapis','Redstone','Diamond','Emerald','Coin','Pickaxe','Stone sword']
+const prices=[0,1,3,8,4,4,20,15]
+const views=[...document.querySelectorAll('canvas')]
+const lilac='#c3a2ff', mint='#80e3bc', ivory='#f3e7c9', muted='#adaac4', ink='#1e2024', gold='#ffdb8f'
+let stock,cart,bag,held,selected,trade,closed
+let side,row,editing,offerFocus,tapped
+const owners=()=>[bag,stock]
+const goods=s=>[8,2,3,4,5,6,1,7,0].filter(i=>i===8||owners()[s][i])
+const price=i=>prices[i]||1
+const keyFor=(s,i)=>100*s+i
+const amount=(s,i)=>cart.get(keyFor(s,i))||0
+function adjust(step,all=false){
+ const i=goods(side)[row]
+ if(i===undefined||offerFocus)return
+ const total=owners()[side][i],now=amount(side,i)
+ const qty=all?(now===total?0:total):Math.max(0,Math.min(total,now+step))
+ if(qty)cart.set(keyFor(side,i),qty)
+ else cart.delete(keyFor(side,i))
+}
+function total(s){
+ return goods(s).reduce((sum,i)=>sum+price(i)*amount(s,i),0)
+}
+function canOffer(){
+ return cart.size>0&&total(0)>=total(1)
+}
+function offer(){
+ if(!canOffer())return
+ const extra=Math.min(total(0)-total(1),stock[8]-amount(1,8))
+ bag[8]+=extra
+ stock[8]-=extra
+ for(const [key,n] of cart){
+ const i=key%100,change=key>=100?n:-n
+ bag[i]+=change
+ stock[i]-=change
+ }
+ if(!bag[held])held=-1
+ open(true)
+}
+function navigate(k,shift,ctrl){
+ const i=goods(side)[row]
+ if(k===' '){
+ if(offerFocus){if(!shift)offer()}
+ else if(shift){adjust(0,true);editing=false}
+ else if(i!==undefined)editing=!editing
+ }else if(k==='i'||k==='k'){
+ if(offerFocus){
+ if(k==='k'){offerFocus=false;side=1;row=0}
+ }else if(k==='i'&&row===0&&!editing){
+ offerFocus=true
+ }else row=Math.max(0,Math.min(goods(side).length-1,row+(k==='i'?-1:1)))
+ }else if(editing&&i!==undefined){
+ const step=ctrl?Math.max(1,Math.round(owners()[side][i]/5)):shift?5:1
+ adjust(k==='j'?-step:step)
+ }else{
+ side=k==='j'?0:1
+ row=Math.max(0,Math.min(row,goods(side).length-1))
+ offerFocus=false
+ }
+ draw()
+}
+const piles=[new Map(),new Map()]
+let position=0
+function step(){
+ position=1-position
+ for(const [i,n] of piles[position])bag[i]+=n
+ piles[position].clear()
+ if(selected<0)selected=stacks()[0]??-1
+ draw()
+}
+let source,container,titleText,aiming,chest,corpse
+function inspect(title,contents,aim=false){
+ open(false)
+ titleText=title
+ source=contents
+ container=title!=='Pickup'
+ aiming=aim
+ selected=source.keys().next().value??-1
+ draw()
+}
+function take(){
+ if(!source.has(selected))return
+ const at=[...source.keys()].indexOf(selected)
+ bag[selected]+=source.get(selected)
+ source.delete(selected)
+ selected=[...source.keys()][Math.min(at,source.size-1)]??-1
+ tapped=-1
+ if(!container&&!source.size)closed=true
+ draw()
+}
+function interact(){
+ if(!source?.size)return
+ aiming=false
+ closed=false
+ if(source.size===1&&!container)take()
+ else draw()
+}
+function reset(){
+ chest=new Map([[8,52],[9,1],[0,24],[1,14],[2,8],[3,4],[4,2],[6,1]])
+ corpse=new Map([[10,1],[8,17],[1,6],[5,4],[7,2]])
+ position=0
+ piles.forEach(p=>p.clear())
+ bag=[84,32,18,7,5,12,3,2,126,1,1]
+ stock=[20,10,6,2,4,0,0,0,200,0,0]
+ held=9
+ open(false)
+}
+function open(shop){
+ source=null
+ container=aiming=false
+ side=row=0
+ tapped=-1
+ editing=offerFocus=false
+ cart=new Map()
+ trade=shop
+ selected=shop?2:held>=0?held:stacks()[0]??-1
+ closed=false
+ draw()
+}
+document.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+ if(i===4){
+ piles.forEach(p=>p.clear())
+ position=1
+ for(const [id,n] of [[3,4],[2,8],[4,2],[1,12],[6,1],[7,3],[5,9]])piles[0].set(id,n)
+ inspect('Pickup',piles[0],true)
+ }else if(i>4)inspect(i===5?'Chest':'Corpse',i===5?chest:corpse)
+ else if(i===3){
+ reset()
+ for(const id of [3,3,4,7]){selected=id;act('Drop')}
+ step()
+ }else if(i===2)reset()
+ else open(i===1)
+})
+function stacks(){
+ return [9,10,0,1,2,3,4,5,6,7,8].filter(i=>bag[i]&&(!trade||prices[i]))
+}
+function act(action){
+ if(action==='Take')return take()
+ if(action==='Quit'&&source&&!container){aiming=true;draw();return}
+ if(closed)return open(trade)
+ if(selected<0&&action!=='Quit')return
+ if(action==='Quit'){closed=true;cart.clear()}
+ else if(action==='Hold'){held=selected;closed=true}
+ else if(action==='Drop'){
+ tapped=-1
+ const pile=piles[position]
+ pile.set(selected,(pile.get(selected)||0)+1)
+ if(!--bag[selected]){
+ if(held===selected)held=-1
+ selected=stacks()[0]??-1
+ }
+ }
+ draw()
+}
+function draw(){views.forEach(render)}
+function render(canvas,mobile){
+ const c=canvas.getContext('2d'),w=canvas.width
+ c.imageSmoothingEnabled=false
+ const hits=[]
+ canvas.ontouchstart=canvas.ontouchmove=canvas.ontouchend=canvas.onwheel=null
+ canvas.onclick=e=>{
+ const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*w/r.width,y=(e.clientY-r.top)*700/r.height
+ hits.find(([a,b,u,v])=>x>=a&&x<a+u&&y>=b&&y<b+v)?.[4]()
+ }
+ function box(x,y,u,v,color){c.fillStyle=color;c.fillRect(x,y,u,v)}
+ function frame(x,y,u,v,color){box(x,y,u,v,color);box(x+2,y+2,u-4,v-4,ink)}
+ function label(str,x,y,color=ivory,s=2){
+ const layer=document.createElement('canvas')
+ layer.width=str.length*8*s;layer.height=16*s
+ const g=layer.getContext('2d')
+ g.imageSmoothingEnabled=false
+ Array.from(str).forEach((ch,i)=>{
+ const k=ch.charCodeAt(0)-33
+ if(k>=0)g.drawImage(font,k%32*8,Math.floor(k/32)*16,8,16,i*8*s,0,8*s,16*s)
+ })
+ g.globalCompositeOperation='source-in';g.fillStyle=color;g.fillRect(0,0,layer.width,layer.height)
+ c.drawImage(layer,x,y)
+ }
+ const pickup=source&&!container
+ const cols=pickup?3:mobile||container?4:6
+ const panelWidth=cols*80+64
+ const left=trade?(mobile?16:32):mobile?(w-panelWidth)/2:302
+
+ const top=trade?48:mobile?256:source?168:214
+ const right=trade?w-left:left+panelWidth
+ const bottom=trade?700-top:top+(mobile||source?368:288)
+ const center=(left+right)/2
+ const size=mobile?1:2
+ const offset=trade?(w-1280)/2:mobile?-480:-514
+ c.drawImage(world,Math.max(offset,w-world.width),-50)
+ if(!trade){
+ const x=offset+640,y=mobile?116:350
+ // Replace the baked-in dwarf with adjacent floor before drawing live layers.
+ c.drawImage(world,512,368,64,64,Math.max(x,w-640)-32,318,64,64)
+ piles.forEach((pile,index)=>{
+ if(!pile.size)return
+ const [i,n]=Array.from(pile)[Math.floor(performance.now()/1000)%pile.size]
+ const px=x+index*64
+ c.drawImage(items,0,i*16,16,16,px-20,y-20,40,40)
+ if(n>1){
+ const digits=String(n)
+ box(px+20-digits.length*8,y+6,digits.length*8+2,16,ink)
+ label(digits,px+21-digits.length*8,y+6,ivory,1)
+ }
+ })
+ c.drawImage(dwarf,x+position*64-32,y-32,64,64)
+ const target=piles[1-position]
+ const tx=x+(1-position)*64
+ if(!container&&target.size&&(closed||aiming||pickup)){
+ c.drawImage(marker,tx-32,y-32,64,64)
+ const inspectTile=()=>{inspect('Pickup',target);interact()}
+ hits.push([tx-32,y-32,64,64,inspectTile])
+ if(aiming||closed){
+ button(mobile?'Action':'Space-Action',mobile?96:44,y+44,220,inspectTile)
+ return
+ }
+ }
+ if(!source&&!closed&&(position||piles.some(p=>p.size))){
+ button(position?'Step back':'Step aside',mobile?102:58,y+52,196,step)
+ }
+ }
+
+ function sprite(i,x,y){
+ c.drawImage(items,0,i*16,16,16,x,y,64,64)
+ }
+ function button(name,x,y,width,action,color=ivory){
+ frame(x,y,width,52,'#655d7b')
+ label(name,x+width/2-name.length*8,y+10,color)
+ hits.push([x,y,width,52,action])
+ }
+ if(closed){
+ button('Reopen',w/2-80,540,160,()=>source?inspect(titleText,source):open(trade))
+ return
+ }
+ box(left-16,top-20,right-left+32,bottom-top+40,ink)
+ frame(left,top,right-left,bottom-top,lilac)
+ const title=trade?'Trade':source?titleText:'Inventory'
+ const titleX=trade?center-title.length*8:left+32
+ box(titleX-16,top-16,title.length*16+32,34,ink)
+ label(title,titleX,top-16,lilac)
+ if(trade){
+ const width=(right-left)/2
+ if(total(0)<total(1))label('Offer too low',left+16,top+32,gold,size)
+ const offerWidth=mobile?124:208
+ const offerX=right-offerWidth-14
+ frame(offerX,top+19,offerWidth,48,offerFocus?'#ff610a':'#625978')
+ if(offerFocus)box(offerX+2,top+21,offerWidth-4,44,'#3a3426')
+ label('Offer Trade',offerX+offerWidth/2-44*size,top+43-8*size,canOffer()?mint:muted,size)
+ hits.push([offerX,top+19,offerWidth,48,offer])
+ box(center-1,top+72,2,420,'#49445a')
+ for(const s of [0,1]){
+ const owner=owners()[s],x=left+s*width+10
+ label(s?'Ulgar':'You',x+4,top+65,s?lilac:mint)
+ const valueTotal=total(s)+'c'
+ label('Total',x+4,top+464,muted)
+ label(valueTotal,x+width-24-valueTotal.length*16,top+464,gold)
+ const ids=goods(s)
+ const start=Math.max(0,Math.min(row-4,ids.length-5))
+ const visible=[8,...ids.slice(start+1,start+5)]
+ visible.forEach((i,n)=>{
+ const index=n===0?0:start+n
+ const y=top+98+n*72,qty=amount(s,i)
+ const active=!offerFocus&&side===s&&row===index
+ const fill=active?'#3a3426':qty?'#243d39':n%2?'#242432':'#2c2b3b'
+ box(x,y,width-20,70,fill)
+ if(active){
+ box(x,y,width-20,70,editing?'#f08a24':'#ff610a')
+ box(x+2,y+2,width-24,66,fill)
+ }
+ sprite(i,x+4,y+3)
+ label(names[i],x+74,y+(mobile?9:3),ivory,size)
+ label(qty+'/'+owner[i],x+74,y+37,qty?mint:muted,size)
+ const value=price(i)+'c'
+ label(value,x+width-28-value.length*8*size,y+37,gold,size)
+ hits.push([x,y,width-20,70,()=>{
+ editing=mobile||!(active&&editing)
+ side=s;row=index;offerFocus=false;draw()
+ }])
+ })
+ if(ids.length>5){
+ const a=x+width-17
+ box(a,top+170,4,286,'#464256')
+ box(a,top+170+Math.floor(start*286/(ids.length-1)),4,Math.floor(286*4/(ids.length-1)),lilac)
+ }
+ }
+ canvas.onwheel=e=>{
+ e.preventDefault()
+ if(!closed)navigate(e.deltaY>0?'k':'i')
+ }
+ if(mobile){
+ let origin
+ canvas.ontouchstart=e=>{origin=e.touches[0]}
+ canvas.ontouchmove=e=>{
+ if(!origin||Math.abs(e.touches[0].clientY-origin.clientY)<24)return
+ e.preventDefault()
+ const rect=canvas.getBoundingClientRect()
+ side=origin.clientX>rect.x+rect.width/2?1:0
+ offerFocus=false
+ const down=e.touches[0].clientY<origin.clientY
+ row=down?Math.min(goods(side).length-1,Math.max(5,row+1)):Math.max(0,row-1)
+ draw()
+ }
+ const step=Math.max(1,Math.round(owners()[side][goods(side)[row]]/5))
+ const controls=[['-20%',()=>adjust(-step)],['-',()=>adjust(-1)],['All',()=>adjust(0,true)],['+',()=>adjust(1)],['+20%',()=>adjust(step)]]
+ controls.forEach(([name,fn],n)=>button(name,left+8+n*72,bottom-82,70,()=>{fn();draw()}))
+ }else{
+ const hint=offerFocus?'Space-Offer Trade   K-Back to rows':editing?'I/K-Rows   J/L-Amount   Shift+J/L 5   Ctrl+J/L 20%':'I/K-Rows   J/L-Side   Shift+Space-All/None'
+ label(hint,left+20,bottom-78,muted)
+ }
+ function border(text,x,y,fn){
+ const width=text.length*16
+ box(x-16,y-17,width+32,36,ink)
+ label(text,x,y-16,ivory)
+ hits.push([x-6,y-22,width+12,44,fn])
+ }
+ border(mobile?'Quit':'Q-Quit',right-(mobile?88:120),top,()=>act('Quit'))
+ border('Clear',left+24,bottom,()=>{cart.clear();draw()})
+ if(!mobile&&!offerFocus){
+ border(editing?'Space-Done':'Space-Edit',right-186,bottom,()=>navigate(' '))
+
+ }
+ return
+ }
+ const x=left+34,y=top+32
+ const item=selected<0?'Empty':names[selected]+' x'+(source?source.get(selected):bag[selected])
+ label(item,x,y,ivory)
+ const all=source?[...source.keys()]:stacks()
+ const first=pickup?Math.max(0,Math.floor(all.indexOf(selected)/3)-2)*3:0
+ const ids=all.slice(first)
+ for(let n=0;n<(pickup?9:12);n++){
+ const a=x+n%cols*80,b=y+48+Math.floor(n/cols)*80,i=ids[n]
+ const equipped=!source&&i===held
+ const active=i===selected
+ const edgeColor=active?(pickup?'#ff610a':'#f08a24'):equipped?'#8f8466':'#4a4d52'
+ const inset=active?4:2
+ box(a,b,76,76,edgeColor)
+ box(a+inset,b+inset,76-2*inset,76-2*inset,equipped?'#3a3426':pickup?'#151519':'#2a2d31')
+ if(i===undefined)continue
+ sprite(i,a+6,b+6)
+ if(pickup&&n===8&&ids.length>9)label("+",a+56,b,muted)
+ const count=String(source?source.get(i):bag[i])
+ if(count!=='1'){
+ box(a+70-count.length*8,b+54,count.length*8+4,18,ink)
+ label(count,a+72-count.length*8,b+55,ivory,1)
+ }
+ hits.push([a,b,80,80,()=>{if(selected===i&&tapped===i)return act(source?"Take":"Hold");tapped=selected=i;draw()}])
+ }
+ function edge(key,name,row,alignRight,color=ivory){
+ const prefix=mobile?'':key+'-'
+ const width=(prefix.length+name.length)*16
+ const start=alignRight?right-32-width:left+32
+ box(start-16,row-17,width+32,36,ink)
+ if(prefix)label(prefix,start,row-16,gold)
+ label(name,start+prefix.length*16,row-16,color)
+ hits.push([start-12,row-26,width+24,52,()=>act(name)])
+ }
+ edge('Q','Quit',top,true)
+ if(selected>=0){
+ if(source){
+ edge('Space','Take',bottom,true)
+ if(!mobile){box(left+16,bottom-16,96,34,ink);label('IJKL',left+32,bottom-16,gold)}
+ return
+ }
+ edge('Space','Hold',bottom,false)
+ edge('X','Drop',bottom,true)
+ }
+}
+onkeydown=e=>{
+ const k=e.key.toLowerCase()
+ if(k===' ')e.preventDefault()
+ if(aiming){if(k===' ')interact();return}
+ if(closed&&!trade&&!container&&k===' '&&piles[1-position].size){
+ inspect('Pickup',piles[1-position]);interact();return
+ }
+ if(!source&&!trade&&((k==='d'&&!position)||(k==='a'&&position)))return step()
+ if(k==='q'||k==='escape'){if(!closed)act('Quit');return}
+ if(closed){if(k===' ')e.preventDefault();return}
+ if(trade){
+ if(['i','j','k','l',' '].includes(k)){
+ e.preventDefault()
+ navigate(k,e.shiftKey,e.ctrlKey||e.altKey)
+ }
+ return
+ }
+ tapped=-1
+ if(selected<0)return
+ if(k===' '){e.preventDefault();return act(source?'Take':'Hold')}
+
+ if(!source&&k==='x')return act('Drop')
+ const ids=source?[...source.keys()]:stacks(),n=ids.indexOf(selected)
+ const cols=source?(container?4:3):matchMedia("(max-width:1030px)").matches?4:6
+ const next=n+({i:-cols,k:cols,j:n%cols?-1:0,l:n%cols===cols-1?0:1}[k]||0)
+ selected=ids[next]??selected
+ draw()
+}
+reset()
+if(location.hash==="#pickup")document.querySelectorAll("button")[4].click()
+if(location.hash==="#drops")document.querySelectorAll("button")[3].click()
+setInterval(()=>{if(!trade&&piles.some(p=>p.size>1))draw()},1000)
+</script>

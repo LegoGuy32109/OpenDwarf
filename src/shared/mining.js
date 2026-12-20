@@ -41,14 +41,16 @@ export { PICKAXE };
 
 /**
  * The item kind an entity holds. A new entity holds its pickaxe, and `setHeldItem`
- * changes it. An item that left the inventory is no longer held.
+ * changes it. The empty hand is explicit. If normal use spends the held stack,
+ * the player falls back to a pickaxe they still own.
  * @param {Player} player
  */
 export function heldItem(player) {
   const kind = /** @type {Holder} */ (player).held;
-  return kind && inventoryOf(player).some((stack) => stack.kind === kind)
-    ? kind
-    : PICKAXE;
+  if (kind === "") return "";
+  const inventory = inventoryOf(player);
+  if (kind && inventory.some((stack) => stack.kind === kind)) return kind;
+  return inventory.some((stack) => stack.kind === PICKAXE) ? PICKAXE : "";
 }
 
 /** Mining time in simulation ticks, or null when the material cannot be mined. @param {number} material */

@@ -113,13 +113,14 @@ export function slots(page: Page) {
   return readWorld(
     page,
     (__world) =>
-      __world.ui.layout().elements.filter((el) => el.kind === "slot").map((
-        el,
-      ) => ({
-        kind: el.item ?? "",
-        selected: Boolean(el.on),
-        held: Boolean(el.held),
-      })),
+      __world.ui.layout().elements.filter((el) => el.id.startsWith("slot:"))
+        .map((
+          el,
+        ) => ({
+          kind: el.item ?? "",
+          selected: Boolean(el.on),
+          held: Boolean(el.held),
+        })),
   );
 }
 /** The kind of the selected inventory slot. */

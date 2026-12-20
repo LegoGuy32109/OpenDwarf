@@ -1,3 +1,4 @@
+import { COBBLESTONE } from "../../src/shared/materials.js";
 import { expect, test } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import {
@@ -55,7 +56,7 @@ test("keyboard stone taps place once and focus changes cancel aim", async ({ pag
   await waitFor(page, async () => await inventory(page, "stone") === start - 1);
   expect(
     await readWorld(page, (w) => w.materials.readTile(w.scene.world, 7, 6, 1)),
-  ).toBe(2);
+  ).toBe(COBBLESTONE);
   expect(await readWorld(page, (w) => w.scene.tileAimMarker)).toBe(false);
   await page.keyboard.up("Space");
   await waitFor(
@@ -350,8 +351,9 @@ test.describe("touch", () => {
       () =>
         readWorld(
           page,
-          (w) =>
-            w.materials.readTile(w.scene.world, 7, 6, 1) === w.materials.STONE,
+          (w, material) =>
+            w.materials.readTile(w.scene.world, 7, 6, 1) === material,
+          COBBLESTONE,
         ),
     );
     expect(await inventory(page, "stone")).toBe(7);

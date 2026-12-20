@@ -14,7 +14,6 @@ export const MAX_HOTBAR_SLOTS = 9;
 /** @param {Player} player */
 export function startHotbar(player) {
   if (player.hotbar) return;
-  inventoryOf(player).push({ kind: STONE_SWORD, count: 1 });
   player.hotbar = {
     slots: [STONE_SWORD, PICKAXE, null],
     active: 1,

@@ -139,6 +139,6 @@ test("guest cursor uses private held and inventory feeds without changing the sn
   assertEquals(localCursor(scene)?.preview, "place");
   writeTile(world, 5, 6, 1, STONE);
   assertEquals(localCursor(scene)?.preview, null);
-  assertEquals(player.held, undefined);
-  assertEquals("inventory" in player, false);
+  assertEquals(player.held, "pickaxe");
+  assertEquals("inventory" in player, true);
 });

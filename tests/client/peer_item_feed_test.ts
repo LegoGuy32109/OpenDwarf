@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createPeerItemFeed } from "../../src/client/peer-item-feed.js";
+import { addChest } from "../../src/shared/containers.js";
 import { startHotbar } from "../../src/shared/hotbar.js";
 import { addStack, dropItem, inventoryOf } from "../../src/shared/items.js";
 import { addPlayer } from "../../src/shared/world.js";
@@ -21,6 +22,7 @@ test("an item feed follows the viewer's sight and sends only their equipment", (
   const initial = packets.splice(0);
   expect(initial).toEqual([
     { type: "items", entries: [] },
+    { type: "item-sources", containers: [], traders: [] },
     {
       type: "inventory",
       stacks: [{ kind: "pickaxe", count: 1 }, {
@@ -45,7 +47,7 @@ test("an item feed follows the viewer's sight and sends only their equipment", (
   publish(world, visible, false, channel);
   const revealed = {
     type: "items",
-    entries: [{ ...tile, stacks: [{ kind: "coal", count: 1 }] }],
+    entries: [{ ...tile, stacks: [{ kind: "coal", count: 1 }], stamps: [1] }],
   };
   expect(packets.splice(0)).toEqual([revealed]);
   visible.clear();
@@ -77,9 +79,15 @@ test("retry sends the remaining item updates after an interrupted publication", 
     },
   };
   expect(() => publish(world, visible, false, channel)).toThrow("interrupted");
-  expect(delivered).toEqual(["items"]);
+  expect(delivered).toEqual(["items", "item-sources"]);
   publish(world, visible, false, channel);
-  expect(delivered).toEqual(["items", "inventory", "held", "hotbar"]);
+  expect(delivered).toEqual([
+    "items",
+    "item-sources",
+    "inventory",
+    "held",
+    "hotbar",
+  ]);
 });
 
 test("a visible stack change retries after a failed send; a hidden change sends nothing", () => {
@@ -108,6 +116,28 @@ test("a visible stack change retries after a failed send; a hidden change sends 
   publish(world, sight, false, channel);
   expect(packets.map((packet) => JSON.parse(packet))).toEqual([{
     type: "items",
-    entries: [{ ...tile, stacks: [{ kind: "coal", count: 2 }] }],
+    entries: [{ ...tile, stacks: [{ kind: "coal", count: 2 }], stamps: [3] }],
   }]);
+});
+
+test("visible containers reveal contents only while the viewer can inspect them", () => {
+  const world = createOpenField();
+  const viewer = addPlayer(world, "viewer", { x: 3, y: 5, z: 1 });
+  const chest = { x: 5, y: 5, z: 1, title: "Chest", facingLeft: false };
+  const contents = [{ kind: "diamond", count: 7 }];
+  const id = addChest(world, { ...chest, stacks: contents });
+  const publish = createPeerItemFeed(viewer.id);
+  const visible = new Set(["5,5,0"]);
+  const packets: Record<string, unknown>[] = [];
+  const channel = { send: (data: string) => packets.push(JSON.parse(data)) };
+  const last = () =>
+    packets.filter(({ type }) => type === "item-sources").at(-1)?.containers;
+  publish(world, visible, false, channel);
+  expect(last()).toEqual([{ ...chest, id, type: "chest" }]);
+  viewer.x++;
+  publish(world, visible, false, channel);
+  expect(last()).toEqual([{ ...chest, id, type: "chest", stacks: contents }]);
+  viewer.z++;
+  publish(world, visible, true, channel);
+  expect(last()).toEqual([{ ...chest, id, type: "chest" }]);
 });

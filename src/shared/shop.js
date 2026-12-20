@@ -7,13 +7,14 @@ import {
   inventoryOf,
   itemInfo,
   MAX_STACK_COUNT,
+  reconcileEquipment,
 } from "./items.js";
 import { centerTile } from "./locomotion.js";
+import { decodeStacks } from "./items-wire.js";
 
 /**
- * The shop. The shopkeeper buys ore at fixed prices and pays in coins, which
- * are an item kind and the player's score. It sells nothing yet. The world
- * host checks every sale: a guest only names an item kind and a count.
+ * The world host settles offers against each trader's stock. Ore has fixed
+ * prices and coins are both an item kind and the player's score.
  */
 
 /** @typedef {import('./items.js').Stack} Stack */
@@ -58,7 +59,7 @@ export function traderAt(world, tile) {
 
 /** Whether a trader stands on `player`'s tile or a neighboring one on the same level. @param {World} world @param {Player} player */
 function nearTrader(world, player) {
-  return Object.values(world.players).some((entity) =>
+  return Object.values(world.players).find((entity) =>
     isTrader(entity) && inPickupReach(player, tileOf(entity))
   );
 }
@@ -118,12 +119,13 @@ export function saleLine(sold, coins) {
  * The host checks the entity, its reach to a trader NPC's tile, the kind's
  * price, and that the inventory holds the count. A sale changes nothing unless
  * it passes every check. Coins join the inventory's coin stack.
- * @param {World} world @param {string} playerId @param {unknown} request @returns {SaleResult}
+ * @param {World} world @param {string} playerId @param {unknown} request @param {Player} [trader] @returns {SaleResult}
  */
-export function sellItems(world, playerId, request) {
+export function sellItems(world, playerId, request, trader) {
   const player = world.players[playerId];
   if (!player) return { ok: false, reason: "unknown player" };
-  if (!nearTrader(world, player)) {
+  trader ??= nearTrader(world, player);
+  if (!trader || !reachesTrader(world, player, trader.id)) {
     const anyTrader = Object.values(world.players).some(isTrader);
     return {
       ok: false,
@@ -158,63 +160,144 @@ export function sellItems(world, playerId, request) {
     }
     lots = [{ kind, count: /** @type {number} */ (count) }];
   }
-  const coins = lots.reduce(
+  const expected = lots.reduce(
     (sum, lot) => sum + priceOf(lot.kind) * lot.count,
     0,
   );
-  // Check room first so a full coin stack leaves the inventory unchanged.
-  if (coinsIn(inventory) + coins > MAX_STACK_COUNT) {
+  const stock = traderStock(trader);
+  if (
+    coinsIn(inventory) + Math.min(expected, coinsIn(stock.stacks)) >
+      MAX_STACK_COUNT
+  ) {
     return { ok: false, reason: "too many coins" };
   }
-  for (const { kind, count } of lots) {
-    const index = inventory.findIndex((stack) => stack.kind === kind);
-    inventory[index].count -= count;
-    if (inventory[index].count < 1) inventory.splice(index, 1);
+  const result = settleTrade(world, playerId, {
+    npc: trader.id,
+    revision: stock.revision,
+    give: lots,
+    take: [],
+  });
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    sold: lots,
+    coins: result.change,
+    line: saleLine(lots, result.change),
+  };
+}
+
+/** @typedef {{kind:string}|{all:true}} SpokenSale */
+
+/** @typedef {{id:string,revision:number,stacks:Stack[]}} TraderStock */
+/** @type {WeakMap<Player,{revision:number,signature:string}>} */
+const stockState = new WeakMap();
+
+/** @param {Player} trader @returns {TraderStock} */
+export function traderStock(trader) {
+  const stacks = inventoryOf(trader);
+  let state = stockState.get(trader);
+  if (!state) {
+    if (!coinsIn(stacks)) addStack(stacks, COIN, 1000);
+    stockState.set(
+      trader,
+      state = { revision: 0, signature: JSON.stringify(stacks) },
+    );
   }
-  addStack(inventory, COIN, coins);
-  return { ok: true, sold: lots, coins, line: saleLine(lots, coins) };
+  const signature = JSON.stringify(stacks);
+  if (signature !== state.signature) {
+    state.revision++;
+    state.signature = signature;
+  }
+  return { id: trader.id, revision: state.revision, stacks };
 }
 
-/**
- * A row of the shop panel: a stack with its unit price, or the sell all row.
- * @typedef {{type:"all",coins:number,count:number,enabled:boolean}|{type:"stack",kind:string,count:number,price:number,coins:number,enabled:boolean}} ShopRow
- */
-
-/**
- * The panel's rows for an inventory: "Sell all ore" first, then every stack in
- * inventory order. Stacks the shopkeeper does not buy are present but disabled
- * (shown dimmed, skipped by the selection).
- * @param {readonly Stack[]} stacks @returns {ShopRow[]}
- */
-export function shopRows(stacks) {
-  const sellable = stacks.filter((stack) => isSellable(stack.kind));
-  return [
-    {
-      type: "all",
-      count: sellable.reduce((sum, stack) => sum + stack.count, 0),
-      coins: sellable.reduce(
-        (sum, stack) => sum + stack.count * priceOf(stack.kind),
-        0,
-      ),
-      enabled: sellable.length > 0,
-    },
-    ...stacks.map((stack) => /** @type {ShopRow} */ ({
-      type: "stack",
-      kind: stack.kind,
-      count: stack.count,
-      price: priceOf(stack.kind),
-      coins: stack.count * priceOf(stack.kind),
-      enabled: isSellable(stack.kind),
-    })),
-  ];
+/** @param {string} kind */
+export function tradePrice(kind) {
+  return kind === COIN ? 1 : priceOf(kind);
 }
 
-/**
- * @typedef {{kind:string}|{all:true}} SpokenSale
- * What a conversation asks Ulgar to buy: every item of one kind, or all ore.
- */
+/** @param {readonly Stack[]} stacks */
+export function tradeTotal(stacks) {
+  return stacks.reduce(
+    (sum, stack) => sum + tradePrice(stack.kind) * stack.count,
+    0,
+  );
+}
 
-/** The spoken sale a row makes: "Sell all <ore>" or "Sell all ore". @param {ShopRow} row @returns {SpokenSale} */
-export function rowRequest(row) {
-  return row.type === "all" ? { all: true } : { kind: row.kind };
+/** @param {Stack[]} from @param {Stack[]} sent @param {Stack[]} received */
+function afterTrade(from, sent, received) {
+  const result = from.map((stack) => ({ ...stack }));
+  for (const { kind, count } of sent) {
+    const index = result.findIndex((stack) => stack.kind === kind);
+    if (index < 0 || result[index].count < count) return null;
+    result[index].count -= count;
+    if (!result[index].count) result.splice(index, 1);
+  }
+  for (const { kind, count } of received) {
+    if (!addStack(result, kind, count)) return null;
+  }
+  return result;
+}
+
+/** @param {World} world @param {string} id @param {Record<string,unknown>} offer @param {()=>boolean} [speak]
+ * @returns {{ok:true,line:string,change:number}|{ok:false,reason:string}}
+ */
+export function settleTrade(world, id, offer, speak = () => true) {
+  const player = Object.hasOwn(world.players, id)
+    ? world.players[id]
+    : undefined;
+  if (
+    !player || player.npc || player.health === 0 ||
+    typeof offer.npc !== "string" ||
+    !reachesTrader(world, player, offer.npc)
+  ) {
+    return { ok: false, reason: "trader out of reach" };
+  }
+  const trader = world.players[offer.npc];
+  if (trader.health === 0) return { ok: false, reason: "trader unavailable" };
+  const stock = traderStock(trader);
+  if (offer.revision !== stock.revision) {
+    return { ok: false, reason: "trader stock changed" };
+  }
+  const give = decodeStacks(offer.give);
+  const take = decodeStacks(offer.take);
+  if (
+    !give || !take || !give.length ||
+    [...give, ...take].some(({ kind }) => !tradePrice(kind))
+  ) {
+    return { ok: false, reason: "invalid or empty offer" };
+  }
+  const difference = tradeTotal(give) - tradeTotal(take);
+  if (difference < 0) return { ok: false, reason: "offer needs more value" };
+  const remainingCoins = coinsIn(stock.stacks) - coinsIn(take);
+  if (remainingCoins < 0) return { ok: false, reason: "trader stock changed" };
+  const change = Math.min(difference, remainingCoins);
+  if (change && !addStack(take, COIN, change)) {
+    return { ok: false, reason: "coin stack is full" };
+  }
+  const bag = inventoryOf(player);
+  const playerNext = afterTrade(bag, give, take);
+  const traderNext = afterTrade(stock.stacks, take, give);
+  if (!playerNext || !traderNext) {
+    return { ok: false, reason: "stock or inventory limits prevent the trade" };
+  }
+  if (!speak()) return { ok: false, reason: "you are talking too much" };
+  bag.splice(0, bag.length, ...playerNext);
+  stock.stacks.splice(0, stock.stacks.length, ...traderNext);
+  const state = stockState.get(trader);
+  if (state) {
+    state.revision++;
+    state.signature = JSON.stringify(stock.stacks);
+  }
+  reconcileEquipment(player);
+  /** @param {Stack[]} stacks */
+  const describe = (stacks) =>
+    stacks.map(({ kind, count }) =>
+      `${count} ${kind === COIN ? (count === 1 ? "coin" : "coins") : kind}`
+    ).join(", ") || "nothing";
+  return {
+    ok: true,
+    change,
+    line: `Traded ${describe(give)} for ${describe(take)}`,
+  };
 }

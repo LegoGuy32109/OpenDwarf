@@ -2,6 +2,8 @@
 import { droppedItems, inventoryOf } from "../shared/items.js";
 import { heldItem } from "../shared/mining.js";
 import { hotbarView } from "../shared/hotbar.js";
+import { canInspect, containers } from "../shared/containers.js";
+import { reachesTrader, traderStock } from "../shared/shop.js";
 import { itemSeen } from "../shared/reach.js";
 
 /** Start a fresh item feed for one connection attempt. @param {string} playerId */
@@ -11,8 +13,10 @@ export function createPeerItemFeed(playerId) {
   /** @type {import("../shared/items.js").DroppedEntry[]} */
   let lastVisibleDrops = [];
   let lastInventory = "";
-  let lastHeld = "";
+  /** @type {string|null} */
+  let lastHeld = null;
   let lastHotbar = "";
+  let lastSources = "";
 
   /**
    * Publish visible drops and the recipient's own equipment when they change.
@@ -43,6 +47,30 @@ export function createPeerItemFeed(playerId) {
       }
       lastVersion = store.version;
       lastVisibleDrops = entries;
+    }
+    const sources = JSON.stringify({
+      type: "item-sources",
+      containers: [...containers(world)].filter((entry) =>
+        master || itemSeen(visible, entry)
+      ).map(({ stacks, ...entry }) => ({
+        ...entry,
+        ...(canInspect(player, entry) ? { stacks } : {}),
+      })),
+      traders: player.health === 0 ? [] : Object.values(world.players)
+        .filter((npc) =>
+          reachesTrader(world, player, npc.id) &&
+          (master ||
+            itemSeen(visible, {
+              ...npc,
+              x: Math.round(npc.x),
+              y: Math.round(npc.y),
+            }))
+        )
+        .map(traderStock),
+    });
+    if (sources !== lastSources) {
+      channel.send(sources);
+      lastSources = sources;
     }
     const stacks = JSON.stringify(inventoryOf(player));
     if (stacks !== lastInventory) {

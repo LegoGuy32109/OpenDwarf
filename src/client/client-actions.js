@@ -4,6 +4,7 @@
 import { cancelPendingAction } from "./action-cancellation.js";
 import { hotbarDisplay, inventoryDisplay, previewHotbar } from "./display.js";
 import { setTyping } from "../shared/world.js";
+import { dropFromBag } from "../shared/items.js";
 import { setHeldItem } from "../shared/held-item.js";
 /** @typedef {import("./client-context.js").Context} Context */
 
@@ -53,13 +54,19 @@ export function holdItem(ctx, kind) {
   if (ctx.simulation) {
     ctx.simulation.enqueue(scene.localId, { type: "hold", kind }, (result) => {
       if (!result.ok) flash(ctx, `Cannot hold: ${result.reason}`);
-      else ctx.host?.publish();
+      else {
+        ctx.bag.toggle(false);
+        ctx.host?.publish();
+      }
     });
     return;
   }
   const result = setHeldItem(scene.world, scene.localId, kind);
   if (!result.ok) flash(ctx, `Cannot hold: ${result.reason}`);
-  else ctx.host?.publish();
+  else {
+    ctx.bag.toggle(false);
+    ctx.host?.publish();
+  }
 }
 
 /** @param {Context} ctx @param {number} slot */
@@ -116,5 +123,47 @@ export function talkRequest(ctx, npc, choice, sale) {
       scene.systemLine(result.line);
       ctx.sfx.play(["sell"]);
     }
+  });
+}
+
+let dropSequence = 0;
+
+/** @param {Context} ctx @param {string} kind */
+export function dropBagItem(ctx, kind) {
+  const message = { type: "drop", kind, request: ++dropSequence };
+  if (ctx.isAdmin) {
+    ctx.guest?.send(message);
+    return;
+  }
+  const { scene } = ctx;
+  /** @param {Record<string,unknown>} result */
+  const done = (result) => {
+    if (!result.ok) flash(ctx, `Cannot drop: ${result.reason}`);
+    else ctx.host?.publish();
+  };
+  if (ctx.simulation) ctx.simulation.enqueue(scene.localId, message, done);
+  else {
+    const player = scene.world.players[scene.localId];
+    if (player) done(dropFromBag(scene.world, player, kind));
+  }
+}
+
+/** @param {Context} ctx @param {import('./shop-panel.js').Offer} offer */
+export function submitTrade(ctx, offer) {
+  const message = { type: "trade", ...offer };
+  if (ctx.isAdmin) {
+    if (!ctx.guest?.send(message)) {
+      ctx.shop.settled(false);
+      flash(ctx, "Trader connection unavailable");
+    }
+    return;
+  }
+  ctx.simulation?.enqueue(ctx.scene.localId, message, (result) => {
+    ctx.shop.settled(result.ok === true);
+    if (result.ok) {
+      ctx.scene.systemLine(String(result.line));
+      ctx.sfx.play(["sell"]);
+      ctx.host?.publish();
+    } else flash(ctx, `Trade: ${result.reason}`);
   });
 }

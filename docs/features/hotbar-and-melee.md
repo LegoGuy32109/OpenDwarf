@@ -65,9 +65,12 @@ movement boxes, purple damage boxes, and wind-up arcs.
 On the hit tick, a red 4×4 sprite-pixel outline marks the arc's tip. A damage
 box brightens when the entity takes a hit.
 
-Defeated entities keep their hit tint as they fade. A defeated dwarf returns
-to spawn with full health and keeps their inventory. The same swing can hit
-several targets, and simultaneous strikes resolve together.
+Defeated monsters keep their hit tint as they fade. A player drops their bag
+into a sideways corpse at the final death tile. The player respawns with full
+health, one pickaxe, and one stone sword. See
+[death, loot, and spawn](inventory-and-shop.md#death-loot-and-spawn).
+The same swing can hit several targets, and simultaneous strikes resolve
+together.
 
 Damage shows a health bar below the affected player's dwarf. The red
 fill snaps to the remaining health over a dark red track. A pale pink trail

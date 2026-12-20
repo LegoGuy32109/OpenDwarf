@@ -75,7 +75,7 @@ test("Back from the bag, the shop, and the pickup grid returns to the world", ()
   assertEquals(openLevel(ctx), "shop");
   goBack(ctx);
   assertEquals(openLevel(ctx), null);
-  openPickupGrid(ctx.pickupGrid, { x: 1, y: 1, z: 0 }, 0);
+  openPickupGrid(ctx.pickupGrid, { x: 1, y: 1, z: 0 });
   assertEquals(openLevel(ctx), "grid");
   goBack(ctx);
   assertEquals(openLevel(ctx), null);
@@ -196,7 +196,7 @@ test("an open menu takes the look keys but leaves WASD walking", () => {
     ["shop", () => typed.shop.open()],
     [
       "grid",
-      () => openPickupGrid(typed.pickupGrid, { x: 1, y: 1, z: 0 }, 0),
+      () => openPickupGrid(typed.pickupGrid, { x: 1, y: 1, z: 0 }),
     ],
   ];
   for (const [level, open] of opens) {
@@ -266,7 +266,9 @@ test("the trader conversation sits above the item list, and Back restores it", (
     "What do you buy?",
   ]);
   // Highlighting is silent: nothing is asked until a choice is confirmed.
+  ctx.shop.fit(1);
   ctx.shop.move(1);
+  assertEquals(ctx.shop.scroll, 1);
   assertEquals(talked, []);
   ctx.shop.move(-1);
   ctx.shop.confirm();
@@ -298,34 +300,34 @@ test("opening the conversation raises the thought icon through onOpenChange", ()
   assertEquals(open, false);
 });
 
-test("item list rows speak a sale request to the NPC, and Back shows the restored choice", () => {
-  const talked: unknown[][] = [];
+test("only Offer Trade submits a keyboard draft", () => {
+  const offers: unknown[] = [];
   const shop = createShopPanel({
-    talk: (...args) => talked.push(args),
+    talk: () => {},
+    offer: (offer) => offers.push(offer),
     flash: () => {},
   });
-  shop.update([
-    { kind: "pickaxe", count: 1 },
-    { kind: "coal", count: 3 },
-    { kind: "lapis", count: 2 },
-  ]);
-  shop.fit(1);
   shop.open(0, { id: "npc-ulgar", name: "Ulgar" });
-  shop.confirm();
-  // The first row is "Sell all ore".
+  shop.update([{ kind: "coal", count: 30 }], {
+    id: "npc-ulgar",
+    revision: 7,
+    stacks: [{ kind: "coin", count: 1000 }],
+  });
   shop.confirm();
   shop.move(1);
   shop.confirm();
-  assertEquals(talked.slice(1), [
-    ["npc-ulgar", "sale", { all: true }],
-    ["npc-ulgar", "sale", { kind: "coal" }],
-  ]);
-  // The list scrolled; Back reveals the selected choice again.
-  shop.move(1);
-  assertEquals(shop.scroll > 0, true);
+  shop.move(0, 1, "percent");
+  shop.confirm();
+  assertEquals(offers, []);
+  shop.move(-1);
+  shop.move(-1);
+  shop.confirm();
+  assertEquals(offers, [{
+    npc: "npc-ulgar",
+    revision: 7,
+    give: [{ kind: "coal", count: 6 }],
+    take: [],
+  }]);
   shop.back();
-  assertEquals(
-    [shop.level, shop.selected, shop.scroll],
-    ["conversation", "talk:sell", 0],
-  );
+  assertEquals([shop.level, shop.selected], ["conversation", "talk:sell"]);
 });

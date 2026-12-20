@@ -1,5 +1,6 @@
 // @ts-check
 
+import { grantStarterLoadout } from "./items.js";
 import { identifier } from "./wire-parse.js";
 import { messagePieces } from "./message-pieces.js";
 import { speechDurationMs, voiceFromId } from "./speech.js";
@@ -84,12 +85,19 @@ export function createWorld(edge = WORLD_EDGE) {
   return world;
 }
 
-/** @param {World} world @param {string} id @param {Tile} [spawn] @returns {Player} */
-export function addPlayer(world, id, spawn = { x: 7, y: 7, z: 0 }) {
+/** @param {World} world @param {string} id @param {Tile} [spawn] @param {boolean} [npc] @returns {Player} */
+export function addPlayer(
+  world,
+  id,
+  spawn = { x: 7, y: 7, z: 0 },
+  npc = false,
+) {
   if (!identifier(id)) throw new Error("Invalid player ID");
   if (Object.hasOwn(world.players, id)) return world.players[id];
+  /** @type {Player} */
   const player = {
     id,
+    npc,
     name: "",
     x: spawn.x,
     y: spawn.y,
@@ -101,6 +109,7 @@ export function addPlayer(world, id, spawn = { x: 7, y: 7, z: 0 }) {
     message: "",
     messageUntil: 0,
   };
+  if (!npc) grantStarterLoadout(player);
   world.players[id] = player;
   return player;
 }

@@ -93,8 +93,9 @@ share one navigation model (`src/client/menu-nav.js`, applied in `panels.js` and
   on the Back row only; value rows change with J and L.
 - Back goes up one level. Settings goes back to the Escape menu with its row
   still selected, and every outermost menu (the Escape menu, the bag, the pickup
-  grid, the trader conversation) goes back to the world. The item list inside
-  the conversation goes back to the conversation first. With no menu open, Q or
+  grid, the trader conversation) goes back to the world. Trade goes back to the
+  conversation. Back from a container returns to the source list while the
+  tile holds at least two sources. With no menu open, Q or
   Escape closes the hearing log, and otherwise opens the Escape menu.
 - X and Y keep their world meanings, and each replaces the open menu or panel: X
   shows the Escape menu, and Y shows the bag. A second press of the same button
@@ -167,7 +168,7 @@ Three client modules make the layer, and `render.js` keeps the one draw path:
 `loop.js` builds the view from the scene each frame (`ui-view.js`), calls
 `layoutUi`, hands the result to the renderer as `scene.ui`, and `input.js` turns
 element actions into the same functions the keys call. `inventory-panel.js` and
-`shop-panel.js` hold only the selection and scroll state. The in-game keyboard
+`shop-panel.js` hold panel state, including the private trade draft. The in-game keyboard
 types into `scene.chatDraft`; a physical keyboard types through `keydown`. No
 element has focus, so the system keyboard never opens. The loading screen draws
 as soon as the font loads, and `canvas[data-ready]` marks that the world's
@@ -213,3 +214,10 @@ NPC, and panel priority remain in `interact_test.ts`.
 `tests/e2e/action-input.spec.ts` checks interruption, aim cancellation, and
 simultaneous touch movement and throwing. `tests/e2e/simple-controls.spec.ts`
 checks mining on contact, cancellation on release, and the palette editor.
+
+## Item panel controls
+
+Tap a slot once to select it. Tap it again to hold or take the stack. The bag
+has Hold and Drop commands. Pickup and container panels have Take. See
+[bag and ground](inventory-and-shop.md#bag-and-ground) and
+[trade controls](inventory-and-shop.md#trade).

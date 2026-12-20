@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { inventoryOf } from "../../src/shared/items.js";
+import { containers } from "../../src/shared/containers.js";
+import {
+  addStack,
+  inventoryOf,
+  MAX_STACK_COUNT,
+} from "../../src/shared/items.js";
 import { heldItem } from "../../src/shared/mining.js";
 import {
   CRIT_STUN_TICKS,
@@ -402,6 +407,8 @@ test("PvP needs manual swings and simultaneous lethal strikes count for both pla
   const west = sim.join("west");
   Object.assign(east, { x: 16.8, y: 16, health: 1 });
   Object.assign(west, { x: 16, y: 16, health: 1 });
+  addStack(inventoryOf(east), "coin", 17);
+  addStack(inventoryOf(east), "coal", 6);
   for (const player of [east, west]) {
     sim.enqueue(player.id, { type: "hotbar-select", slot: 0 });
   }
@@ -417,6 +424,18 @@ test("PvP needs manual swings and simultaneous lethal strikes count for both pla
   expect(east.hitTick).toBe(sim.world.tick);
   expect(west.hitTick).toBe(sim.world.tick);
   expect(swingEntries(sim.world)).toEqual([]);
+  const bodies = [...containers(sim.world)];
+  expect(bodies).toHaveLength(2);
+  const loot = bodies.find(({ stacks }) =>
+    stacks.some(({ kind }) => kind === "coin")
+  )!;
+  expect(loot.stacks).toEqual([
+    { kind: "pickaxe", count: 1 },
+    { kind: "stone sword", count: 1 },
+    { kind: "coin", count: 17 },
+    { kind: "coal", count: 6 },
+  ]);
+  expect(inventoryOf(east)).toEqual([]);
   sim.input(east.id, { x: 1, y: 0 });
   sim.advanceTicks(DEATH_FADE_TICKS - 1);
   expect(east).toMatchObject({ health: 0, x: 16.8, y: 16 });
@@ -424,6 +443,52 @@ test("PvP needs manual swings and simultaneous lethal strikes count for both pla
   expect(east.health).toBe(ENCOUNTER_HEALTH);
   expect(west.health).toBe(ENCOUNTER_HEALTH);
   expect(east.x).not.toBe(16.8);
+  expect(inventoryOf(east)).toEqual([
+    { kind: "pickaxe", count: 1 },
+    { kind: "stone sword", count: 1 },
+  ]);
+  expect(sim.join(east.id)).toBe(east);
+  expect(inventoryOf(east)).toHaveLength(2);
+
+  const full = sim.join("full");
+  const late = sim.join("late");
+  for (const actor of [full, late]) {
+    Object.assign(actor, { x: loot.x, y: loot.y + 1, z: loot.z });
+  }
+  addStack(inventoryOf(full), "coin", MAX_STACK_COUNT);
+  const results: unknown[] = [];
+  for (const actor of [full, late, east]) {
+    sim.enqueue(actor.id, {
+      type: "pickup",
+      x: loot.x,
+      y: loot.y,
+      z: loot.z,
+      source: loot.id,
+      kind: "coin",
+      count: 17,
+    }, (result) => results.push(result.ok));
+  }
+  sim.advanceTicks();
+  expect(results).toEqual([false, true, false]);
+  expect(inventoryOf(late).find(({ kind }) => kind === "coin")?.count).toBe(17);
+  expect(loot.stacks.some(({ kind }) => kind === "coin")).toBe(false);
+  Object.assign(east, {
+    x: loot.x,
+    y: loot.y,
+    z: loot.z,
+    health: 0,
+    hitTick: sim.world.tick + 1,
+  });
+  sim.advanceTicks();
+  expect(
+    [...containers(sim.world)].filter(({ x, y, z }) =>
+      x === loot.x && y === loot.y && z === loot.z
+    ).map(({ id }) => id),
+  ).toHaveLength(2);
+  sim.leave(east.id);
+  expect([...containers(sim.world)].some(({ id }) => id === loot.id)).toBe(
+    true,
+  );
 });
 
 for (const species of ["skeleton", "zombie"] as const) {

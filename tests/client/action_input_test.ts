@@ -278,6 +278,7 @@ test("a consumed pickup press cannot arm or repeat a terrain action", () => {
     y: 5,
     z: 1,
     kind: "coal",
+    count: 1,
   }]);
 });
 

@@ -5,18 +5,8 @@ import { recordSound } from "./sound.js";
 import { WORLD_TOP } from "./terrain.js";
 
 /**
- * Items. An item kind names a type of item. A stack holds items of one kind
- * with a count. Two places hold stacks:
- *
- * - A **dropped item** list lies on a whole tile. It holds one stack per kind,
- *   in the order the kinds first landed, and the world host keeps it in
- *   `droppedItems(world)`.
- * - An **inventory** belongs to one entity (`inventoryOf(player)`). It also
- *   holds one stack per kind, in the order the kinds were first picked up.
- *
- * Both are plain `Stack[]` lists that `addStack` and `takeStack` change, so a
- * pickup grid (#18), an inventory panel (#19), and a shop (#20) read and move
- * stacks without any new storage. Only the world host changes them.
+ * A bag, a ground tile, and a container each keep a separate stack list.
+ * The host merges matching kinds and checks the stack cap before a transfer.
  */
 
 /**
@@ -27,7 +17,7 @@ import { WORLD_TOP } from "./terrain.js";
 /** @typedef {{x:number,y:number,z:number}} Tile */
 /** @typedef {import('./world.js').World} World */
 /** @typedef {import('./world.js').Player} Player */
-/** @typedef {Tile & {stacks:Stack[]}} DroppedEntry the stacks that lie on one tile */
+/** @typedef {Tile & {stacks:Stack[],stamps?:number[]}} DroppedEntry the stacks that lie on one tile */
 
 export const STONE_ITEM = "stone";
 export const COIN = "coin";
@@ -140,15 +130,68 @@ export function cycleIndex(stackCount, nowMs) {
 /** @typedef {Player & {inventory?:Stack[]}} Carrier */
 
 /**
- * An entity's inventory. A new one holds one pickaxe, which the entity holds
- * (`heldItem` in `mining.js`). It is made on first use, so every entity that
- * the world host adds has it.
+ * The live inventory of an entity.
  * @param {Player} player @returns {Stack[]}
  */
 export function inventoryOf(player) {
   const carrier = /** @type {Carrier} */ (player);
-  carrier.inventory ??= [{ kind: PICKAXE, count: 1 }];
+  carrier.inventory ??= [];
   return carrier.inventory;
+}
+
+/** @param {Player} player */
+export function grantStarterLoadout(player) {
+  const bag = inventoryOf(player);
+  bag.splice(0, bag.length, { kind: PICKAXE, count: 1 }, {
+    kind: STONE_SWORD,
+    count: 1,
+  });
+  player.held = PICKAXE;
+}
+
+/** Clear equipment references to items the player no longer owns. @param {Player} player */
+export function reconcileEquipment(player) {
+  const bag = inventoryOf(player);
+  /** @param {string|null|undefined} kind */
+  const owns = (kind) => bag.some((stack) => stack.kind === kind);
+  if (!owns(player.held)) player.held = "";
+  const bar = player.hotbar;
+  if (!bar) return;
+  for (const [index, kind] of bar.slots.entries()) {
+    if (owns(kind)) continue;
+    bar.slots[index] = null;
+    if (bar.active === index) bar.active = null;
+  }
+  if (bar.pending && !owns(bar.pending.kind)) bar.pending = null;
+}
+
+/** @type {WeakMap<Player, Map<string, Set<string>>>} */
+const suppressedDrops = new WeakMap();
+
+/** @param {Player} player */
+export function playerTile(player) {
+  return { x: centerTile(player.x), y: centerTile(player.y), z: player.z };
+}
+
+/** @param {World} world @param {Player} player @param {unknown} kind */
+export function dropFromBag(world, player, kind) {
+  const bag = inventoryOf(player);
+  const index = stackIndexOfKind(bag, kind);
+  if (index < 0) return { ok: false, reason: "item unavailable" };
+  const stack = bag[index];
+  const tile = playerTile(player);
+  if (!dropItem(world, tile, stack.kind)) {
+    return { ok: false, reason: "ground stack is full" };
+  }
+  if (--stack.count === 0) bag.splice(index, 1);
+  reconcileEquipment(player);
+  let suppression = suppressedDrops.get(player);
+  if (!suppression) suppressedDrops.set(player, suppression = new Map());
+  const key = tileKey(tile);
+  let kinds = suppression.get(key);
+  if (!kinds) suppression.set(key, kinds = new Set());
+  kinds.add(stack.kind);
+  return { ok: true };
 }
 
 /** @param {Tile} tile */
@@ -158,7 +201,7 @@ function tileKey(tile) {
 
 /**
  * @typedef {object} DroppedStore
- * @property {Map<string,DroppedEntry>} tiles
+ * @property {Map<string,DroppedEntry & {stamps:number[]}>} tiles
  * @property {number} version raised on every change, so a sender can skip unchanged lists
  */
 
@@ -177,7 +220,12 @@ export function droppedItems(world) {
 
 /** The stacks on a tile, or an empty list. The list is the live one: copy it before keeping it. @param {World} world @param {Tile} tile @returns {Stack[]} */
 export function droppedAt(world, tile) {
-  return droppedItems(world).tiles.get(tileKey(tile))?.stacks ?? [];
+  return droppedEntry(world, tile)?.stacks ?? [];
+}
+
+/** @param {World} world @param {Tile} tile */
+export function droppedEntry(world, tile) {
+  return droppedItems(world).tiles.get(tileKey(tile));
 }
 
 /**
@@ -188,10 +236,10 @@ export function dropItem(world, tile, kind, count = 1) {
   const store = droppedItems(world);
   const key = tileKey(tile);
   const entry = store.tiles.get(key) ??
-    { x: tile.x, y: tile.y, z: tile.z, stacks: [] };
+    { x: tile.x, y: tile.y, z: tile.z, stacks: [], stamps: [] };
   if (!addStack(entry.stacks, kind, count)) return false;
   store.tiles.set(key, entry);
-  store.version++;
+  entry.stamps[stackIndexOfKind(entry.stacks, kind)] = ++store.version;
   return true;
 }
 
@@ -215,9 +263,9 @@ export function inPickupReach(player, tile) {
  * host handles requests one at a time, so when two entities ask for one stack,
  * the first request gets it and the second one is refused with "nothing to
  * pick up".
- * @param {World} world @param {string} playerId @param {Tile} tile @param {unknown} kind @returns {PickupResult}
+ * @param {World} world @param {string} playerId @param {Tile} tile @param {unknown} kind @param {unknown} [count] @param {unknown} [stamp] @returns {PickupResult}
  */
-export function pickUp(world, playerId, tile, kind) {
+export function pickUp(world, playerId, tile, kind, count, stamp) {
   const player = world.players[playerId];
   if (!player) return { ok: false, reason: "unknown player" };
   if (
@@ -236,12 +284,15 @@ export function pickUp(world, playerId, tile, kind) {
   const entry = store.tiles.get(key);
   const index = entry ? stackIndexOfKind(entry.stacks, kind) : -1;
   if (!entry || index < 0) return { ok: false, reason: "nothing to pick up" };
-  const stack = entry.stacks[index];
-  // Check room first so a full inventory stack leaves the dropped stack in place.
-  if (!addStack(inventoryOf(player), stack.kind, stack.count)) {
-    return { ok: false, reason: "inventory is full" };
+  if (stamp !== undefined && stamp !== entry.stamps[index]) {
+    return { ok: false, reason: "stack changed" };
   }
-  entry.stacks.splice(index, 1);
+  const result = takeIntoBag(player, entry.stacks, kind, count);
+  if (!result.ok) return result;
+  entry.stamps.splice(index, 1);
+  for (const actor of Object.values(world.players)) {
+    suppressedDrops.get(actor)?.get(key)?.delete(result.kind);
+  }
   if (!entry.stacks.length) store.tiles.delete(key);
   store.version++;
   recordSound(world, {
@@ -251,6 +302,21 @@ export function pickUp(world, playerId, tile, kind) {
     z: tile.z,
     source: playerId,
   });
+  return result;
+}
+
+/** @param {Player} player @param {Stack[]} stacks @param {unknown} kind @param {unknown} [count] @returns {PickupResult} */
+export function takeIntoBag(player, stacks, kind, count) {
+  const index = stackIndexOfKind(stacks, kind);
+  if (index < 0) return { ok: false, reason: "nothing to pick up" };
+  const stack = stacks[index];
+  if (count !== undefined && stack.count !== count) {
+    return { ok: false, reason: "stack changed" };
+  }
+  if (!addStack(inventoryOf(player), stack.kind, stack.count)) {
+    return { ok: false, reason: "inventory is full" };
+  }
+  stacks.splice(index, 1);
   return { ok: true, kind: stack.kind, count: stack.count };
 }
 
@@ -261,15 +327,25 @@ export function pickUp(world, playerId, tile, kind) {
  */
 export function collectOverlappingDrops(world, player, notify) {
   const { tiles } = droppedItems(world);
-  if (!tiles.size) return;
+  const suppression = suppressedDrops.get(player);
   const { x, y, z } = player;
   const reach = ((player.size ?? PLAYER_SIZE) + DROP_SIZE) / 2;
+  if (suppression) {
+    for (const key of suppression.keys()) {
+      const entry = tiles.get(key);
+      if (
+        !entry || entry.z !== z || Math.abs(x - entry.x) >= reach ||
+        Math.abs(y - entry.y) >= reach
+      ) suppression.delete(key);
+    }
+  }
   for (let ty = Math.floor(y - reach) + 1; ty < y + reach; ty++) {
     for (let tx = Math.floor(x - reach) + 1; tx < x + reach; tx++) {
       const tile = { x: tx, y: ty, z };
       const entry = tiles.get(tileKey(tile));
       if (!entry) continue;
       for (const { kind } of [...entry.stacks]) {
+        if (suppression?.get(tileKey(tile))?.has(kind)) continue;
         const result = pickUp(world, player.id, tile, kind);
         if (result.ok) notify?.(player.id, tile, kind, result.count);
       }
@@ -289,6 +365,7 @@ export function droppedEntries(world) {
     y: entry.y,
     z: entry.z,
     stacks: copyStacks(entry.stacks),
+    stamps: [...entry.stamps],
   }));
 }
 

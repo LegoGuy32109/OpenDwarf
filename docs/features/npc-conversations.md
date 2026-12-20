@@ -16,10 +16,9 @@ Confirming a choice speaks that line. The host speaks it through the player's
 own speech queue, so it gets a bubble, chatter, and syllable reveal like typed
 chat, and anyone who can hear the player hears it under the usual hearing rules.
 
-- "I have ore to trade" speaks the line and opens the item list as a child menu.
-  Back returns to the conversation with that choice still selected. The list
-  opens at once and does not wait for the host: opening it is navigation, and
-  the host checks every sale in the list (see [spoken sales](#spoken-sales)).
+- "I have ore to trade" speaks the line and opens a private trade draft.
+  Back returns to the conversation with that choice still selected. The draft
+  opens immediately. The host checks each submitted offer.
 - "What do you buy?" speaks the line, and the trader answers it.
 
 Navigation follows the shared model (see
@@ -72,45 +71,18 @@ player's request waits in the queue behind it.
   and the reply queue.
 - `src/shared/dialogue.js`: authored NPC dialogue and its edit instructions.
 - `src/client/shop-panel.js`: the panel's two levels, the conversation and the
-  item list. `menu-nav.js` names them `shop` and `shop-items`; `parentLevel`
+  trade draft. `menu-nav.js` names them `shop` and `shop-items`; `parentLevel`
   makes the conversation the parent.
 - `src/client/client-actions.js`: `talkRequest` sends `talk` (with a `sale` for
-  a spoken sale), and `typing` keeps the thought icon up while the panel is
-  open.
+  a spoken sale) and `submitTrade` sends the draft. `typing` keeps the thought
+  icon up while the panel is open.
 - `src/shared/control-wire.js`: the `talk` schema the host checks.
 
-## Spoken sales
+## Trade offers
 
-The item list's rows are "Sell all ore" and one "Sell all [ore]" row per carried
-ore kind, each with its quantity and total in coins (see
-[inventory and shop](inventory-and-shop.md)). There is no quantity submenu.
-Confirming a row sends `talk` with the `sale` choice (`SALE_CHOICE`) and a
-`sale` naming one kind or `all`. The host runs `createConversations().ask`,
-which:
-
-1. checks the player, the NPC, the reach (`reachesTrader`), that the kind is one
-   the trader buys, and the one-unanswered-request rule. A sale is a request, so
-   a player with an unanswered request is refused, and nothing is spoken or
-   sold;
-2. speaks the player's line, "Sell all coal" or "Sell all ore", through the
-   player's speech queue;
-3. sells at once with `sellItems`, the existing sale rule, so the inventory and
-   the seller's private system line ("Sold coal ×3 for 3 coins") change when the
-   host accepts, before the reply;
-4. picks the trader's reply from the outcome's three authored lines in
-   `SALE_REPLIES`, with the real numbers, and adds it to the same reply queue.
-
-The outcomes are `kind` (a per-kind sale accepted), `all` (an all-ore sale
-accepted), `nothing` (nothing to sell), and `full` (the coin stack has no room).
-An all-ore request sells every ore kind the player holds, and a per-kind request
-sells all the player holds of that kind. A `nothing` or `full` outcome is spoken
-and answered but changes nothing. Moving away or backing out does not cancel a
-confirmed sale: the host has already decided it, and the reply still arrives.
-
-The panel keeps the item list open when the host refuses a request, and shows
-the reason in the notice line, such as "Ulgar still owes you an answer". The
-panel closes when the player leaves reach of the NPC it talks to, not any
-trader.
-
-Greetings and farewells, quantity submenus, and further topics are outside this
-version. There is no generated dialogue or word-level audio.
+Offer Trade sends both selected lots and the trader stock revision. The host
+checks the same reach and unanswered-request rules as conversation choices.
+On success, the player speaks their offer and the trader queues an answer.
+Only the player receives the receipt with the items and coins exchanged.
+On rejection, the draft stays open with the reason and current stock. See
+[prices and settlement](inventory-and-shop.md#trade).

@@ -318,12 +318,15 @@ test.describe("phone", () => {
     await tapUi(page, "btn:bag");
     await expect.poll(() => hasUi(page, "panel:bag")).toBe(true);
     await tapUi(page, "slot:diamond");
+    await tapUi(page, "slot:diamond");
     await expect.poll(() =>
       readWorld(page, (__world) => {
         const { scene } = __world;
         return scene.world.players[scene.localId].held;
       })
     ).toBe("diamond");
+    await tapUi(page, "btn:bag");
+    await expect.poll(() => hasUi(page, "panel:bag")).toBe(true);
     await evidenceShot(page, "inventory-panel-phone");
     await tapUi(page, "btn:bag-close");
     // Stand south of Ulgar with the aim held north, so interact opens the shop.
@@ -347,9 +350,11 @@ test.describe("phone", () => {
     await expect.poll(() => shopOpen(page)).toBe(true);
     await evidenceShot(page, "shop-conversation-phone");
     await tapUi(page, "row:talk:sell");
-    await expect.poll(() => hasUi(page, "row:all")).toBe(true);
+    await expect.poll(() => hasUi(page, "btn:trade-offer")).toBe(true);
     await evidenceShot(page, "shop-panel-phone");
-    await tapUi(page, "row:gold ore");
+    await tapUi(page, "row:0:gold ore");
+    await tapUi(page, "btn:trade-all");
+    await tapUi(page, "btn:trade-offer");
     // A sale is a request: the next one waits for Ulgar's answer.
     await waitFor(
       page,
@@ -363,7 +368,11 @@ test.describe("phone", () => {
         ),
       { maxTicks: 600, message: "Ulgar answered the first sale" },
     );
-    await tapUi(page, "row:all");
+    for (const kind of ["coal", "diamond"]) {
+      await tapUi(page, `row:0:${kind}`);
+      await tapUi(page, "btn:trade-all");
+    }
+    await tapUi(page, "btn:trade-offer");
     await expect.poll(async () =>
       (await readWorld(page, (__world) => __world.scene.inventory)).find((
         stack,

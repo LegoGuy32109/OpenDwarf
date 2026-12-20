@@ -1,6 +1,9 @@
 import { test } from "bun:test";
 import { createOpenField as field } from "./fixtures.ts";
 import { assert, assertEquals } from "@std/assert";
+import { createSimulation } from "../../src/shared/simulation.js";
+import { roomRecipe } from "../../src/shared/world-recipes.js";
+import { startHotbar } from "../../src/shared/hotbar.js";
 import { addPlayer, advanceTicks } from "../../src/shared/world.js";
 import {
   COAL,
@@ -21,9 +24,11 @@ import {
   addStack,
   collectOverlappingDrops,
   cycleIndex,
+  dropFromBag,
   dropItem,
   droppedAt,
   droppedEntries,
+  droppedEntry,
   droppedItems,
   ICON_CYCLE_MS,
   inPickupReach,
@@ -82,10 +87,13 @@ test("stacks merge by kind and refuse bad counts", () => {
   assertEquals(stacks, [{ kind: "stone", count: 3 }]);
 });
 
-test("every entity starts with one pickaxe, held", () => {
+test("a fresh player starts with both tools and holds the pickaxe", () => {
   const world = field();
   const player = addPlayer(world, "self", { x: 5, y: 5, z: 1 });
-  assertEquals(inventoryOf(player), [{ kind: PICKAXE, count: 1 }]);
+  assertEquals(inventoryOf(player), [{ kind: PICKAXE, count: 1 }, {
+    kind: "stone sword",
+    count: 1,
+  }]);
   assertEquals(heldItem(player), PICKAXE);
   assert(inventoryOf(player) === inventoryOf(player), "one live list");
 });
@@ -172,6 +180,7 @@ test("pickup moves the named whole stack into the inventory", () => {
   assertEquals(result, { ok: true, kind: "coal", count: 3 });
   assertEquals(inventoryOf(player), [
     { kind: PICKAXE, count: 1 },
+    { kind: "stone sword", count: 1 },
     { kind: "coal", count: 3 },
   ]);
   assertEquals(droppedAt(world, tile), [{ kind: "stone", count: 1 }]);
@@ -187,7 +196,7 @@ test("pickup moves the named whole stack into the inventory", () => {
   });
   dropItem(world, tile, "coal");
   pickUp(world, "self", tile, "coal");
-  assertEquals(inventoryOf(player)[1], { kind: "coal", count: 4 });
+  assertEquals(inventoryOf(player)[2], { kind: "coal", count: 4 });
 });
 
 test("pickup takes the chosen stack and leaves the others in place", () => {
@@ -202,7 +211,7 @@ test("pickup takes the chosen stack and leaves the others in place", () => {
     { kind: "coal", count: 3 },
     { kind: "stone", count: 1 },
   ]);
-  assertEquals(inventoryOf(player)[1], { kind: "gold ore", count: 2 });
+  assertEquals(inventoryOf(player)[2], { kind: "gold ore", count: 2 });
   // A kind that is not on the tile, or not a kind at all, changes nothing.
   assertEquals(pickUp(world, "self", tile, "gold ore"), {
     ok: false,
@@ -230,8 +239,11 @@ test("two simultaneous pickups give the stack to one player only", () => {
   ];
   assertEquals(results[0], { ok: true, kind: "diamond", count: 1 });
   assertEquals(results[1], { ok: false, reason: "nothing to pick up" });
-  assertEquals(inventoryOf(first).length, 2);
-  assertEquals(inventoryOf(second), [{ kind: PICKAXE, count: 1 }]);
+  assertEquals(inventoryOf(first).length, 3);
+  assertEquals(inventoryOf(second), [{ kind: PICKAXE, count: 1 }, {
+    kind: "stone sword",
+    count: 1,
+  }]);
   assertEquals(droppedAt(world, tile), []);
 });
 
@@ -342,3 +354,117 @@ function pickupChoice() {
   }
   return { world, player };
 }
+
+test("manual drops stay under a stationary dropper until departure", () => {
+  const world = field();
+  const player = addPlayer(world, "dropper", tile);
+  addStack(inventoryOf(player), "iron ore", 2);
+  addStack(inventoryOf(player), "coal");
+  assert(dropFromBag(world, player, "iron ore").ok);
+  assert(dropFromBag(world, player, "iron ore").ok);
+  assert(dropFromBag(world, player, "coal").ok);
+  for (let i = 0; i < 3; i++) collectOverlappingDrops(world, player);
+  assertEquals(droppedAt(world, tile), [{ kind: "iron ore", count: 2 }, {
+    kind: "coal",
+    count: 1,
+  }]);
+  dropItem(world, tile, "diamond");
+  collectOverlappingDrops(world, player);
+  assertEquals(
+    inventoryOf(player).find(({ kind }) => kind === "diamond")?.count,
+    1,
+  );
+  player.x++;
+  collectOverlappingDrops(world, player);
+  assertEquals(pickUp(world, player.id, tile, "coal", 1), {
+    ok: true,
+    kind: "coal",
+    count: 1,
+  });
+  player.x--;
+  collectOverlappingDrops(world, player);
+  assertEquals(
+    inventoryOf(player).find(({ kind }) => kind === "iron ore")?.count,
+    2,
+  );
+  assertEquals(droppedAt(world, tile), []);
+});
+
+test("another player collects a manual drop and exhaustion clears equipment", () => {
+  const world = field();
+  const player = addPlayer(world, "dropper", tile);
+  const other = addPlayer(world, "other", tile);
+  inventoryOf(other).splice(0);
+  other.held = "";
+  startHotbar(player);
+  player.hotbar!.pending = {
+    slot: 1,
+    kind: PICKAXE,
+    startTick: 0,
+    readyTick: 5,
+  };
+  assert(dropFromBag(world, player, PICKAXE).ok);
+  assertEquals(heldItem(player), "");
+  assertEquals(player.hotbar, {
+    slots: ["stone sword", null, null],
+    active: null,
+    pending: null,
+  });
+  collectOverlappingDrops(world, other);
+  assertEquals(inventoryOf(other), [{ kind: PICKAXE, count: 1 }]);
+  assertEquals(heldItem(other), "");
+  assertEquals(droppedAt(world, tile), []);
+});
+
+test("a capped ground stack refuses a drop and a changed stack refuses a take", () => {
+  const world = field();
+  const player = addPlayer(world, "dropper", tile);
+  addStack(inventoryOf(player), "coal");
+  dropItem(world, tile, "coal", MAX_STACK_COUNT);
+  assertEquals(dropFromBag(world, player, "coal").ok, false);
+  assertEquals(pickUp(world, player.id, tile, "coal", 1).ok, false);
+  assertEquals(droppedAt(world, tile)[0].count, MAX_STACK_COUNT);
+  assertEquals(
+    inventoryOf(player).find(({ kind }) => kind === "coal")?.count,
+    1,
+  );
+});
+
+test("a stale take cannot collect an identical replacement stack", () => {
+  const world = field();
+  const player = addPlayer(world, "player", tile);
+  dropItem(world, tile, "coal");
+  const stamp = droppedEntry(world, tile)?.stamps[0];
+  assert(stamp);
+  assert(pickUp(world, player.id, tile, "coal", 1, stamp).ok);
+  dropItem(world, tile, "coal");
+  assertEquals(pickUp(world, player.id, tile, "coal", 1, stamp), {
+    ok: false,
+    reason: "stack changed",
+  });
+  assertEquals(droppedAt(world, tile), [{ kind: "coal", count: 1 }]);
+});
+
+test("the simulation applies a repeated drop request once", () => {
+  const simulation = createSimulation(roomRecipe(1));
+  const player = simulation.join("dropper");
+  addStack(inventoryOf(player), "iron ore", 2);
+  const received: unknown[] = [];
+  for (let i = 0; i < 2; i++) {
+    simulation.enqueue(player.id, {
+      type: "drop",
+      request: 3,
+      kind: "iron ore",
+    }, ({ ok }) => received.push(ok));
+  }
+  simulation.advanceTicks();
+  assertEquals(received, [true, false]);
+  assertEquals(
+    inventoryOf(player).find(({ kind }) => kind === "iron ore")?.count,
+    1,
+  );
+  assertEquals(droppedAt(simulation.world, player), [{
+    kind: "iron ore",
+    count: 1,
+  }]);
+});

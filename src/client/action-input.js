@@ -1,5 +1,6 @@
 // @ts-check
 // The action lifecycle is shared by pointer, keyboard, and controller input.
+import { itemSourcesAt } from "./display.js";
 import {
   createActionGesture,
   MINING_REFRESH_TICKS,
@@ -140,10 +141,7 @@ export function pressAction(ctx, source, x = 0, y = 0) {
   cancelMovementMining(ctx);
   const item = heldDisplay(ctx);
   const capabilities = actionCapabilities(item);
-  const look =
-    source === "keyboard" && (capabilities.place || capabilities.mine)
-      ? idleAimDirection(ctx)
-      : null;
+  const look = source === "keyboard" ? idleAimDirection(ctx) : null;
   const aim = look && (look.x || look.y) ? look : undefined;
   if (interact(ctx, aim)) return;
   if (
@@ -228,6 +226,14 @@ function updateIdleAim(ctx) {
   const capabilities = actionCapabilities(heldDisplay(ctx));
   const aim = idleAimDirection(ctx);
   const preview = Boolean(aim.x || aim.y);
+  const target = targetOf(ctx, preview ? aim : actionDirection(ctx));
+  if (target && itemSourcesAt(ctx, target).length && !attackLocked(ctx)) {
+    scene.tileAim = target;
+    scene.tileAimMarker = true;
+    updateAimLease(ctx, false);
+    scene.swordAim = null;
+    return;
+  }
   updateAimLease(ctx, capabilities.melee && preview);
   if (!capabilities.melee) {
     scene.swordAim = null;

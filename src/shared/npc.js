@@ -10,7 +10,7 @@ const DIRECTIONS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 /** One corner NPC uses the same tile move as a person. It walks the 2×2 square whose corner is `origin`. */
 /** @param {World} world @param {{x:number,y:number,z:number}} [origin] */
 export function createCornerNpc(world, origin = { x: 2, y: 2, z: 0 }) {
-  const npc = addPlayer(world, "npc-corner", origin);
+  const npc = addPlayer(world, "npc-corner", origin, true);
   if (world.players.self?.free) {
     enableLocomotion(npc);
     const waypoints = [

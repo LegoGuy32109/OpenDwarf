@@ -1,4 +1,6 @@
 // @ts-check
+import { scrollPickup } from "./panels.js";
+import { pickupGridStacks, pickupSources } from "./pickup-grid-view.js";
 
 /**
  * The bridge from the game to the canvas UI: the `UiView` that `ui.js` lays out,
@@ -91,6 +93,8 @@ function uiView(ctx) {
       !player.npc && player.id !== "npc-corner"
     ).length;
   const touch = Boolean(ctx.touchQuery?.matches);
+  const grid = ctx.pickupGrid;
+  const sources = grid.tile ? pickupSources(ctx) : [];
   return {
     width: ctx.canvas.clientWidth,
     height: ctx.canvas.clientHeight,
@@ -133,7 +137,20 @@ function uiView(ctx) {
     },
     logButton: { open: ui.logOpen },
     bagOpenButton: bag.isOpen,
-    pickupOpen: scene.pickupCells.length > 0,
+    pickupOpen: Boolean(grid.tile),
+    pickup: grid.tile
+      ? {
+        title: grid.source === null
+          ? "Sources"
+          : sources.find(({ id }) => id === grid.source && id)?.title ??
+            "Pickup",
+        stacks: pickupGridStacks(ctx),
+        selected: grid.selected,
+        top: grid.top,
+        columns: grid.columns,
+        sources: grid.source === null ? sources : undefined,
+      }
+      : undefined,
     chat: scene.chatOpen
       ? {
         open: true,
@@ -160,7 +177,7 @@ function uiView(ctx) {
       level: shop.level,
       title: shop.npc?.name ?? "Shopkeeper",
       choices: shop.choices,
-      rows: shop.rows,
+      trade: shop.trade,
       selected: shop.selected,
       scroll: shop.scroll,
     },
@@ -180,17 +197,34 @@ export function currentLayout(ctx) {
 export function scrollList(ctx, list, pixels) {
   const { scene, ui } = ctx;
   const layout = scene.ui?.layout ?? currentLayout(ctx);
+  const trade = list === "trade:0" || list === "trade:1";
   const unit = list === "log"
     ? 20 * layout.ts
-    : (Math.max(40 * scene.uiScale, 16 * layout.ts + 12 * scene.uiScale) +
-      4 * scene.uiScale);
-  const key = list === "log" ? "log" : "shop";
+    : list === "pickup"
+    ? (layout.elements.find((el) => el.id.startsWith("take:"))?.rect.h ?? 40) +
+      4
+    : trade
+    ? (layout.elements.find((el) =>
+      el.scroll === list && el.kind === "trade-row"
+    )?.rect.h ?? 42) + 2
+    : Math.max(40 * scene.uiScale, 16 * layout.ts + 12 * scene.uiScale) +
+      4 * scene.uiScale;
+  const key = list === "log"
+    ? "log"
+    : list === "pickup"
+    ? "pickup"
+    : list === "trade:0"
+    ? "tradeLeft"
+    : list === "trade:1"
+    ? "tradeRight"
+    : "shop";
   ui.scrollRemainder[key] += pixels;
   const rows = Math.trunc(ui.scrollRemainder[key] / unit);
   if (!rows) return;
   ui.scrollRemainder[key] -= rows * unit;
   if (list === "log") ui.logScroll = Math.max(0, ui.logScroll - rows);
-  else ctx.shop.scrollBy(rows);
+  else if (list === "pickup") scrollPickup(ctx, rows);
+  else ctx.shop.scrollBy(rows, trade ? Number(list.slice(-1)) : undefined);
 }
 
 /** @param {Context} ctx */

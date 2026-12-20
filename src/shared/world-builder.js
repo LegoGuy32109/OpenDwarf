@@ -389,7 +389,7 @@ function seedTerrain(world, definition, generate) {
 /** @param {import('./world.js').World} world @param {WorldDefinition} definition */
 function seedEntities(world, definition) {
   for (const entity of definition.entities) {
-    const player = addPlayer(world, entity.id, entity.at);
+    const player = addPlayer(world, entity.id, entity.at, true);
     player.name = entity.name ?? "";
     player.npc = true;
     if (entity.role) player.role = entity.role;

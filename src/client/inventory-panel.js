@@ -1,12 +1,6 @@
 // @ts-check
 
-/**
- * The inventory panel's state. E, the bag button, or a gamepad button opens
- * the panel. IJKL, the look stick, or the D-pad moves the selection, and
- * interact or a tap makes the selected stack the held item. The UI layer
- * (`ui.js`) lays the panel out and draws it; `input.js` owns the input and
- * `context.js` the held item action, and this module owns the selection.
- */
+// The bag owns selection and sends hold and drop intents for the focused stack.
 
 import { createStickStepper } from "./stick-step.js";
 
@@ -24,17 +18,23 @@ const REPEAT_MS = 180;
  * @param {number} index @param {number} count @param {number} dx @param {number} dy
  * @returns {number}
  */
-export function stepInventorySelection(index, count, dx, dy) {
+export function stepInventorySelection(
+  index,
+  count,
+  dx,
+  dy,
+  columns = COLUMNS,
+) {
   if (count <= 0) return 0;
-  const column = index % COLUMNS + Math.sign(dx);
-  const row = Math.floor(index / COLUMNS) + Math.sign(dy);
-  const next = row * COLUMNS + column;
-  if (column >= 0 && column < COLUMNS && row >= 0 && next < count) return next;
+  const column = index % columns + Math.sign(dx);
+  const row = Math.floor(index / columns) + Math.sign(dy);
+  const next = row * columns + column;
+  if (column >= 0 && column < columns && row >= 0 && next < count) return next;
   if (dx && dy) {
-    const sideways = stepInventorySelection(index, count, dx, 0);
+    const sideways = stepInventorySelection(index, count, dx, 0, columns);
     return sideways !== index
       ? sideways
-      : stepInventorySelection(index, count, 0, dy);
+      : stepInventorySelection(index, count, 0, dy, columns);
   }
   return index;
 }
@@ -42,13 +42,17 @@ export function stepInventorySelection(index, count, dx, dy) {
 /**
  * @param {object} options
  * @param {(kind:string)=>void} options.onHold called when the player chooses an item to hold
+ * @param {(kind:string)=>void} [options.onDrop]
  * @param {()=>void} options.onOpenChange called after the panel opens or closes
  */
-export function createInventoryPanel({ onHold, onOpenChange }) {
+export function createInventoryPanel({ onHold, onDrop, onOpenChange }) {
   /** @type {Stack[]} */
   let stacks = [];
   let heldKind = "";
   let selected = 0;
+  let selectedKind = "";
+  let tapped = "";
+  let columns = COLUMNS;
   let isOpen = false;
   /** The last direction the stick pointed, and when it last stepped. */
   let lastDirection = { x: 0, y: 0 };
@@ -62,11 +66,13 @@ export function createInventoryPanel({ onHold, onOpenChange }) {
     lastDirection = { x: 0, y: 0 };
     stick.releaseFirst();
     // Start on the held item.
+    tapped = "";
     if (isOpen) {
       selected = Math.max(
         0,
         stacks.findIndex((s) => s.kind === heldKind),
       );
+      selectedKind = stacks[selected]?.kind ?? "";
     }
     onOpenChange();
   }
@@ -77,12 +83,28 @@ export function createInventoryPanel({ onHold, onOpenChange }) {
     if (stack) onHold(stack.kind);
   }
 
+  /** @param {number} dx @param {number} dy */
+  function move(dx, dy) {
+    selected = stepInventorySelection(selected, stacks.length, dx, dy, columns);
+    selectedKind = stacks[selected]?.kind ?? "";
+    tapped = "";
+  }
+
   return {
     get isOpen() {
       return isOpen;
     },
     toggle,
     confirm,
+    move,
+    drop() {
+      const stack = stacks[selected];
+      if (stack) onDrop?.(stack.kind);
+    },
+    /** @param {number} count */
+    fit(count) {
+      columns = count;
+    },
     /**
      * Take the current stacks and held item. Cheap to call every frame.
      * @param {Stack[]} nextStacks @param {string} nextHeld
@@ -90,7 +112,11 @@ export function createInventoryPanel({ onHold, onOpenChange }) {
     update(nextStacks, nextHeld) {
       stacks = nextStacks;
       heldKind = nextHeld;
-      if (selected >= stacks.length) selected = Math.max(0, stacks.length - 1);
+      const retained = stacks.findIndex((stack) => stack.kind === selectedKind);
+      selected = retained >= 0
+        ? retained
+        : Math.max(0, Math.min(selected, stacks.length - 1));
+      selectedKind = stacks[selected]?.kind ?? "";
     },
     /**
      * Step the selection from a look or D-pad direction. A direction steps when
@@ -108,12 +134,7 @@ export function createInventoryPanel({ onHold, onOpenChange }) {
       if (same && nowMs - lastStep < REPEAT_MS) return;
       lastDirection = direction;
       lastStep = nowMs;
-      selected = stepInventorySelection(
-        selected,
-        stacks.length,
-        direction.x,
-        direction.y,
-      );
+      move(direction.x, direction.y);
     },
     /**
      * Step the selection from a gamepad stick by the shared stick step rule.
@@ -123,19 +144,18 @@ export function createInventoryPanel({ onHold, onOpenChange }) {
       if (!isOpen) return;
       const step = stick.update(direction, nowMs);
       if (!step) return;
-      selected = stepInventorySelection(
-        selected,
-        stacks.length,
-        step.x,
-        step.y,
-      );
+      move(step.x, step.y);
     },
-    /** A tap selects the stack. With no hotbar, it also equips the stack. @param {string} kind @param {boolean} [selectOnly] */
-    tap(kind, selectOnly = false) {
+    /** @param {string} kind */
+    tap(kind) {
       const index = stacks.findIndex((stack) => stack.kind === kind);
       if (index < 0) return;
       selected = index;
-      if (!selectOnly) confirm();
+      selectedKind = kind;
+      if (tapped === kind) {
+        tapped = "";
+        confirm();
+      } else tapped = kind;
     },
     get selected() {
       return selected;

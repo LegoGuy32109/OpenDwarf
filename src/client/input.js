@@ -14,7 +14,6 @@ import { MUSIC_KEY, MUSIC_LEVELS } from "./music.js";
 import { EFFECTS_KEY, EFFECTS_LEVELS } from "./sfx.js";
 import { setZoomTarget, toggleFreeCamera } from "./camera-control.js";
 import { createTouchCamera } from "./touch-camera.js";
-import { hotbarDisplay } from "./display.js";
 import { activateHotbarSlot } from "./client-actions.js";
 import { hitTest } from "./ui-controls.js";
 import {
@@ -25,12 +24,7 @@ import {
 } from "./sprint-input.js";
 import { createPointerRouter } from "./ui-pointer.js";
 import { clamp, notify } from "./context.js";
-import {
-  MOVEMENT_KEYS,
-  openLevel,
-  panelLookInput,
-  stickDirection,
-} from "./input-values.js";
+import { MOVEMENT_KEYS, openLevel, stickDirection } from "./input-values.js";
 import { interact } from "./interact.js";
 import {
   actionPointer,
@@ -53,7 +47,7 @@ import {
   menuConfirm,
   menuStep,
   replaceWithBag,
-  tapPickupGrid,
+  tapPickupStack,
   toggleBag,
   toggleJoinPanel,
   toggleLog,
@@ -304,8 +298,20 @@ const UI_ACTIONS = {
   "btn:qr": toggleJoinPanel,
   "btn:update": () => location.reload(),
   "btn:log-close": (ctx) => toggleLog(ctx, false),
+  "btn:bag-hold": (ctx) => ctx.bag.confirm(),
+  "btn:bag-drop": (ctx) => ctx.bag.drop(),
+  "btn:pickup-close": goBack,
+  "btn:pickup-take": (ctx) => confirmOrInteract(ctx, "pointer"),
   "btn:bag-close": (ctx) => toggleBag(ctx, false),
-  "btn:shop-close": (ctx) => ctx.shop.close(),
+  "btn:shop-close": goBack,
+  "btn:trade-offer": (ctx) => ctx.shop.submit(),
+  "btn:trade-clear": (ctx) => ctx.shop.clear(),
+  "btn:trade-edit": (ctx) => ctx.shop.confirm(),
+  "btn:trade-less-percent": (ctx) => ctx.shop.adjust(-1, "percent"),
+  "btn:trade-less": (ctx) => ctx.shop.adjust(-1),
+  "btn:trade-all": (ctx) => ctx.shop.toggleAll(),
+  "btn:trade-more": (ctx) => ctx.shop.adjust(1),
+  "btn:trade-more-percent": (ctx) => ctx.shop.adjust(1, "percent"),
   "scrim:menu": closeMenu,
   "btn:resume": closeMenu,
   "btn:settings": (ctx) => {
@@ -390,8 +396,9 @@ function uiAction(ctx, element) {
     return activateHotbarSlot(ctx, Number(id.slice(7)));
   }
   if (id.startsWith("slot:")) {
-    return ctx.bag.tap(id.slice(5), Boolean(hotbarDisplay(ctx)));
+    return ctx.bag.tap(id.slice(5));
   }
+  if (id.startsWith("take:")) return tapPickupStack(ctx, id.slice(5));
   if (id.startsWith("row:")) return ctx.shop.tapRow(id.slice(4));
   if (id.startsWith("btn:session:")) return joinSession(ctx, id.slice(12));
   if (id.startsWith("btn:size:")) return chooseSize(ctx, id);
@@ -462,6 +469,16 @@ function globalKey(ctx, event) {
     return true;
   }
   const level = openLevel(ctx);
+  if (code === "Space" && event.shiftKey && level === "shop-items") {
+    event.preventDefault();
+    if (!event.repeat && ctx.nav.armed) ctx.shop.toggleAll();
+    return true;
+  }
+  if (code === "KeyX" && level === "bag") {
+    event.preventDefault();
+    if (!event.repeat) ctx.bag.drop();
+    return true;
+  }
   const slot = /^(?:Digit|Numpad)([1-9])$/.exec(code);
   if (
     slot && (level === null || level === "bag") && !event.ctrlKey &&
@@ -485,9 +502,16 @@ function menuKey(ctx, event) {
     return true;
   }
   if (ctx.shop.isOpen()) {
-    // A held key repeats in `shop.steer`.
     event.preventDefault();
-    if (!event.repeat && step[1]) ctx.shop.move(step[1]);
+    ctx.shop.move(
+      step[1],
+      step[0],
+      event.ctrlKey || event.altKey
+        ? "percent"
+        : event.shiftKey
+        ? "five"
+        : "single",
+    );
     return true;
   }
   return false;
@@ -503,14 +527,8 @@ function worldKey(ctx, event) {
   }
   gridKey(ctx, event.code, event.repeat);
   held.add(event.code);
-  if (
-    bag.isOpen && ["KeyI", "KeyJ", "KeyK", "KeyL"].includes(event.code) &&
-    !event.repeat
-  ) {
-    // Step on the key press itself, so a tap shorter than a frame still counts.
-    const look = panelLookInput(ctx);
-    bag.steer(stickDirection(look.x, look.y, 0.18), performance.now());
-  }
+  const step = MENU_KEYS[event.code];
+  if (bag.isOpen && step) bag.move(step[0], step[1]);
   const movement = MOVEMENT_KEYS.has(event.code);
   if (movement && !event.repeat) pressed.add(event.code);
   if (
@@ -584,7 +602,7 @@ export function createInput(ctx) {
     });
     /** @param {import('./ui-pointer.js').PointerPoint} point */
     const routePointer = (point) => {
-      if (router.down(point) === "world") tapPickupGrid(ctx, point.x, point.y);
+      router.down(point);
     };
     const touch = createTouchCamera(ctx, router, routePointer);
     /** @param {PointerEvent} event */

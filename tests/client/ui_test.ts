@@ -50,16 +50,25 @@ const ITEMS_PANEL = {
   choices: [],
 };
 const ROWS = [
-  { type: "all" as const, coins: 20, count: 5, enabled: true },
-  ...STACKS.map((stack) => ({
-    type: "stack" as const,
-    kind: stack.kind,
-    count: stack.count,
+  { kind: "coin", count: 0, offered: 0, price: 1 },
+  ...STACKS.filter((stack) => stack.kind !== "coin").map((stack) => ({
+    ...stack,
+    offered: 0,
     price: 1,
-    coins: stack.count,
-    enabled: stack.kind !== "pickaxe",
   })),
 ];
+const TRADE = {
+  columns: [{ rows: ROWS, total: 0, scroll: 0 }, {
+    rows: [{ kind: "coin", count: 1000, offered: 0, price: 1 }],
+    total: 0,
+    scroll: 0,
+  }],
+  side: 0,
+  selected: 3,
+  editing: false,
+  offerFocused: false,
+  pending: false,
+};
 
 function view(
   screen: { width: number; height: number; safe: UiView["safe"] },
@@ -180,7 +189,7 @@ for (const [name, screen] of Object.entries(SCREENS)) {
       inside(screen as typeof PORTRAIT, layout.byId.get(`slot:${stack.kind}`)!);
     }
     const shop = layoutUi(view(screen, {
-      shop: { ...ITEMS_PANEL, rows: ROWS, selected: "coal", scroll: 0 },
+      shop: { ...ITEMS_PANEL, trade: TRADE, selected: "coal", scroll: 0 },
     }));
     const shopPanel = shop.byId.get("panel:shop")!;
     inside(screen as typeof PORTRAIT, shopPanel);
@@ -206,7 +215,6 @@ for (const [name, screen] of Object.entries(SCREENS)) {
           { name: "talk:sell", text: "I have ore to trade", on: true },
           { name: "talk:buys", text: "What do you buy?", on: false },
         ],
-        rows: [],
         selected: "talk:sell",
         scroll: 0,
       },
@@ -270,8 +278,8 @@ test("hit testing finds the topmost element and honors round shapes", () => {
   // The panel background takes a pointer without acting, so nothing under it fires.
   const panel = layout.byId.get("panel:bag")!;
   assertEquals(
-    hitTest(layout, panel.rect.x + 2, panel.rect.y + panel.rect.h - 2)?.kind,
-    "panel",
+    hitTest(layout, panel.rect.x + 2, panel.rect.y + panel.rect.h - 2)?.id,
+    "panel:bag",
   );
   const plain = layoutUi(view(PORTRAIT));
   const interact = plain.byId.get("btn:interact")!;
@@ -482,20 +490,20 @@ test("a pointer on empty space belongs to the world", () => {
 
 test("a row in a scrolling list taps on release and scrolls on drag", () => {
   const { r, layout, events } = router(view(PORTRAIT, {
-    shop: { ...ITEMS_PANEL, rows: ROWS, selected: "coal", scroll: 0 },
+    shop: { ...ITEMS_PANEL, trade: TRADE, selected: "coal", scroll: 0 },
   }));
-  const row = layout.byId.get("row:coal")!;
+  const row = layout.byId.get("row:0:pickaxe")!;
   const x = row.rect.x + 20;
   const y = row.rect.y + 10;
   r.down({ id: 1, x, y });
   assertEquals(events, []);
   r.up({ id: 1, x, y });
-  assertEquals(events, ["act:row:coal"]);
+  assertEquals(events, ["act:row:0:pickaxe"]);
   events.length = 0;
   r.down({ id: 2, x, y });
   r.move({ id: 2, x, y: y - 30 });
   r.up({ id: 2, x, y: y - 30 });
-  assertEquals(events, ["scroll:shop:30"]);
+  assertEquals(events, ["scroll:trade:0:30"]);
   // A cancelled pointer never acts.
   events.length = 0;
   r.down({ id: 3, x, y });
@@ -526,17 +534,14 @@ test("keyboard keys act on pointer down and show pressed", () => {
   assertEquals(events.at(-1), "release:key:h");
 });
 
-test("the item list rows read Sell all [ore] with count and total coins", () => {
+test("trade shows two coin rows, unit prices and offered counts", () => {
   const layout = layoutUi(view(PORTRAIT, {
-    shop: { ...ITEMS_PANEL, rows: ROWS, selected: "coal", scroll: 0 },
+    shop: { ...ITEMS_PANEL, trade: TRADE, selected: "coal", scroll: 0 },
   }));
-  const coal = layout.byId.get("row:coal")!;
-  assertEquals(coal.text, "Sell all coal");
-  assertEquals(
-    [coal.sub2, coal.sub],
-    [`x${STACKS[2].count}`, `${STACKS[2].count} coins`],
-  );
-  assertEquals(layout.byId.get("row:all")!.text, "Sell all ore");
+  const coal = layout.byId.get("row:0:coal")!;
+  assertEquals([coal.text, coal.sub2, coal.sub], ["coal", "0/3", "1c"]);
+  assertEquals(layout.byId.get("row:0:coin")?.sub2, "0/0");
+  assertEquals(layout.byId.get("row:1:coin")?.sub2, "0/1000");
 });
 
 test("the action pointer retains its origin outside bounds, independently of movement", () => {
@@ -695,4 +700,62 @@ test("an open pickup grid keeps the touch regions below its world cells", () => 
     assert(pickup.byId.get(id)!.rect.y > screen.height / 2 + 120);
   }
   assertEquals(hitTest(pickup, screen.width / 2, screen.height / 2 + 64), null);
+});
+
+test("item commands and rows fit with long names and four-digit counts", () => {
+  for (
+    const viewport of [{ width: 390, height: 780 }, {
+      width: 1280,
+      height: 800,
+    }]
+  ) {
+    const touch = viewport.width === 390;
+    const layout = layoutUi({
+      ...viewport,
+      touch,
+      bag: {
+        open: true,
+        stacks: [{ kind: "stone sword", count: 9999 }],
+        selected: 0,
+        held: "stone sword",
+      },
+    });
+    const byId = layout.byId;
+    assertEquals(byId.get("text:bag-name")?.text, "stone sword x9999");
+    assertEquals(byId.get("slot:stone sword")?.count, 9999);
+    const hold = byId.get("btn:bag-hold")!.rect;
+    const drop = byId.get("btn:bag-drop")!.rect;
+    assert(hold.x + hold.w <= drop.x);
+    assert(
+      byId.get("text:bag-title")!.rect.x + byId.get("text:bag-title")!.rect.w <=
+        byId.get("btn:bag-close")!.rect.x,
+    );
+    const trade = layoutUi({
+      ...viewport,
+      touch,
+      shop: {
+        ...ITEMS_PANEL,
+        selected: "emerald",
+        scroll: 0,
+        trade: {
+          ...TRADE,
+          editing: true,
+          columns: TRADE.columns.map(({ total, scroll }) => ({
+            rows: [{ kind: "emerald", count: 9999, offered: 9999, price: 15 }],
+            total,
+            scroll,
+          })),
+        },
+      },
+    }).byId;
+    assertEquals(trade.get("row:0:emerald")?.sub2, "9999/9999");
+    const clear = trade.get("btn:trade-clear")!.rect;
+    if (touch) {
+      const less = trade.get("btn:trade-less-percent")!.rect;
+      assert(less.y + less.h <= clear.y);
+    } else {
+      const hint = trade.get("text:trade-hint:1")!.rect;
+      assert(hint.y + hint.h <= clear.y);
+    }
+  }
 });

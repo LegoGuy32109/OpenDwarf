@@ -144,11 +144,12 @@ test("interact opens multiple stacks and confirms the selected kind", () => {
   assertEquals([...f.ctx.gridKeysAtOpen], ["KeyL"]);
   assertEquals(f.ctx.pickupGrid.waitForRelease, true);
   assertEquals(f.lines, []);
-  f.ctx.pickupGrid.selected = 1;
+  f.ctx.pickupGrid.focus = "coal";
   f.aim("KeyI");
   f.act();
   assertEquals(inventoryOf(f.player), [
     { kind: "pickaxe", count: 1 },
+    { kind: "stone sword", count: 1 },
     { kind: "coal", count: 2 },
   ]);
   assertEquals(droppedAt(f.world, EAST), [{ kind: "stone", count: 1 }]);
@@ -177,7 +178,7 @@ test("a guest spoken sale is silent until the host confirms it", () => {
   assertEquals(f.sounds, []);
 });
 
-test("interact sends the guest's selected grid kind and hides the request", () => {
+test("interact sends the guest's selected grid kind with the inspected count", () => {
   const f = fixture(true);
   f.scene.itemFeed = [{
     ...EAST,
@@ -185,10 +186,14 @@ test("interact sends the guest's selected grid kind and hides the request", () =
   }];
   f.act();
   f.messages.length = 0;
-  f.ctx.pickupGrid.selected = 1;
+  f.ctx.pickupGrid.focus = "coal";
   f.act();
-  assertEquals(f.messages, [{ type: "pickup", ...EAST, kind: "coal" }]);
-  assert(f.ctx.pickupGrid.requested.has("coal"));
+  assertEquals(f.messages, [{
+    type: "pickup",
+    ...EAST,
+    kind: "coal",
+    count: 2,
+  }]);
 });
 
 test("interact confirms the bag and shop before acting on terrain", () => {

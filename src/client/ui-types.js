@@ -4,7 +4,6 @@
 /** @typedef {{x:number,y:number,w:number,h:number}} Rect */
 /** @typedef {{top:number,right:number,bottom:number,left:number}} Insets */
 /** @typedef {import('../shared/hearing-log.js').HearingLine} HearingLine */
-/** @typedef {import('../shared/shop.js').ShopRow} ShopRow */
 /** @typedef {import('../shared/items.js').Stack} Stack */
 
 /**
@@ -15,7 +14,7 @@
  * the browser lets start only from a release).
  * @typedef {object} UiElement
  * @property {string} id
- * @property {"action"|"scrim"|"panel"|"text"|"button"|"round"|"stick"|"hotbar"|"slot"|"row"|"key"|"chatbar"|"line"|"image"|"icon"|"zone"} kind
+ * @property {"action"|"scrim"|"panel"|"terminal"|"caption"|"trade-row"|"text"|"button"|"round"|"stick"|"hotbar"|"slot"|"row"|"key"|"chatbar"|"line"|"image"|"icon"|"zone"} kind
  * @property {Rect} rect
  * @property {boolean} [hit]
  * @property {boolean} [blocks]
@@ -79,8 +78,9 @@
  * @property {{open:boolean,page:string,row?:string,scale:number,textSize:string,sizes:readonly string[],voices?:string,voiceLevels?:readonly string[],music?:string,musicLevels?:readonly string[],effects?:string,effectsLevels?:readonly string[],mode:string,build?:string,audio?:string}} [menu]
  * @property {boolean} [backButton] a menu or panel is open, so touch shows the Back button
  * @property {{open:boolean,lines:readonly HearingLine[],scroll:number}} [log]
+ * @property {{title:string,stacks:readonly Stack[],selected:number,top:number,columns:number,sources?:readonly {id:string,title:string}[]}} [pickup]
  * @property {{open:boolean,stacks:readonly Stack[],selected:number,held:string}} [bag]
- * @property {{open:boolean,level:"conversation"|"items",title:string,choices:readonly {name:string,text:string,on:boolean}[],rows:readonly ShopRow[],selected:string,scroll:number}} [shop]
+ * @property {{open:boolean,level:"conversation"|"items",title:string,choices:readonly {name:string,text:string,on:boolean}[],trade?:import("./shop-panel.js").TradeView,selected:string,scroll:number}} [shop]
  * @property {{open:boolean,status:string,stats:string,items:readonly {id:string}[]}} [sessions]
  */
 /** @typedef {{active:boolean,x:number,y:number,originX?:number,originY?:number}} Knob the knob offset from the stick center in CSS pixels */

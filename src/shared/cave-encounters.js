@@ -114,7 +114,7 @@ export function createCaveEncounters(world, random = Math.random) {
   /** @param {Tile} at @param {Species} species */
   function spawn(at, species) {
     const id = `cave-${species}-${++serial}`;
-    const mob = enableLocomotion(addPlayer(world, id, at));
+    const mob = enableLocomotion(addPlayer(world, id, at, true));
     mob.npc = true;
     mob.monster = species;
     mob.name = species[0].toUpperCase() + species.slice(1);

@@ -9,6 +9,7 @@ import {
 } from "./wire-parse.js";
 import { WORLD_TOP } from "./terrain.js";
 import { isItemKind } from "./items.js";
+import { decodeStacks } from "./items-wire.js";
 import { MAX_HOTBAR_SLOTS } from "./hotbar.js";
 
 /** @param {unknown} value @param {number} min @param {number} max */
@@ -45,7 +46,16 @@ const RULES = {
     Object.keys(value).every((key) => ["type", "dx", "dy"].includes(key)),
   place: coordinates,
   "mine-cancel": () => true,
-  pickup: (value) => text(value.kind, 24) && coordinates(value),
+  pickup: (value) =>
+    isItemKind(value.kind) && coordinates(value) &&
+    (value.request === undefined || counter(value.request)) &&
+    (value.count === undefined || integer(value.count, 1, 9999)) &&
+    (value.stamp === undefined || counter(value.stamp)) &&
+    (value.source === undefined || identifier(value.source)),
+  drop: (value) => isItemKind(value.kind) && counter(value.request),
+  trade: (value) =>
+    identifier(value.npc) && counter(value.revision) &&
+    decodeStacks(value.give) !== null && decodeStacks(value.take) !== null,
   hold: (value) => isItemKind(value.kind),
   "hotbar-select": (value) => integer(value.slot, 0, MAX_HOTBAR_SLOTS - 1),
   "hotbar-assign": (value) =>

@@ -1,7 +1,13 @@
 // @ts-check
 // Host to guest: dropped items, the inventory and the held item. Each decoder returns null for anything malformed.
 
-import { counter, finite, MAX_COORD, record } from "./wire-parse.js";
+import {
+  counter,
+  finite,
+  identifier,
+  MAX_COORD,
+  record,
+} from "./wire-parse.js";
 import { WORLD_TOP } from "./terrain.js";
 import { isItemKind, MAX_STACK_COUNT } from "./items.js";
 
@@ -11,7 +17,7 @@ const MAX_STACKS = 16;
 const MAX_ITEM_ENTRIES = 1024;
 
 /** @param {unknown} value @returns {import('./items.js').Stack[]|null} */
-function decodeStacks(value) {
+export function decodeStacks(value) {
   if (!Array.isArray(value) || value.length > MAX_STACKS) return null;
   /** @type {import('./items.js').Stack[]} */
   const stacks = [];
@@ -50,7 +56,20 @@ export function decodeItems(value) {
     ) return null;
     const stacks = decodeStacks(entry.stacks);
     if (!stacks || !stacks.length) return null;
-    entries.push({ x: entry.x, y: entry.y, z: entry.z, stacks });
+    const stamps = entry.stamps;
+    if (
+      stamps !== undefined && (!Array.isArray(stamps) ||
+        stamps.length !== stacks.length || !stamps.every((stamp) =>
+          counter(stamp)
+        ))
+    ) return null;
+    entries.push({
+      x: entry.x,
+      y: entry.y,
+      z: entry.z,
+      stacks,
+      ...(stamps ? { stamps } : {}),
+    });
   }
   return entries;
 }
@@ -72,5 +91,56 @@ export function decodeInventory(value) {
  */
 export function decodeHeld(value) {
   if (!record(value) || value.type !== "held") return null;
-  return isItemKind(value.kind) ? /** @type {string} */ (value.kind) : null;
+  return value.kind === "" || isItemKind(value.kind)
+    ? /** @type {string} */ (value.kind)
+    : null;
+}
+
+/** @param {unknown} value @returns {import('./containers.js').Container[]|null} */
+export function decodeContainers(value) {
+  if (!Array.isArray(value) || value.length > MAX_ITEM_ENTRIES) return null;
+  /** @type {import('./containers.js').Container[]} */
+  const result = [];
+  for (const entry of value) {
+    if (
+      !record(entry) || !identifier(entry.id) ||
+      typeof entry.title !== "string" ||
+      entry.title.length > 48 || !Number.isInteger(entry.x) ||
+      !finite(entry.x, -MAX_COORD, MAX_COORD) || !Number.isInteger(entry.y) ||
+      !finite(entry.y, -MAX_COORD, MAX_COORD) || !counter(entry.z, WORLD_TOP) ||
+      (entry.type !== "corpse" && entry.type !== "chest") ||
+      typeof entry.facingLeft !== "boolean"
+    ) return null;
+    const stacks = entry.stacks === undefined
+      ? undefined
+      : decodeStacks(entry.stacks);
+    if (stacks === null) return null;
+    result.push({
+      x: entry.x,
+      y: entry.y,
+      z: entry.z,
+      id: entry.id,
+      title: entry.title,
+      type: entry.type,
+      facingLeft: entry.facingLeft,
+      stacks,
+    });
+  }
+  return result;
+}
+
+/** @param {unknown} value @returns {import('./shop.js').TraderStock[]|null} */
+export function decodeTraderStocks(value) {
+  if (!Array.isArray(value) || value.length > 32) return null;
+  /** @type {import('./shop.js').TraderStock[]} */
+  const result = [];
+  for (const entry of value) {
+    if (!record(entry) || !identifier(entry.id) || !counter(entry.revision)) {
+      return null;
+    }
+    const stacks = decodeStacks(entry.stacks);
+    if (!stacks) return null;
+    result.push({ id: entry.id, revision: entry.revision, stacks });
+  }
+  return result;
 }

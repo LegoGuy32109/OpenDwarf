@@ -14,10 +14,8 @@ import {
   isSellable,
   priceOf,
   PRICES,
-  rowRequest,
   saleLine,
   sellItems,
-  shopRows,
   traderAt,
 } from "../../src/shared/shop.js";
 import { decodeControl } from "../../src/shared/wire.js";
@@ -79,6 +77,7 @@ test("a sale takes the items and adds coins to the inventory", () => {
   });
   assertEquals(inventory, [
     { kind: PICKAXE, count: 1 },
+    { kind: "stone sword", count: 1 },
     { kind: "coal", count: 2 },
     { kind: "diamond", count: 2 },
     { kind: COIN, count: 3 },
@@ -142,7 +141,7 @@ test("selling needs the player next to the shopkeeper on its level", () => {
     sellItems(world, "below", { kind: "coal", count: 1 }).ok,
     false,
   );
-  assertEquals(inventoryOf(world.players.far)[1], { kind: "coal", count: 2 });
+  assertEquals(inventoryOf(world.players.far)[2], { kind: "coal", count: 2 });
 });
 
 test("a trader NPC is found on its own tile only, and no trader means no shop", () => {
@@ -188,6 +187,7 @@ test("sell all ore sells every sellable stack and keeps the rest", () => {
   assertEquals(result.line, "Sold 6 ore for 34 coins");
   assertEquals(inventory, [
     { kind: PICKAXE, count: 1 },
+    { kind: "stone sword", count: 1 },
     { kind: "stone", count: 7 },
     { kind: COIN, count: 34 },
   ]);
@@ -221,39 +221,17 @@ test("sale lines read in singular and plural", () => {
   );
 });
 
-test("shop rows dim what the shopkeeper does not buy", () => {
-  const rows = shopRows([
-    { kind: PICKAXE, count: 1 },
-    { kind: "stone", count: 4 },
-    { kind: "coal", count: 3 },
-    { kind: "lapis", count: 2 },
-    { kind: COIN, count: 9 },
-  ]);
-  assertEquals(rows.map((row) => row.enabled), [
-    true,
-    false,
-    false,
-    true,
-    true,
-    false,
-  ]);
-  assertEquals(rows[0], { type: "all", count: 5, coins: 11, enabled: true });
-  assertEquals(rowRequest(rows[0]), { all: true });
-  assertEquals(rowRequest(rows[3]), { kind: "coal" });
-  assertEquals(shopRows([{ kind: PICKAXE, count: 1 }])[0].enabled, false);
-});
-
 test("the wire has no bare sell message: a sale is a spoken request", () => {
   assertEquals(decodeControl({ type: "sell", kind: "coal", count: 3 }), null);
   assertEquals(decodeControl({ type: "sell", all: true }), null);
 });
 
-test("selling the last of the held kind makes the pickaxe held again", () => {
+test("selling the last of the held kind leaves an empty hand", () => {
   const world = shopWorld();
   addStack(inventoryOf(world.players.near), "diamond", 2);
   assert(setHeldItem(world, "near", "diamond").ok);
   assert(sellItems(world, "near", { kind: "diamond", count: 1 }).ok);
   assertEquals(heldItem(world.players.near), "diamond");
   assert(sellItems(world, "near", { kind: "diamond", count: 1 }).ok);
-  assertEquals(heldItem(world.players.near), PICKAXE);
+  assertEquals(heldItem(world.players.near), "");
 });

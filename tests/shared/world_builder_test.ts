@@ -47,7 +47,6 @@ test("a serialized definition replays terrain, entities, inventory, and repeated
   assertEquals(a.world.chunks, b.world.chunks);
   assertEquals(a.world.players, b.world.players);
   assertEquals(inventoryOf(a.world.players.observer), [
-    { kind: "pickaxe", count: 1 },
     { kind: "coal", count: 2 },
   ]);
   assertEquals(droppedAt(a.world, { x: 3, y: 3, z: 1 }), [{
@@ -258,7 +257,7 @@ test("player actions apply next tick in submission order, including contested pi
   assertEquals(inventoryOf(sim.world.players.host), [{
     kind: "pickaxe",
     count: 1,
-  }]);
+  }, { kind: "stone sword", count: 1 }]);
 });
 test("actions enqueued by a result callback run on the following tick", () => {
   const sim = createSimulation(small().definition());
@@ -290,6 +289,7 @@ test("headless mining, pickup, and placement use the authoritative runner", () =
   assertEquals(readTile(sim.world, 5, 4, 1), COBBLESTONE);
   assertEquals(inventoryOf(sim.world.players.host), [
     { kind: "pickaxe", count: 1 },
+    { kind: "stone sword", count: 1 },
   ]);
 });
 test("headless patrols, movement, stamina, and lifetimes progress entirely by ticks", () => {

@@ -8,6 +8,7 @@ import {
   priceOf,
   reachesTrader,
   sellItems,
+  settleTrade,
 } from "./shop.js";
 import { speechDurationMs, syllableCount, voiceFromId } from "./speech.js";
 import { DIALOGUE } from "./dialogue.js";
@@ -256,6 +257,7 @@ export function createConversations(world, random = Math.random) {
         world,
         player.id,
         all ? { all: true } : { kind, count: facts.count },
+        npc,
       )
       : { ok: false, reason: "nothing to sell" };
     const outcome = result.ok
@@ -268,6 +270,22 @@ export function createConversations(world, random = Math.random) {
   }
 
   return {
+    /** @param {string} id @param {Record<string,unknown>} offer */
+    offer(id, offer) {
+      const found = parties(id, offer.npc);
+      if ("ok" in found) return found;
+      const { player, npc } = found;
+      const owed = owedAnswer(player, npc);
+      if (owed) return owed;
+      const result = settleTrade(
+        world,
+        id,
+        offer,
+        () => speak(player, "I offer this trade"),
+      );
+      if (result.ok) queueReply(player, npc, "we have a deal.");
+      return result;
+    },
     /**
      * A player confirms a choice. The host checks the player, the NPC, the
      * range, and that no earlier request of the player's waits for this NPC.

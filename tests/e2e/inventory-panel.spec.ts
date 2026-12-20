@@ -76,7 +76,7 @@ test("E opens the panel, IJKL moves the selection, and interact holds an item", 
   await placeAt(page, 2, 2);
   await page.keyboard.press("e");
   await expect.poll(() => hasUi(page, "panel:bag")).toBe(true);
-  expect(await slots(page)).toHaveLength(4);
+  expect(await slots(page)).toHaveLength(5);
   expect(await hasUi(page, "icon:held")).toBe(true);
   // Others see the typing bubble while the panel is open.
   await expect.poll(() =>
@@ -89,12 +89,15 @@ test("E opens the panel, IJKL moves the selection, and interact holds an item", 
   await evidenceShot(page, "inventory-desktop");
   // The selection starts on the held pickaxe; L steps right, J back.
   await expect.poll(() => selectedSlot(page)).toBe("pickaxe");
+  await step(page, "l", "stone sword");
   await step(page, "l", "coal");
   await step(page, "l", "diamond");
   await step(page, "l", "gold ore");
   await step(page, "j", "diamond");
   await page.keyboard.press("Space"); // interact holds diamond
   await expect.poll(() => held(page)).toBe("diamond");
+  await expect.poll(() => hasUi(page, "panel:bag")).toBe(false);
+  await page.keyboard.press("e");
   await expect.poll(() => heldSlot(page)).toBe("diamond");
   await evidenceShot(page, "inventory-diamond-held");
   await page.keyboard.press("e");
@@ -121,9 +124,10 @@ test("E opens the panel, IJKL moves the selection, and interact holds an item", 
   await page.keyboard.down("k");
   await waitFrames(page, 3);
   await page.keyboard.up("k"); // already on row 0: stays
-  await clickUi(page, "slot:pickaxe"); // a tap holds it
+  await clickUi(page, "slot:pickaxe");
+  await clickUi(page, "slot:pickaxe");
   await expect.poll(() => held(page)).toBe("pickaxe");
-  await page.keyboard.press("e");
+  await expect.poll(() => hasUi(page, "panel:bag")).toBe(false);
   await facePlayer(page, 0, -1);
   await page.keyboard.down("Space");
   await expect.poll(() => tile(page, 2)).toBe(OPEN);
@@ -142,7 +146,7 @@ test("a joining player holds an item through the host and others see its bubble"
   await give(host, guestId, "iron ore", 5);
   await expect.poll(() =>
     readWorld(guest, (__world) => __world.scene.inventory.length)
-  ).toBe(2);
+  ).toBe(3);
   const hostSeesTyping = () =>
     readWorld(
       host,
@@ -159,6 +163,7 @@ test("a joining player holds an item through the host and others see its bubble"
         __world.scene.chatFeed.filter((record) => record.typing).length,
     )
   ).toBe(1);
+  await step(guest, "l", "stone sword");
   await step(guest, "l", "iron ore");
   await guest.keyboard.press("Space");
   await expect.poll(() => readWorld(guest, (__world) => __world.scene.heldFeed))
@@ -183,13 +188,15 @@ test("a joining player holds an item through the host and others see its bubble"
       guestId,
     ),
   ).toBe("iron ore");
-  await guest.keyboard.press("e");
   await expect.poll(() => hasUi(guest, "panel:bag")).toBe(false);
   await expect.poll(hostSeesTyping).toBe(false);
   await Promise.all([host.close(), guest.close()]);
 });
-test("the bag button opens the panel on a phone and a tap holds an item", async ({ browser }) => {
+test("the bag button opens the panel on a phone and the second tap holds an item", async ({ browser }) => {
   const context = await browser.newContext({
+    recordVideo: process.env.EVIDENCE
+      ? { dir: test.info().outputPath("phone") }
+      : undefined,
     viewport: { width: 390, height: 780 },
     deviceScaleFactor: 2,
     isMobile: true,
@@ -198,21 +205,29 @@ test("the bag button opens the panel on a phone and a tap holds an item", async 
   const page = await context.newPage();
   await startHost(page);
   const me = await od(page);
-  await give(page, me, "coal", 12);
+  await give(page, me, "coal", 9999);
   await give(page, me, "diamond", 3);
   await uiRect(page, "btn:bag");
   await evidenceShot(page, "inventory-phone-closed");
   await tapUi(page, "btn:bag");
   await expect.poll(() => hasUi(page, "panel:bag")).toBe(true);
+  await tapUi(page, "slot:stone sword");
+  await expect.poll(() => selectedSlot(page)).toBe("stone sword");
   await evidenceShot(page, "inventory-phone");
   await tapUi(page, "slot:diamond");
+  await expect.poll(() => selectedSlot(page)).toBe("diamond");
+  expect(await held(page)).toBe("pickaxe");
+  await tapUi(page, "slot:diamond");
   await expect.poll(() => held(page)).toBe("diamond");
+  await expect.poll(() => hasUi(page, "panel:bag")).toBe(false);
+  await tapUi(page, "btn:bag");
   await evidenceShot(page, "inventory-phone-held");
   await tapUi(page, "btn:bag-close");
   await expect.poll(() => hasUi(page, "panel:bag")).toBe(false);
   // The interact button drives the panel while it is open, then mines again.
   await tapUi(page, "btn:bag");
   await tapUi(page, "slot:pickaxe");
+  await tapUi(page, "btn:bag-hold");
   await expect.poll(() => held(page)).toBe("pickaxe");
   await context.close();
 });

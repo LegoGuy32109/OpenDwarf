@@ -51,10 +51,13 @@ test("an entity can hold any item in its inventory, and no other", () => {
   assertEquals(heldItem(world.players.self), PICKAXE);
 });
 
-test("a held item that left the inventory falls back to the pickaxe", () => {
+test("a held item that left the inventory falls back to a carried pickaxe", () => {
   const world = miner();
   setHeldItem(world, "self", "coal");
-  inventoryOf(world.players.self).splice(1, 1); // the coal is sold
+  inventoryOf(world.players.self).splice(
+    inventoryOf(world.players.self).findIndex(({ kind }) => kind === "coal"),
+    1,
+  ); // the coal is sold
   assertEquals(heldItem(world.players.self), PICKAXE);
 });
 

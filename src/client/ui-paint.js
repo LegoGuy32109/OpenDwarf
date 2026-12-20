@@ -57,6 +57,9 @@ const rgb = (hex, alpha = 1) => [
 /** Named colors, as the CSS had them. @type {Record<string,Color>} */
 const PALETTE = {
   cream: rgb(0xf3e7c9),
+  lavender: rgb(0xc6a0ff),
+  mint: rgb(0x7ee6bd),
+  terminal: rgb(0x1e2024),
   gold: rgb(0xffdb8f),
   amber: rgb(0xe4a34a),
   dim: rgb(0x9b9486),
@@ -257,6 +260,8 @@ function lines(paint, element, ts, color) {
 const ELEMENT_PAINTERS = {
   scrim: paintScrim,
   panel: paintPanel,
+  terminal: paintTerminal,
+  caption: paintCaption,
   text: paintText,
   line: paintLine,
   button: paintButton,
@@ -266,6 +271,7 @@ const ELEMENT_PAINTERS = {
   slot: paintSlot,
   hotbar: paintHotbar,
   row: paintRow,
+  "trade-row": paintTradeRow,
   icon: paintIcon,
   key: paintKey,
   chatbar: paintChatbar,
@@ -298,6 +304,24 @@ function paintPanel(ctx) {
     PALETTE.panelEdge,
     element.color === "white" ? PALETTE.white : PALETTE.panel,
   );
+}
+
+/** @param {ElementPaint} ctx */
+function paintTerminal({ paint, rect, bw }) {
+  const { x, y, w, h } = rect;
+  paint.rect(x, y, w, h, PALETTE.terminal);
+  outline(
+    paint,
+    { x: x + 8, y: y + 6, w: w - 16, h: h - 12 },
+    bw,
+    PALETTE.lavender,
+  );
+}
+
+/** @param {ElementPaint} ctx */
+function paintCaption({ paint, element, rect, ts, color }) {
+  paint.rect(rect.x, rect.y, rect.w, rect.h, PALETTE.terminal);
+  lines(paint, element, ts, color);
 }
 
 /** @param {ElementPaint} ctx */
@@ -398,24 +422,28 @@ function paintAction({ paint, element, state, down, ts }) {
 /** @param {ElementPaint} ctx */
 function paintSlot(ctx) {
   const { paint, element, rect, ts, bw } = ctx;
-  const edge = element.on
-    ? rgb(0xf08a24)
-    : element.held
-    ? PALETTE.heldEdge
-    : PALETTE.slotEdge;
   framed(
     paint,
     rect,
-    2 * bw,
-    edge,
+    bw,
+    element.held ? PALETTE.heldEdge : PALETTE.slotEdge,
     element.held ? PALETTE.held : PALETTE.slot,
   );
-  if (element.on) outline(paint, rect, 3 * bw, rgb(0xf08a24));
-  const unit = 16 * ts;
-  const size = Math.max(
-    unit,
-    Math.min(3 * unit, Math.floor((rect.w - 8 * ts) / unit) * unit),
-  );
+  if (element.on) {
+    const inset = element.held ? 2 * bw : bw;
+    outline(
+      paint,
+      {
+        x: rect.x + inset,
+        y: rect.y + inset,
+        w: rect.w - 2 * inset,
+        h: rect.h - 2 * inset,
+      },
+      2 * bw,
+      PALETTE.orange,
+    );
+  }
+  const size = 16 * Math.max(1, Math.min(4, Math.floor((rect.w - 6) / 16)));
   if (element.item) {
     paint.item(
       element.item,
@@ -425,15 +453,18 @@ function paintSlot(ctx) {
       1,
     );
   }
-  if ((element.count ?? 0) > 1) {
-    const text = String(element.count);
-    paint.text(
-      text,
-      rect.x + rect.w - textWidth(text, ts) - 4 * ts,
-      rect.y + rect.h - 16 * ts - 2 * ts,
-      ts,
-      PALETTE.cream,
+  const label = element.text ??
+    ((element.count ?? 0) > 1 ? String(element.count) : "");
+  if (label) {
+    const scale = Math.max(
+      1,
+      Math.min(ts, Math.floor((rect.w - 4) / (8 * label.length))),
     );
+    const width = textWidth(label, scale);
+    const x = rect.x + rect.w - width - 3;
+    const y = rect.y + rect.h - 16 * scale - 2;
+    paint.rect(x, y + 2, width, 14 * scale, PALETTE.shadow);
+    paint.text(label, x, y, scale, PALETTE.cream);
   }
 }
 
@@ -491,6 +522,53 @@ function paintRow(ctx) {
     ts,
     dim(PALETTE.blue),
   );
+}
+
+/** @param {ElementPaint} ctx */
+function paintTradeRow({ paint, element, rect, ts, bw }) {
+  const padding = 6 * ts;
+  const size = rect.h >= 58 ? 48 : 32;
+  const fill = element.on
+    ? PALETTE.held
+    : element.held
+    ? rgb(0x233b35)
+    : rgb(0x292937);
+  paint.rect(rect.x, rect.y, rect.w, rect.h, fill);
+  if (element.on) outline(paint, rect, bw * 2, PALETTE.orange);
+  if (element.item) {
+    paint.item(
+      element.item,
+      rect.x + padding,
+      rect.y + (rect.h - size) / 2,
+      size,
+      1,
+    );
+  }
+  const x = rect.x + size + 2 * padding;
+  const name = element.text ?? "";
+  const nameScale = Math.min(
+    ts,
+    Math.max(1, Math.floor((rect.w - size - 3 * padding) / (name.length * 8))),
+  );
+  const text = name.slice(
+    0,
+    Math.floor((rect.x + rect.w - x - padding) / (8 * nameScale)),
+  );
+  const count = element.sub2 ?? "";
+  const price = element.sub ?? "";
+  const amountScale =
+    textWidth(count + price, ts) + padding <= rect.x + rect.w - x ? ts : 1;
+  const y = rect.y + rect.h / 2;
+  const priceX = rect.x + rect.w - padding - textWidth(price, amountScale);
+  paint.text(text, x, y - 16 * nameScale, nameScale, PALETTE.cream);
+  paint.text(
+    count,
+    Math.min(x, priceX - 3 - textWidth(count, amountScale)),
+    y,
+    amountScale,
+    element.held ? PALETTE.mint : PALETTE.dim,
+  );
+  paint.text(price, priceX, y, amountScale, PALETTE.gold);
 }
 
 /** @param {ElementPaint} ctx */

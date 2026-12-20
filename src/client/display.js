@@ -10,20 +10,22 @@
 import { TICK_MS } from "../shared/world.js";
 import { tileVisibility } from "../shared/visibility.js";
 import { heldItem, miningEntries, PICKAXE } from "../shared/mining.js";
-import { droppedAt, droppedItems, inventoryOf } from "../shared/items.js";
+import { droppedEntry, droppedItems, inventoryOf } from "../shared/items.js";
+import { canInspect, containers } from "../shared/containers.js";
+import { reachesTrader, traderStock } from "../shared/shop.js";
 import { itemSeen } from "../shared/reach.js";
 import { clamp } from "./ui-kit.js";
 import { hotbarView, SWITCH_TICKS } from "../shared/hotbar.js";
 
 /** @typedef {import('./client-context.js').Context} Context */
 
-/** The stacks of dropped items on a tile, as this client knows them. @param {Context} ctx @param {{x:number,y:number,z:number}} tile */
+/** @param {Context} ctx @param {import('../shared/items.js').Tile} tile */
 export function droppedHere(ctx, tile) {
   const { scene } = ctx;
-  if (!ctx.isAdmin) return droppedAt(scene.world, tile);
+  if (!ctx.isAdmin) return droppedEntry(scene.world, tile);
   return scene.itemFeed?.find((entry) =>
     entry.x === tile.x && entry.y === tile.y && entry.z === tile.z
-  )?.stacks ?? [];
+  );
 }
 
 /** The dropped items to draw this frame: tiles in sight (or the floor under them), or all in master view. @param {Context} ctx */
@@ -41,7 +43,18 @@ export function itemsDisplay(ctx) {
 /** The local player's inventory. @param {Context} ctx */
 export function inventoryDisplay(ctx) {
   const { scene } = ctx;
-  if (ctx.isAdmin) return scene.inventoryFeed ?? [];
+  if (ctx.isAdmin) {
+    const stacks = scene.inventoryFeed ?? [];
+    if (!scene.pendingDrops?.size) return stacks;
+    const counts = new Map();
+    for (const kind of scene.pendingDrops.values()) {
+      counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    }
+    return stacks.map(({ kind, count }) => ({
+      kind,
+      count: count - (counts.get(kind) ?? 0),
+    })).filter(({ count }) => count > 0);
+  }
   const player = scene.world.players[scene.localId];
   return player ? inventoryOf(player) : [];
 }
@@ -49,7 +62,13 @@ export function inventoryDisplay(ctx) {
 /** The item kind the local player holds. @param {Context} ctx */
 export function heldDisplay(ctx) {
   const { scene } = ctx;
-  if (ctx.isAdmin) return scene.heldFeed ?? PICKAXE;
+  if (ctx.isAdmin) {
+    const held = scene.heldFeed ?? PICKAXE;
+    return held && scene.pendingDrops?.size &&
+        !inventoryDisplay(ctx).some((stack) => stack.kind === held)
+      ? ""
+      : held;
+  }
   const player = scene.world.players[scene.localId];
   return player ? heldItem(player) : PICKAXE;
 }
@@ -133,4 +152,49 @@ export function miningDisplay(ctx, alpha) {
       1,
     ),
   }));
+}
+
+/** @param {Context} ctx */
+export function containerDisplay(ctx) {
+  const { scene } = ctx;
+  if (ctx.isAdmin) return scene.containerFeed ?? [];
+  return [...containers(scene.world)].filter((entry) =>
+    scene.viewMode === "master" || itemSeen(scene.visibility.visible, entry)
+  );
+}
+
+/** @param {Context} ctx @param {import('../shared/items.js').Tile} tile */
+export function itemSourcesAt(ctx, tile) {
+  const player = ctx.scene.world.players[ctx.scene.localId];
+  const found = containerDisplay(ctx).filter((entry) =>
+    entry.x === tile.x && entry.y === tile.y && entry.z === tile.z &&
+    (!ctx.isAdmin || entry.stacks !== undefined) && player &&
+    canInspect(player, entry)
+  ).reverse();
+  const drops = droppedHere(ctx, tile);
+  return [
+    ...found.filter((entry) => entry.type === "corpse"),
+    ...found.filter((entry) => entry.type === "chest"),
+    ...(drops?.stacks.length
+      ? [{
+        ...tile,
+        id: "",
+        title: "Loose items",
+        type: "ground",
+        facingLeft: false,
+        stacks: drops.stacks,
+      }]
+      : []),
+  ];
+}
+
+/** @param {Context} ctx @param {string|undefined} id */
+export function traderDisplay(ctx, id) {
+  if (!id) return;
+  const { scene } = ctx;
+  if (ctx.isAdmin) return scene.traderFeed?.find((stock) => stock.id === id);
+  const player = scene.world.players[scene.localId];
+  if (player && reachesTrader(scene.world, player, id)) {
+    return traderStock(scene.world.players[id]);
+  }
 }

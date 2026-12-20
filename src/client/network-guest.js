@@ -1,4 +1,9 @@
 // @ts-check
+import {
+  decodeContainers,
+  decodeStacks,
+  decodeTraderStocks,
+} from "../shared/items-wire.js";
 import { bindActionCancellation } from "./guest-action-cancel.js";
 
 // The guest side of a session: it sends intents and draws what the host sends.
@@ -48,6 +53,9 @@ import {
 
 /** The host's refusal messages and how each one reads as a notice: the longest accepted reason and the text before it. */
 const RESULT_NOTICES = new Map([
+  ["drop-result", { max: 80, prefix: "Cannot drop: " }],
+  ["hold-result", { max: 80, prefix: "Cannot hold: " }],
+  ["trade-result", { max: 120, prefix: "Trade: " }],
   ["pickup-result", { max: 40, prefix: "Cannot pick up: " }],
   ["talk-result", { max: 60, prefix: "" }],
   ["place-result", { max: 40, prefix: "" }],
@@ -160,6 +168,8 @@ export function joinWorld(scene, session, onWorldUnavailable) {
     scene.chatFeed = [];
     scene.mineFeed = undefined;
     scene.itemFeed = scene.inventoryFeed = scene.heldFeed = undefined;
+    scene.containerFeed = scene.traderFeed = undefined;
+    scene.pendingDrops?.clear();
     scene.hotbarFeed = scene.swings = undefined;
     attempt = crypto.randomUUID();
     attemptStarted = performance.now();
@@ -443,7 +453,7 @@ export function joinWorld(scene, session, onWorldUnavailable) {
       if (result) scene.ownAction?.(result);
     },
     system(value) {
-      if (typeof value.text === "string" && value.text.length <= 120) {
+      if (typeof value.text === "string" && value.text.length <= 360) {
         scene.systemLine?.(value.text);
       }
     },
@@ -465,13 +475,32 @@ export function joinWorld(scene, session, onWorldUnavailable) {
       const entries = decodeItems(value);
       if (entries) scene.itemFeed = entries;
     },
+    "item-action"(value) {
+      if (value.action === "drop" && counter(value.request)) {
+        const stacks = decodeStacks(value.stacks);
+        if (stacks && scene.pendingDrops?.delete(value.request)) {
+          scene.inventoryFeed = stacks;
+        }
+      }
+      if (typeof value.action === "string" && typeof value.ok === "boolean") {
+        scene.itemActionReply?.(value.action, value.ok);
+      }
+    },
+    "item-sources"(value) {
+      const containers = decodeContainers(value.containers);
+      const traders = decodeTraderStocks(value.traders);
+      if (containers && traders) {
+        scene.containerFeed = containers;
+        scene.traderFeed = traders;
+      }
+    },
     inventory(value) {
       const stacks = decodeInventory(value);
       if (stacks) scene.inventoryFeed = stacks;
     },
     held(value) {
       const kind = decodeHeld(value);
-      if (kind) scene.heldFeed = kind;
+      if (kind !== null) scene.heldFeed = kind;
     },
     hotbar(value) {
       const bar = decodeHotbar(value.bar);
@@ -558,6 +587,8 @@ export function joinWorld(scene, session, onWorldUnavailable) {
       scene.world = createWorld();
       scene.mineFeed = undefined;
       scene.itemFeed = scene.inventoryFeed = scene.heldFeed = undefined;
+      scene.containerFeed = scene.traderFeed = undefined;
+      scene.pendingDrops?.clear();
       scene.hotbarFeed = scene.swings = undefined;
       scene.chatFeed = [];
       // The host deleted the session: stop the retries and the watchdog's
@@ -715,6 +746,9 @@ export function joinWorld(scene, session, onWorldUnavailable) {
     }
   }, 2000);
 
+  const itemSequenceKey = `opendwarf:item-sequence:${session}`;
+  let itemSequence = Number(sessionStorage.getItem(itemSequenceKey));
+  if (!counter(itemSequence)) itemSequence = 0;
   /** @param {Record<string,unknown>} message */
   function send(message) {
     if (channel?.readyState !== "open") return false;
@@ -724,7 +758,14 @@ export function joinWorld(scene, session, onWorldUnavailable) {
     ) {
       latestLocalSequence = Math.max(latestLocalSequence, message.sequence);
     }
-    channel.send(JSON.stringify(message));
+    if (message.type === "pickup" || message.type === "drop") {
+      itemSequence++;
+      sessionStorage.setItem(itemSequenceKey, String(itemSequence));
+      channel.send(JSON.stringify({ ...message, request: itemSequence }));
+      if (message.type === "drop" && typeof message.kind === "string") {
+        scene.pendingDrops?.set(itemSequence, message.kind);
+      }
+    } else channel.send(JSON.stringify(message));
     return true;
   }
   const pingTimer = setInterval(() => {

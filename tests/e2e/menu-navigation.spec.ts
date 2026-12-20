@@ -28,8 +28,7 @@ const sceneState = (page: Page) =>
     mining: (__world.scene.mining ?? []).length as number,
     camera: { ...__world.scene.camera } as { x: number; y: number },
   }));
-const gridOpen = async (page: Page) =>
-  (await readWorld(page, (__world) => __world.scene.pickupCells)).length > 0;
+const gridOpen = async (page: Page) => await hasUi(page, "panel:pickup");
 const bagOpen = (page: Page) => hasUi(page, "panel:bag");
 /** Whether a menu button shows the selection outline. */
 const selectedButton = (page: Page, id: string) =>
@@ -168,13 +167,14 @@ test("with the bag open the player walks with WASD and Q closes it", async ({ pa
   await page.keyboard.press("e");
   await expect.poll(() => bagOpen(page)).toBe(true);
   await holdLookKeys(page);
-  // A confirm with the pickaxe held and stone aimed at holds the item; it does not mine.
-  await expectNoMining(page, () => page.keyboard.press("Space"));
-  await page.keyboard.press("l");
-  await page.keyboard.press("Space");
-  await expect.poll(() => heldSlot(page)).toBe("coal");
   expect(await walkWest(page)).toBeGreaterThanOrEqual(1);
   expect(await bagOpen(page)).toBe(true);
+  await page.keyboard.press("l");
+  await page.keyboard.press("l");
+  await expectNoMining(page, () => page.keyboard.press("Space"));
+  await expect.poll(() => bagOpen(page)).toBe(false);
+  await page.keyboard.press("e");
+  await expect.poll(() => heldSlot(page)).toBe("coal");
   await page.keyboard.press("q");
   await expect.poll(() => bagOpen(page)).toBe(false);
   expect((await sceneState(page)).menu).toBe(false);
@@ -200,8 +200,10 @@ test("with the shop open the player walks with WASD, the panel closes out of ran
   // A confirm says "I have ore to trade" and opens the item list; the next one
   // sells the selected row. Neither mines.
   await page.keyboard.press("Space");
-  await expect.poll(() => hasUi(page, "row:all")).toBe(true);
-  await page.keyboard.press("Space");
+  await expect.poll(() => hasUi(page, "btn:trade-offer")).toBe(true);
+  for (const key of ["k", "Shift+Space", "i", "i", "Space"]) {
+    await page.keyboard.press(key);
+  }
   await expect.poll(async () => {
     const stacks = await readWorld(page, (w) => w.scene.inventory);
     return stacks.find((stack) => stack.kind === "coin")?.count ?? 0;
@@ -289,12 +291,15 @@ test("a controller moves with the left stick, chooses with the right stick, and 
   await startHost(page, "&gamepad-debug=1");
   await placePlayer(page, 4, 2);
   await waitFrames(page, 2);
-  // The bag opens by key, and B backs out of it.
+  // ZR confirms in an open bag. B backs out of a fresh bag.
   await page.keyboard.press("e");
   await expect.poll(() => bagOpen(page)).toBe(true);
   await placeStone(page);
   // ZR confirms in the bag with the aim on stone: it holds the item and mines nothing.
   await expectNoMining(page, () => pad.press(ZR));
+  await expect.poll(() => bagOpen(page)).toBe(false);
+  await page.keyboard.press("e");
+  await expect.poll(() => bagOpen(page)).toBe(true);
   await pad.press(B);
   await expect.poll(() => bagOpen(page)).toBe(false);
   // The menu: B goes back one level at a time, and the right stick chooses a row.

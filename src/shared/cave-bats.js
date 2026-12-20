@@ -350,7 +350,9 @@ export function createCaveBats(world, random = Math.random) {
     );
     const home = candidates[Math.floor(random() * candidates.length)];
     if (!home) return false;
-    bat = enableLocomotion(addPlayer(world, `cave-bat-${++serial}`, home));
+    bat = enableLocomotion(
+      addPlayer(world, `cave-bat-${++serial}`, home, true),
+    );
     bat.npc = true;
     bat.monster = "bat";
     bat.health = 1;

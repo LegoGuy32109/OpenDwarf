@@ -1,12 +1,28 @@
 // @ts-check
-import { shownStacks } from "./pickup-grid.js";
-import { droppedHere } from "./display.js";
+import { itemSourcesAt } from "./display.js";
+import { clampSelection } from "./pickup-grid.js";
 /** @typedef {import("./client-context.js").Context} Context */
 
-/** The stacks the open pickup grid shows. @param {Context} ctx */
+/** @param {Context} ctx */
+export function pickupSources(ctx) {
+  return ctx.pickupGrid.tile ? itemSourcesAt(ctx, ctx.pickupGrid.tile) : [];
+}
+
+/** @param {Context} ctx */
 export function pickupGridStacks(ctx) {
-  const tile = ctx.pickupGrid.tile;
-  return tile
-    ? shownStacks(ctx.pickupGrid, droppedHere(ctx, tile), performance.now())
-    : [];
+  const grid = ctx.pickupGrid;
+  const sources = pickupSources(ctx);
+  if (grid.source === null) {
+    return sources.map(({ id }) => ({ kind: id, count: 1 }));
+  }
+  return sources.find(({ id }) => id === grid.source)?.stacks ?? [];
+}
+
+/** @param {Context} ctx @param {ReturnType<typeof pickupGridStacks>} stacks */
+export function refreshGridFocus(ctx, stacks) {
+  const grid = ctx.pickupGrid;
+  const index = stacks.findIndex(({ kind }) => kind === grid.focus);
+  if (index >= 0) grid.selected = index;
+  clampSelection(grid, stacks.length);
+  grid.focus = stacks[grid.selected]?.kind ?? "";
 }

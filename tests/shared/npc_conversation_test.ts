@@ -17,6 +17,7 @@ import {
   speechTicks,
   TICK_MS,
 } from "../../src/shared/world.js";
+import { coinsIn, settleTrade, traderStock } from "../../src/shared/shop.js";
 import { roomRecipe } from "../../src/shared/world-recipes.js";
 import { createSimulation } from "../../src/shared/simulation.js";
 import {
@@ -325,10 +326,15 @@ test("a per-kind sale sells at once and Ulgar's reply, from its own line set, ha
     });
     assertEquals(asked, { ok: true, line: "Sold coal ×3 for 3 coins" });
     // The sale is done before the reply: coal gone, coins paid, iron kept.
-    assertEquals(stacksOf(world, "ada").filter((s) => s.kind !== "pickaxe"), [
-      { kind: "iron ore", count: 2 },
-      { kind: COIN, count: 3 },
-    ]);
+    assertEquals(
+      stacksOf(world, "ada").filter((s) =>
+        s.kind !== "pickaxe" && s.kind !== "stone sword"
+      ),
+      [
+        { kind: "iron ore", count: 2 },
+        { kind: COIN, count: 3 },
+      ],
+    );
     assertEquals(world.players.ada.messages?.[0].text, "Sell all coal");
     run(400);
     const reply = SALE_REPLIES.kind[index]({
@@ -351,6 +357,7 @@ test("an all-ore sale sells every ore kind and Ulgar's reply states the real cou
     assertEquals(asked, { ok: true, line: "Sold 4 ore for 23 coins" });
     assertEquals(stacksOf(world, "ada"), [
       { kind: "pickaxe", count: 1 },
+      { kind: "stone sword", count: 1 },
       { kind: "stone", count: 5 },
       { kind: COIN, count: 23 },
     ]);
@@ -499,4 +506,106 @@ test("per-kind sale lines count the items in plain words", () => {
   assert(spoken("diamond", 2).every((text) => text.includes("2 diamonds")));
   assert(spoken("iron ore", 3).every((text) => text.includes("3 iron ore")));
   assert(!spoken("coal", 1).some((text) => text.includes("all 1")));
+});
+
+test("the same purse serves two customers and rejects an old offer snapshot", () => {
+  const { world, ulgar } = setup();
+  const ada = world.players.ada;
+  const bo = world.players.bo;
+  addStack(inventoryOf(ada), "iron ore", 6);
+  addStack(inventoryOf(bo), COIN, 6);
+  const initial = traderStock(ulgar);
+  assertEquals(initial.stacks.slice(), [{ kind: COIN, count: 1000 }]);
+  const give = [{ kind: "iron ore", count: 6 }];
+  const sale = { npc: ulgar.id, revision: initial.revision, give, take: [] };
+  assert(settleTrade(world, ada.id, sale).ok);
+  assertEquals(coinsIn(initial.stacks), 982);
+  assertEquals(coinsIn(inventoryOf(ada)), 18);
+  const buy = {
+    npc: ulgar.id,
+    revision: traderStock(ulgar).revision,
+    give: [{ kind: COIN, count: 3 }],
+    take: [{ kind: "iron ore", count: 1 }],
+  };
+  assert(settleTrade(world, bo.id, buy).ok);
+  assertEquals(settleTrade(world, bo.id, buy), {
+    ok: false,
+    reason: "trader stock changed",
+  });
+  assertEquals(coinsIn(inventoryOf(bo)), 3);
+  assertEquals(coinsIn(initial.stacks), 985);
+  assertEquals(
+    initial.stacks.find(({ kind }) => kind === "iron ore")?.count,
+    5,
+  );
+});
+
+for (
+  const example of [
+    { iron: 6, tender: 0, requestedCoins: 0, purse: 20, change: 2, ok: true },
+    { iron: 6, tender: 0, requestedCoins: 1, purse: 1, change: 0, ok: true },
+    { iron: 6, tender: 0, requestedCoins: 0, purse: 0, change: 0, ok: true },
+    { iron: 5, tender: 0, requestedCoins: 0, purse: 20, change: 0, ok: false },
+    { iron: 5, tender: 1, requestedCoins: 0, purse: 20, change: 0, ok: true },
+  ]
+) {
+  test(`settlement with ${example.iron} iron, ${example.tender} tendered, and ${example.purse} in the purse`, () => {
+    const { world, ulgar } = setup();
+    const player = world.players.ada;
+    const bag = inventoryOf(player);
+    const { stacks } = traderStock(ulgar);
+    stacks.splice(0);
+    if (example.purse) addStack(stacks, COIN, example.purse);
+    addStack(stacks, "gold ore", 2);
+    addStack(bag, "iron ore", example.iron);
+    if (example.tender) addStack(bag, COIN, example.tender);
+    const give = [{ kind: "iron ore", count: example.iron }];
+    const take = [{ kind: "gold ore", count: 2 }];
+    if (example.tender) give.push({ kind: COIN, count: example.tender });
+    if (example.requestedCoins) {
+      take.push({ kind: COIN, count: example.requestedCoins });
+    }
+    const result = settleTrade(world, player.id, {
+      npc: ulgar.id,
+      revision: traderStock(ulgar).revision,
+      give,
+      take,
+    });
+    assertEquals(result.ok, example.ok);
+    if (result.ok) {
+      assertEquals(result.change, example.change);
+      assertEquals(coinsIn(bag), example.requestedCoins + example.change);
+      assertEquals(
+        coinsIn(stacks),
+        example.purse + example.tender - example.requestedCoins -
+          example.change,
+      );
+      assertEquals(bag.find(({ kind }) => kind === "gold ore")?.count, 2);
+    } else {
+      assertEquals(result.reason, "offer needs more value");
+      assertEquals(coinsIn(stacks), example.purse);
+      assertEquals(
+        bag.find(({ kind }) => kind === "iron ore")?.count,
+        example.iron,
+      );
+    }
+  });
+}
+
+test("trade checks both final stack limits, duplicates and empty offers before moving items", () => {
+  const { world, ulgar } = setup();
+  const player = world.players.ada;
+  const bag = inventoryOf(player);
+  addStack(bag, "iron ore", 2);
+  addStack(bag, COIN, MAX_STACK_COUNT);
+  const revision = traderStock(ulgar).revision;
+  const iron = { kind: "iron ore", count: 1 };
+  const request = { npc: ulgar.id, revision, take: [] };
+  const before = bag.map((stack) => ({ ...stack }));
+  for (const give of [[], [iron, iron], [iron]]) {
+    assertEquals(settleTrade(world, player.id, { ...request, give }).ok, false);
+    assertEquals(bag, before);
+  }
+  assertEquals(traderStock(ulgar).revision, revision);
+  assertEquals(coinsIn(traderStock(ulgar).stacks), 1000);
 });

@@ -1,4 +1,5 @@
 // @ts-check
+import { inventoryOf } from "../shared/items.js";
 
 // The host side of a session: it owns the world, validates every guest action,
 // and sends each guest its view.
@@ -365,7 +366,17 @@ export function startHost(scene, session, sounds = {}) {
             tell(playerId, result.line);
           } else if (
             !result.ok &&
-            ["mine", "mine-hold", "throw", "place", "pickup", "talk"]
+            [
+              "mine",
+              "mine-hold",
+              "throw",
+              "place",
+              "pickup",
+              "talk",
+              "drop",
+              "hold",
+              "trade",
+            ]
               .includes(
                 String(message.type),
               )
@@ -375,6 +386,21 @@ export function startHost(scene, session, sounds = {}) {
                 message.type === "mine-hold" ? "mine" : message.type
               }-result`,
               reason: result.reason,
+            });
+          }
+          if (message.type === "drop") {
+            hostPeer.reply({
+              type: "item-action",
+              action: "drop",
+              ok: result.ok,
+              request: message.request,
+              stacks: inventoryOf(scene.world.players[playerId]),
+            });
+          } else if (["hold", "trade"].includes(String(message.type))) {
+            hostPeer.reply({
+              type: "item-action",
+              action: message.type,
+              ok: result.ok,
             });
           }
           if (guestActionNeedsSnapshot(message.type, result.ok === true)) {

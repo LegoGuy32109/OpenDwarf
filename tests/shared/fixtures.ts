@@ -23,9 +23,8 @@ export function addTrader(
   at: { x: number; y: number; z: number },
   id = "npc-ulgar",
 ) {
-  const trader = addPlayer(world, id, at);
+  const trader = addPlayer(world, id, at, true);
   trader.name = "Ulgar";
-  trader.npc = true;
   trader.role = "trader";
   return trader;
 }

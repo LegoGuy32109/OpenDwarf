@@ -3,7 +3,6 @@
 
 import { ascii, clamp, wrapText } from "./ui-kit.js";
 import { itemInfo } from "../shared/items.js";
-import { coinsText } from "../shared/shop.js";
 import { TRADER_DESCRIPTION } from "../shared/npc-conversation.js";
 
 /** @typedef {import('./ui-types.js').Rect} Rect */
@@ -263,108 +262,191 @@ export function layoutHostList(ctx) {
   }
 }
 
-/**
- * The inventory panel, centered.
- * @param {LayoutContext} ctx
- * @param {Pick<ReturnType<typeof import('./ui-layout-panels.js').layoutArea>, "panelTop" | "panelLimit" | "middle" | "headerH" | "frame">} input
- */
-export function layoutInventory(ctx, input) {
-  const { view, s, ts, pitch, edge, touch, safeRect, top, add, box } = ctx;
-  const { panelTop, panelLimit, middle, headerH, frame } = input;
-  const bag = view.bag;
-  if (bag?.open) {
-    const w = Math.min(300 * s, safeRect.w - 2 * edge);
-    const columns = 4;
-    const gap = 6 * s;
-    const pad = 10 * s;
-    const rows = Math.max(1, Math.ceil(bag.stacks.length / columns));
-    const limit = panelLimit(middle, w);
-    const slotFit = Math.floor((w - 2 * pad - (columns - 1) * gap) / columns);
-    const hint = view.hotbar
-      ? (touch ? "Tap an item, then a slot" : "Select item, then press 1-3")
-      : "";
-    const nameH = (hint ? 2 : 1) * pitch + 10 * s;
-    const verticalRoom = limit - panelTop - headerH - nameH - 2 * pad;
-    const slot = Math.max(
-      24,
-      Math.min(slotFit, Math.floor((verticalRoom - (rows - 1) * gap) / rows)),
-    );
-    const gridW = columns * slot + (columns - 1) * gap;
-    const h = headerH + 2 * pad + rows * slot + (rows - 1) * gap + nameH;
-    const x = middle - w / 2;
-    const area = limit - panelTop;
-    const y = touch
-      ? panelTop + Math.max(0, (area - h) / 2)
-      : top + Math.max(edge, (safeRect.h - h) / 2);
-    frame("bag", box(x, y, w, h), "INVENTORY", "cream");
-    const gx = x + (w - gridW) / 2;
-    const gy = y + headerH + pad;
-    for (const [index, stack] of bag.stacks.entries()) {
-      add({
-        id: `slot:${stack.kind}`,
-        kind: "slot",
-        rect: box(
-          gx + (index % columns) * (slot + gap),
-          gy + Math.floor(index / columns) * (slot + gap),
-          slot,
-          slot,
-        ),
-        hit: true,
-        act: "down",
-        item: stack.kind,
-        count: stack.count,
-        on: index === bag.selected,
-        held: stack.kind === bag.held,
-      });
-    }
-    const current = bag.stacks[bag.selected];
-    const name = current
-      ? `${itemInfo(current.kind)?.name ?? current.kind}${
-        current.kind === bag.held ? " (held)" : ""
-      }`
-      : "";
+/** @typedef {ReturnType<typeof layoutArea>} PanelArea */
+
+/** @param {number} width */
+export function bagColumns(width) {
+  return width < 600 ? 4 : 6;
+}
+
+/** @param {LayoutContext} ctx @param {Rect} rect @param {string} id @param {string} title @param {number} scale */
+function terminal(ctx, rect, id, title, scale) {
+  const { add, box, touch } = ctx;
+  const { x, y, w, h } = rect;
+  const char = 8 * scale;
+  const glyph = 16 * scale;
+  add({ id: `panel:${id}`, kind: "terminal", rect, blocks: true });
+  /**
+   * @param {string} key @param {string} text @param {boolean} lower
+   * @param {boolean} right @param {boolean} hit @param {string} [color]
+   */
+  function caption(key, text, lower, right, hit, color = "cream") {
+    const width = (text.length + 2) * char;
     add({
-      id: "text:bag-name",
-      kind: "text",
-      rect: box(x + pad, y + h - nameH, w - 2 * pad, pitch),
-      text: ascii(name),
-      color: "cream",
-      scale: ts,
-      align: "left",
+      id: key,
+      kind: "caption",
+      text,
+      color,
+      scale,
+      align: "center",
+      hit,
+      act: "down",
+      rect: box(
+        right ? x + w - width - 2 * char : x + 2 * char,
+        (lower ? y + h - glyph : y) - 3 * scale,
+        width,
+        glyph + 6 * scale,
+      ),
     });
-    if (hint) {
+  }
+  const quit = touch ? "Quit" : "Q-Quit";
+  caption(
+    `text:${id}-title`,
+    ascii(title).slice(0, Math.max(1, Math.floor(w / char) - quit.length - 9)),
+    false,
+    false,
+    false,
+    "lavender",
+  );
+  caption(`btn:${id}-close`, quit, false, true, true);
+  return caption;
+}
+
+/** @param {LayoutContext} ctx @param {PanelArea} input */
+export function layoutInventory(ctx, input) {
+  const { view, touch, safeRect, add, box } = ctx;
+  const { panelTop, panelLimit, middle } = input;
+  const bag = view.bag?.open ? view.bag : undefined;
+  const pickup = view.pickup;
+  if (!bag && !pickup) return;
+  const id = bag ? "bag" : "pickup";
+  const stacks = bag?.stacks ?? pickup?.stacks ?? [];
+  const columns = bag ? bagColumns(safeRect.w) : pickup?.columns ?? 3;
+  const rows = pickup?.sources
+    ? Math.min(3, pickup.sources.length)
+    : pickup
+    ? 3
+    : Math.max(1, Math.ceil(stacks.length / columns));
+  const w = Math.min(columns === 1 ? 416 : columns * 80 + 96, safeRect.w - 20);
+  const available = Math.max(100, panelLimit(middle, w) - panelTop);
+  const scale = w < 410 || available < 260 ? 1 : 2;
+  const pad = 16 * scale;
+  const glyph = 16 * scale;
+  const gap = 4;
+  const slot = Math.max(
+    16,
+    Math.min(
+      76,
+      Math.floor((w - 2 * pad - (columns - 1) * gap) / columns),
+      Math.floor(
+        (available - 4 * glyph - (rows - 1) * gap) / Math.max(1, rows),
+      ),
+    ),
+  );
+  const gridW = columns === 1 ? w - 2 * pad : columns * (slot + gap) - gap;
+  const gridH = rows * (slot + gap) - gap;
+  const h = gridH + 4 * glyph;
+  const x = middle - w / 2;
+  const y = panelTop + Math.max(0, (available - h) / 2);
+  const title = bag ? "Inventory" : pickup?.title ?? "Pickup";
+  const caption = terminal(ctx, box(x, y, w, h), id, title, scale);
+  const selected = bag?.selected ?? pickup?.selected ?? 0;
+  const first = pickup ? pickup.top * columns : 0;
+  const current = stacks[selected];
+  const name = pickup?.sources
+    ? "Choose a source"
+    : current
+    ? `${itemInfo(current.kind)?.name ?? current.kind} x${current.count}`
+    : "Empty";
+  const gx = middle - gridW / 2;
+  const gy = y + 2 * glyph;
+  add({
+    id: `text:${id}-name`,
+    kind: "text",
+    text: name.slice(0, Math.floor(gridW / (8 * scale))),
+    rect: box(gx, y + glyph, gridW, glyph),
+    align: "left",
+    scale,
+  });
+  if (pickup) {
+    add({
+      id: "list:pickup",
+      kind: "zone",
+      rect: box(gx, gy, gridW, gridH),
+      blocks: true,
+      hit: true,
+      act: "tap",
+      scroll: "pickup",
+    });
+  }
+  for (let cell = 0; cell < columns * rows; cell++) {
+    const index = first + cell;
+    const stack = stacks[index];
+    const rect = box(
+      gx + cell % columns * (slot + gap),
+      gy + Math.floor(cell / columns) * (slot + gap),
+      columns === 1 ? gridW : slot,
+      slot,
+    );
+    if (pickup?.sources) {
+      const source = pickup.sources[index];
+      if (!source) continue;
       add({
-        id: "text:bag-hotbar",
-        kind: "text",
-        rect: box(x + pad, y + h - nameH + pitch, w - 2 * pad, pitch),
-        text: hint,
-        color: "dim",
-        scale: ts,
+        id: `take:${source.id}`,
+        kind: "row",
+        rect,
+        text: source.title,
+        scale,
+        hit: true,
+        act: "tap",
+        scroll: "pickup",
+        on: selected === index,
+      });
+    } else {
+      add({
+        id: stack
+          ? (bag ? `slot:${stack.kind}` : `take:${stack.kind}`)
+          : `empty:${id}:${cell}`,
+        kind: "slot",
+        rect,
+        hit: Boolean(stack),
+        act: bag ? "down" : "tap",
+        scroll: pickup ? "pickup" : undefined,
+        item: stack?.kind,
+        count: stack?.count,
+        scale,
+        text: pickup && cell === columns * rows - 1 &&
+            first + cell + 1 < stacks.length
+          ? "+"
+          : undefined,
+        on: Boolean(stack) && selected === index,
+        held: Boolean(bag && stack && stack.kind === bag.held),
       });
     }
   }
-}
-
-/** @param {NonNullable<LayoutContext['view']['shop']>['rows'][number]} row @param {string} selected */
-function shopRow(row, selected) {
-  const name = row.type === "all" ? "all" : row.kind;
-  return {
-    name,
-    item: row.type === "all" ? undefined : row.kind,
-    text: row.type === "all"
-      ? "Sell all ore"
-      : row.enabled
-      ? `Sell all ${ascii(itemInfo(row.kind)?.name ?? row.kind)}`
-      : ascii(itemInfo(row.kind)?.name ?? row.kind),
-    sub2: row.type === "all"
-      ? row.enabled ? `x${row.count}` : ""
-      : `x${row.count}`,
-    sub: !row.enabled
-      ? row.type === "all" ? "no ore" : "not bought"
-      : coinsText(row.coins),
-    on: row.enabled && name === selected,
-    dim: !row.enabled,
-  };
+  if (bag) {
+    caption("btn:bag-hold", touch ? "Hold" : "Space-Hold", true, false, true);
+    caption("btn:bag-drop", touch ? "Drop" : "X-Drop", true, true, true);
+  } else {
+    if (!touch) {
+      caption(
+        "text:pickup-nav",
+        pickup?.sources ? "I/K" : "IJKL",
+        true,
+        false,
+        false,
+      );
+    }
+    caption(
+      "btn:pickup-take",
+      pickup?.sources
+        ? (touch ? "Open" : "Space-Open")
+        : (touch ? "Take" : "Space-Take"),
+      true,
+      true,
+      true,
+    );
+  }
 }
 
 /**
@@ -379,15 +461,18 @@ export function layoutShop(ctx, input) {
   /** @type {UiLayout["shopList"]} */
   let shopList = null;
   const shop = view.shop;
+  if (shop?.open && shop.level === "items") {
+    return layoutTrade(ctx, input, shop);
+  }
   if (shop?.open) {
-    const talking = shop.level === "conversation";
     const w = Math.min(380 * s, safeRect.w - 2 * edge);
     const limit = panelLimit(middle, w);
     const rowH = Math.max(40 * s, lh + 12 * s);
     const footH = pitch + 10 * s;
-    const description = talking
-      ? wrapText(TRADER_DESCRIPTION, Math.floor((w - 20 * s) / cw))
-      : [];
+    const description = wrapText(
+      TRADER_DESCRIPTION,
+      Math.floor((w - 20 * s) / cw),
+    );
     const contextH = description.length
       ? description.length * pitch + 8 * s
       : 0;
@@ -397,13 +482,11 @@ export function layoutShop(ctx, input) {
       1,
       Math.floor((maxH - top - footH - 12 * s) / (rowH + 4 * s)),
     );
-    const entries = talking
-      ? shop.choices.map((choice) => ({
-        name: choice.name,
-        text: ascii(choice.text),
-        on: choice.on,
-      }))
-      : shop.rows.map((row) => shopRow(row, shop.selected));
+    const entries = shop.choices.map((choice) => ({
+      name: choice.name,
+      text: ascii(choice.text),
+      on: choice.on,
+    }));
     const shown = Math.min(capacity, entries.length);
     const listH = shown * (rowH + 4 * s) + 12 * s;
     const h = top + listH + footH;
@@ -411,7 +494,7 @@ export function layoutShop(ctx, input) {
     frame(
       "shop",
       box(x, panelTop, w, h),
-      ascii(talking ? shop.title : `${shop.title} buys`).toUpperCase(),
+      ascii(shop.title).toUpperCase(),
       "amber",
     );
     description.forEach((line, n) =>
@@ -464,11 +547,9 @@ export function layoutShop(ctx, input) {
       id: "text:shop-hint",
       kind: "text",
       rect: box(x + 10 * s, panelTop + h - footH + 6 * s, w - 20 * s, pitch),
-      text: talking
-        ? touch ? "Tap a line to say it" : "IJKL: choose  Space: say  Q: back"
-        : touch
-        ? "Tap a row to sell"
-        : "IJKL: choose  Space: sell  Q: back",
+      text: touch
+        ? "Tap a line to say it"
+        : "IJKL: choose  Space: say  Q: back",
       color: "dim",
       scale: ts,
       align: "left",
@@ -482,4 +563,170 @@ export function layoutShop(ctx, input) {
     };
   }
   return { shopList };
+}
+
+/** @param {LayoutContext} ctx @param {Pick<PanelArea,"panelTop"|"panelLimit"|"middle">} area @param {NonNullable<LayoutContext["view"]["shop"]>} shop */
+function layoutTrade(ctx, area, shop) {
+  const { add, box, safeRect, touch } = ctx;
+  const { middle, panelTop, panelLimit } = area;
+  const trade = shop.trade;
+  if (!trade) return { shopList: null };
+  const w = Math.min(900, safeRect.w - 20);
+  const rawHeight = panelLimit(middle, w) - panelTop;
+  const scale = w < 640 || rawHeight < 340 ? 1 : 2;
+  const char = 8 * scale;
+  const glyph = 16 * scale;
+  const pad = 14;
+  const controlH = touch ? 36 : 2 * glyph;
+  const overhead = 6 * glyph + controlH + 12;
+  const available = Math.max(0, rawHeight);
+  const rowH = Math.max(
+    30,
+    Math.min(scale === 1 ? 44 : 68, Math.floor((available - overhead) / 2)),
+  );
+  const capacity = Math.max(
+    1,
+    Math.min(5, Math.floor((available - overhead) / rowH)),
+  );
+  const shown = Math.min(
+    capacity,
+    Math.max(1, ...trade.columns.map(({ rows }) => rows.length)),
+  );
+  const h = overhead + shown * rowH;
+  const x = middle - w / 2;
+  const y = panelTop + Math.max(0, (available - h) / 2);
+  const caption = terminal(ctx, box(x, y, w, h), "shop", "Trade", scale);
+  const columnW = Math.floor((w - 2 * pad - 10) / 2);
+  const listY = y + 4 * glyph;
+  const controlsY = listY + shown * rowH + glyph + 4;
+  const action = trade.pending ? "Offering..." : "Offer Trade";
+  const actionW = (action.length + 2) * char;
+  add({
+    id: "btn:trade-offer",
+    kind: "button",
+    rect: box(
+      x + w - pad - actionW,
+      y + glyph * 1.35,
+      actionW,
+      glyph * 1.4,
+    ),
+    text: action,
+    scale,
+    color: "mint",
+    on: trade.offerFocused,
+    sel: trade.offerFocused,
+    act: "down",
+    hit: !trade.pending,
+  });
+  for (const [side, column] of trade.columns.entries()) {
+    const cx = x + pad + side * (columnW + 10);
+    const name = side ? shop.title : "You";
+    add({
+      id: `text:trade-name:${side}`,
+      kind: "text",
+      rect: box(cx, listY - glyph, columnW, glyph),
+      text: ascii(name).slice(0, Math.floor(columnW / char)),
+      scale,
+      align: "left",
+      color: side ? "lavender" : "mint",
+    });
+    const scroll = Math.max(
+      0,
+      Math.min(column.scroll, column.rows.length - capacity),
+    );
+    const scrollId = `trade:${side}`;
+    add({
+      id: `list:${scrollId}`,
+      kind: "zone",
+      rect: box(cx, listY, columnW, shown * rowH),
+      blocks: true,
+      hit: true,
+      act: "tap",
+      scroll: scrollId,
+    });
+    const visibleRows = capacity === 1 || !column.rows.length
+      ? column.rows.slice(scroll, scroll + capacity)
+      : [column.rows[0], ...column.rows.slice(scroll + 1, scroll + capacity)];
+    for (const [offset, row] of visibleRows.entries()) {
+      add({
+        id: `row:${side}:${row.kind}`,
+        kind: "trade-row",
+        rect: box(cx, listY + offset * rowH, columnW, rowH - 2),
+        text: itemInfo(row.kind)?.name ?? row.kind,
+        item: row.kind,
+        sub: `${row.price}c`,
+        sub2: `${row.offered}/${row.count}`,
+        scale,
+        on: !trade.offerFocused && trade.side === side &&
+          trade.selected === (capacity === 1 || offset ? scroll + offset : 0),
+        held: row.offered > 0,
+        hit: true,
+        act: "tap",
+        scroll: scrollId,
+      });
+    }
+    add({
+      id: `text:trade-total:${side}`,
+      kind: "text",
+      rect: box(cx, listY + shown * rowH, columnW, glyph),
+      text: `Total ${column.total}c`,
+      align: "left",
+      scale,
+      color: "gold",
+    });
+  }
+  if (touch) {
+    const width = Math.floor((w - pad * 2) / 5);
+    for (
+      const [index, [id, text]] of [
+        ["less-percent", "-20%"],
+        ["less", "-1"],
+        ["all", "All/None"],
+        ["more", "+1"],
+        ["more-percent", "+20%"],
+      ].entries()
+    ) {
+      add({
+        id: `btn:trade-${id}`,
+        kind: "button",
+        rect: box(
+          x + pad + index * width,
+          controlsY,
+          width - 2,
+          36,
+        ),
+        text,
+        scale: 1,
+        hit: true,
+        act: "down",
+      });
+    }
+  } else {
+    const hints = trade.editing
+      ? [
+        "I/K Rows   J/L Quantity",
+        "Shift 5   Ctrl/Alt 20%   Shift+Space All/None",
+      ]
+      : ["I/K Rows   J/L Side", "Shift+Space All/None"];
+    for (const [index, text] of hints.entries()) {
+      add({
+        id: `text:trade-hint:${index}`,
+        kind: "text",
+        rect: box(x + pad, controlsY + index * glyph, w - 2 * pad, glyph),
+        text,
+        align: "left",
+        color: "dim",
+        scale: text.length * char > w - 2 * pad ? 1 : scale,
+      });
+    }
+    caption(
+      "btn:trade-edit",
+      trade.editing ? "Space-Done" : "Space-Edit",
+      true,
+      true,
+      true,
+    );
+  }
+  caption("btn:trade-clear", "Clear", true, false, true);
+  return { shopList: { x, y: listY, w, h: shown * rowH, capacity } };
 }

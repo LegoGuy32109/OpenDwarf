@@ -1,4 +1,5 @@
 // @ts-check
+import { bagColumns } from "./ui-layout-panels.js";
 
 /**
  * The frame loop and the camera. Each frame it polls the gamepad, runs the
@@ -38,10 +39,12 @@ import { setZoomTarget } from "./camera-control.js";
 import { swingEntries } from "../shared/melee.js";
 import { clamp } from "./context.js";
 import {
+  containerDisplay,
   heldDisplay,
   inventoryDisplay,
   itemsDisplay,
   miningDisplay,
+  traderDisplay,
 } from "./display.js";
 import {
   actionCapabilities,
@@ -52,7 +55,6 @@ import {
   actionDirection,
   cameraInput,
   inputDirection,
-  panelLookInput,
   shopDirection,
   stickDirection,
 } from "./input-values.js";
@@ -280,8 +282,7 @@ function steerCamera(ctx, local, now, dt) {
   scene.movementInput = scene.chatOpen ? { x: 0, y: 0 } : inputDirection(ctx);
   const look = cameraInput(ctx);
   // The look control steers the open inventory panel, not the aim or camera.
-  const panelLook = panelLookInput(ctx);
-  bag.steer(stickDirection(panelLook.x, panelLook.y, 0.18), now);
+  bag.steer(stickDirection(ctx.cameraStick.x, ctx.cameraStick.y, 0.18), now);
   const { x: cameraX, y: cameraY } = look;
   if (scene.viewMode === "master") {
     scene.camera.x += masterPanStep(cameraX, dt, scene.zoom);
@@ -355,14 +356,25 @@ function updateDisplay(ctx, now) {
   scene.mining = miningDisplay(ctx, ctx.accumulator / TICK_MS);
   ctx.sounds.frame(now, ctx.accumulator / TICK_MS);
   scene.items = itemsDisplay(ctx);
+  scene.containers = containerDisplay(ctx);
   updatePickupGrid(ctx);
   updateShopReach(ctx);
   playPanelSounds(ctx);
   scene.inventory = inventoryDisplay(ctx);
+  bag.fit(
+    bagColumns(ctx.canvas.clientWidth - scene.safe.left - scene.safe.right),
+  );
   bag.update(scene.inventory, heldDisplay(ctx));
-  shop.update(scene.inventory);
-  shop.steer(shopDirection(ctx), now);
-  shop.steerStick(ctx.gamepadStick.y, now);
+  if (shop.isOpen()) {
+    shop.update(scene.inventory, traderDisplay(ctx, shop.npc?.id));
+    shop.steer(
+      ctx.gamepadDpad.x || ctx.gamepadDpad.y
+        ? ctx.gamepadDpad
+        : { x: 0, y: shopDirection(ctx) },
+      now,
+    );
+    shop.steerStick(ctx.gamepadStick, now);
+  }
 }
 
 /** @param {Context} ctx @param {ReturnType<typeof import('./input.js').createInput>} input @param {number} now */

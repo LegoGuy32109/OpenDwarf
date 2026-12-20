@@ -35,12 +35,22 @@ export function cursorParams(held, preview) {
 /**
  * The local cursor for this frame, or null when none shows: the aimed tile
  * (or the tile being mined at rest) with its draw parameters.
- * @param {Pick<Scene,"world"|"localId"|"viewMode"|"pickupCells"|"aim"|"tileAim"|"tileAimMarker"|"mining"|"viewZ"|"visibility"|"actionGesture"|"heldFeed"|"inventoryFeed">} scene
+ * @param {Pick<Scene,"world"|"localId"|"viewMode"|"pickupTarget"|"aim"|"tileAim"|"tileAimMarker"|"mining"|"viewZ"|"visibility"|"actionGesture"|"heldFeed"|"inventoryFeed"|"items"|"containers">} scene
  */
 export function localCursor(scene) {
   const player = scene.world.players[scene.localId];
-  if (scene.viewMode !== "entity" || !player || scene.pickupCells?.length) {
+  if (scene.viewMode !== "entity" || !player) {
     return null;
+  }
+  if (scene.pickupTarget) {
+    return {
+      tile: scene.pickupTarget,
+      held: "",
+      preview: null,
+      label: undefined,
+      squareOpacity: 0.8,
+      ...cursorParams("", null),
+    };
   }
   const aiming = scene.actionGesture?.aiming;
   const aim = aiming
@@ -72,9 +82,16 @@ export function localCursor(scene) {
   const pickaxe = hasItemTag(held, "mineable-tool");
   const miningHere = mining?.x === at.x && mining.y === at.y &&
     mining.z === at.z;
-  const square = scene.tileAim && (pickaxe ? !miningHere : scene.tileAimMarker);
+  const itemTarget = scene.tileAimMarker &&
+    [scene.items, scene.containers].some((entries) =>
+      entries?.some((entry) =>
+        entry.x === at.x && entry.y === at.y && entry.z === at.z
+      )
+    );
+  const square = itemTarget ||
+    scene.tileAim && (pickaxe ? !miningHere : scene.tileAimMarker);
   const squareOpacity = square
-    ? (pickaxe || preview === "place" ? 0.8 : 0.35)
+    ? (pickaxe || itemTarget || preview === "place" ? 0.8 : 0.35)
     : 0;
   const label = scene.tileAim && !pickaxe &&
       readTile(scene.world, at.x, at.y, at.z) === COBBLESTONE &&
