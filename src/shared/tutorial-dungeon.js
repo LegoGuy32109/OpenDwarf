@@ -51,7 +51,7 @@ export function openTutorialGate(world, source) {
 
 /** @param {number} [seed] @param {{encounters?:boolean}} [options] */
 export function tutorialDungeon(seed, options) {
-  const upper = roomRecipe(seed, { ...options, tutorial: true });
+  const upper = roomRecipe(seed, { ...options, tutorial: true, trader: true });
   const builder = worldBuilder().bounds({
     ...upper.bounds,
     maxX: Math.max(34, upper.bounds.maxX),

@@ -1,6 +1,6 @@
 # NPC conversations
 
-A nearby trader can hear a player speak and reply in the world. The spawn-room
+A nearby trader can hear a player speak and reply in the world. The upper-room
 trader is [Ulgar](../../entities/ulgar.md).
 
 ## What a player sees

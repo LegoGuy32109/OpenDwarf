@@ -1,8 +1,8 @@
 # Ulgar
 
-Ulgar is on hold and appears only in trader fixtures. In those fixtures, he buys
-and resells ore from the north side of the spawn room. He stands in place, occupies his tile, and
-is safe from sword swings. From a neighboring tile a dwarf can ask what he
+Ulgar buys and resells ore at the north wall of the
+[upper room](../docs/features/tutorial-dungeon.md#stair-exit), above the tutorial
+spawn. He stands in place, occupies his tile, and is safe from sword swings. From a neighboring tile a dwarf can ask what he
 buys or offer ore and coins. Browsing the choices is private. Once the player
 commits to a line, nearby listeners can hear the exchange. Ulgar answers one
 dwarf at a time and addresses each by name.

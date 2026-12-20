@@ -149,7 +149,7 @@ export function roomRecipe(seed = WORLD_SEED, options = {}) {
       id: "npc-ulgar",
       name: "Ulgar",
       role: "trader",
-      at: { x: 16, y: 12, z: PLAY_Z },
+      at: { x: centerX, y: floor.minY, z: PLAY_Z },
       behavior: { id: "still" },
     });
   }

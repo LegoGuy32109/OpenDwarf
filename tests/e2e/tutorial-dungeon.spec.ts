@@ -1,7 +1,7 @@
 import { evidenceShot } from "./evidence.ts";
 import { expect, test } from "./fixtures.ts";
 import { holdUntil, waitFor, waitFrames, waitTicks } from "./time.ts";
-import { hasUi, ready, selectedSlot, slots, tapUi } from "./ui.ts";
+import { hasUi, ready, selectedSlot, shopRow, slots, tapUi } from "./ui.ts";
 import { placePlayer, readWorld } from "./world.ts";
 import {
   TUTORIAL_DUMMY,
@@ -35,8 +35,13 @@ async function enter(page: Page) {
   await page.goto(url);
   await ready(page);
   expect(await hasUi(page, "hotbar:0")).toBe(false);
-  expect(await readWorld(page, ({ scene }) => Object.keys(scene.world.players)))
-    .toEqual(["tutorial-dummy", "self"]);
+  expect(
+    await readWorld(
+      page,
+      ({ scene }) => Object.keys(scene.world.players).sort(),
+    ),
+  )
+    .toEqual(["npc-ulgar", "self", "tutorial-dummy"]);
 }
 
 test("keyboard players can open the gate, climb the stairs, and sprint back down", async ({ page }) => {
@@ -104,7 +109,7 @@ test("keyboard players can open the gate, climb the stairs, and sprint back down
   await expect.poll(() => selectedSlot(page)).toBe("stone sword");
   await page.keyboard.press("Space");
   await waitFor(page, async () => await equipped(page) === "stone sword");
-  await page.keyboard.press("e");
+  await expect.poll(() => hasUi(page, "panel:bag")).toBe(false);
 
   await placePlayer(page, TUTORIAL_DUMMY.x, TUTORIAL_DUMMY.y + 1, 1);
   await waitFor(
@@ -130,6 +135,20 @@ test("keyboard players can open the gate, climb the stairs, and sprint back down
     async () => (await player()).z === 4 && (await player()).y < 18.4,
   );
   await evidenceShot(page, "tutorial-smooth-checkpoint", false);
+  await holdUntil(page, "w", async () => (await player()).y <= 13.25);
+  await page.keyboard.down("i");
+  await page.keyboard.down("l");
+  await page.keyboard.press("Space");
+  await page.keyboard.up("l");
+  await page.keyboard.up("i");
+  await expect.poll(() => hasUi(page, "row:talk:sell")).toBe(true);
+  await page.keyboard.press("Space");
+  await expect.poll(async () => (await shopRow(page, "1:coin"))?.count).toBe(
+    "0/1000",
+  );
+  await evidenceShot(page, "tutorial-ulgar-trade", false);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
   await page.keyboard.down("Shift");
   try {
     await holdUntil(
@@ -172,8 +191,10 @@ test.describe("touch", () => {
       "stone sword",
     ]);
     await tapUi(page, "slot:stone sword");
-    await waitFor(page, async () => await equipped(page) === "stone sword");
+    await expect.poll(() => selectedSlot(page)).toBe("stone sword");
     await evidenceShot(page, "tutorial-touch-inventory", false);
+    await tapUi(page, "slot:stone sword");
+    await waitFor(page, async () => await equipped(page) === "stone sword");
   });
 });
 

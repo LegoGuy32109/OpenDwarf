@@ -21,7 +21,7 @@ northwest corner. On the right, keyboard players see E and IJKL with SPACE
 below. Touch players see DRAG above right-aligned TAP. Players start with an
 equipped pickaxe and a stone sword in the bag. Open the inventory with E or
 the item button. On keyboard, use IJKL to choose a tool and Space to equip it.
-On touch, tap the tool in the bag. Combat uses the regular sword rules.
+On touch, tap the tool twice in the bag. Combat uses the regular sword rules.
 
 ## Stair exit
 
@@ -38,7 +38,9 @@ stay on their own floor in the first pass.
 
 The stairwell is in the northwest corner of the combat room. The gate sits
 flush with the room's north wall. The upper end enters through a three-tile
-opening in the upper room's south wall. The east exit continues into the
+opening in the upper room's south wall. [Ulgar](../../entities/ulgar.md) stands
+against the north wall. Approach him and choose “I have ore to trade” to open
+the [trade panel](inventory-and-shop.md#trade). The east exit leads into the
 generated caves.
 
 The dummy's 3×3 practice grid sits in front of the lower stair gate. The white
