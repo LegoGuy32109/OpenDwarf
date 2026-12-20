@@ -4,7 +4,7 @@ import { openWorld, readWorld } from "./world.ts";
 import { expect, test } from "./fixtures.ts";
 import { type Page } from "@playwright/test";
 import { evidenceShot } from "./evidence.ts";
-import { holdTicks } from "./time.ts";
+import { holdTicks, waitFor } from "./time.ts";
 import { ready, tapUi } from "./ui.ts";
 const KINDS = [
   "stone",
@@ -107,6 +107,43 @@ test("keyboard: interact opens the grid, IJKL selects, interact picks up, Escape
   await placeAt(page, 4, 5);
   await expect.poll(async () => (await cells(page)).length).toBe(0);
 });
+test("the sword aims across a pile and switching to the pickaxe opens it", async ({ page }) => {
+  await startHost(page, "&combat=1");
+  await setUp(page, ["coal", "iron ore"]);
+  await page.keyboard.press("1");
+  await waitFor(
+    page,
+    async () => (await position(page)).held === "stone sword",
+  );
+  await page.keyboard.down("k");
+  await waitFor(
+    page,
+    () =>
+      readWorld(
+        page,
+        (w) =>
+          w.scene.swordAim?.preview === true && w.scene.swordAim.octant === 2 &&
+          !w.scene.tileAimMarker,
+      ),
+  );
+  await page.keyboard.down("Space");
+  await waitFor(
+    page,
+    () => readWorld(page, (w) => w.scene.swordAim?.startTick != null),
+  );
+  await evidenceShot(page, "sword-aim-over-drops", false);
+  await page.keyboard.up("Space");
+  await page.keyboard.up("k");
+  expect(await cells(page)).toEqual([]);
+  await page.keyboard.press("2");
+  await waitFor(page, async () => (await position(page)).held === "pickaxe");
+  await waitFor(page, () => readWorld(page, (w) => !w.scene.swings?.length));
+  await page.keyboard.down("k");
+  await page.keyboard.press("Space");
+  await page.keyboard.up("k");
+  await expect.poll(async () => (await cells(page)).length).toBe(2);
+});
+
 test("gamepad: the D-pad moves the selector, ZR picks up", async ({ page }) => {
   await page.addInitScript(() => {
     const pad = {

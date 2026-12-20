@@ -6,6 +6,9 @@
 /** The most characters a chat message holds. */
 export const CHAT_LIMIT = 240;
 
+/** Caption height in font pixels, including three rows of padding on each side. */
+export const TERMINAL_CAPTION_ROWS = 22;
+
 /** @type {Insets} */
 export const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 

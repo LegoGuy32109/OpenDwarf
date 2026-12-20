@@ -29,11 +29,18 @@ import {
   PLAYER_SIZE,
   speedTilesPerSecond,
 } from "./locomotion.js";
-import { cancelMining, holdMining, startMining, stepMining } from "./mining.js";
+import {
+  cancelMining,
+  heldItem,
+  holdMining,
+  startMining,
+  stepMining,
+} from "./mining.js";
 import { startThrow, stepThrows } from "./throws.js";
 import { placeStone } from "./placing.js";
 import { decodeControl } from "./control-wire.js";
 import {
+  canBrowseItemSources,
   collectOverlappingDrops,
   dropFromBag,
   grantStarterLoadout,
@@ -369,6 +376,9 @@ export function createSimulation(definition, options = {}) {
       return result;
     },
     "pickup": (id, message, tile) => {
+      if (!canBrowseItemSources(heldItem(world.players[id]))) {
+        return { ok: false, reason: "use an empty hand or pickaxe" };
+      }
       const result = typeof message.source === "string"
         ? takeFromContainer(
           world,

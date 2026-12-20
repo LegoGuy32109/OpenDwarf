@@ -1,6 +1,5 @@
 // @ts-check
 // The action lifecycle is shared by pointer, keyboard, and controller input.
-import { itemSourcesAt } from "./display.js";
 import {
   createActionGesture,
   MINING_REFRESH_TICKS,
@@ -10,10 +9,10 @@ import { movementContacts, speedTilesPerSecond } from "../shared/locomotion.js";
 import { miningTicks } from "../shared/mining.js";
 import { highlightedTile } from "../shared/target.js";
 import { inReach } from "../shared/reach.js";
-import { hasItemTag } from "../shared/items.js";
+import { canBrowseItemSources, hasItemTag } from "../shared/items.js";
 import { registerActionCancellation } from "./action-cancellation.js";
 import { swingLocked, swingOctant } from "../shared/melee.js";
-import { displayedSwitch, heldDisplay } from "./display.js";
+import { displayedSwitch, heldDisplay, itemSourcesAt } from "./display.js";
 import {
   actionDirection,
   cameraInput,
@@ -223,10 +222,13 @@ function updateIdleAim(ctx) {
     scene.swordAim = null;
     return;
   }
-  const capabilities = actionCapabilities(heldDisplay(ctx));
+  const item = heldDisplay(ctx);
+  const capabilities = actionCapabilities(item);
   const aim = idleAimDirection(ctx);
   const preview = Boolean(aim.x || aim.y);
-  const target = targetOf(ctx, preview ? aim : actionDirection(ctx));
+  const target = canBrowseItemSources(item)
+    ? targetOf(ctx, preview ? aim : actionDirection(ctx))
+    : null;
   if (target && itemSourcesAt(ctx, target).length && !attackLocked(ctx)) {
     scene.tileAim = target;
     scene.tileAimMarker = true;
@@ -285,6 +287,8 @@ export function updateAction(ctx) {
   }
   if (capabilities.melee) {
     const { scene } = ctx;
+    scene.tileAim = null;
+    scene.tileAimMarker = false;
     if (
       scene.world.tick - state.tick >= MINING_REFRESH_TICKS &&
       sendAction(ctx, { type: "sword-prepare" })

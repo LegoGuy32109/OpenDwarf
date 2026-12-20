@@ -8,8 +8,9 @@ visual references.
 
 - See [inventory](../mockups/inventory.png), [pickup](../mockups/pickup.png),
   [chest](../mockups/chest.png), [corpse](../mockups/corpse.png) and
-  [trade](../mockups/shop.png). The game stays visible around each panel. Titles and commands sit on a thin
-  lavender frame with a character cell of space on either side.
+  [trade](../mockups/shop.png). The game stays visible around each panel. The lavender frame uses the
+  same stroke weight as the font. The top and bottom edges line up with
+  the caption dashes, with a character cell of space on either side.
 - The 8×16 font and 16×16 item sprites scale in whole pixels. Drawn cells
   match their hit targets and display quantities up to 9999.
 - An orange outline marks focus. Brown fill and a muted gold edge mark the
@@ -45,7 +46,8 @@ visual references.
    their footprint leaves the pickup area. Another player may collect it.
    Preserve normal mining pickup. Clear suppression on departure, removal
    or disconnect. See the [drop sequence](../mockups/drop.mp4).
-5. With the [square tile marker](../mockups/target.png), Action or Space
+5. Use the pickaxe or an empty hand to pick up items or browse containers.
+   With the [square tile marker](../mockups/target.png), Action or Space
    takes one stack directly, even if it contains many units. Several
    distinct kinds open a 3×3 grid. Keep circular entity targeting separate.
    IJKL selects, Space-Take transfers the whole selected stack. On touch

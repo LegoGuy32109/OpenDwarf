@@ -9,7 +9,12 @@
 
 import { highlightedTile } from "../shared/target.js";
 import { cancelMining } from "../shared/mining.js";
-import { hasItemTag, pickUp, pickupLine } from "../shared/items.js";
+import {
+  canBrowseItemSources,
+  hasItemTag,
+  pickUp,
+  pickupLine,
+} from "../shared/items.js";
 import { traderAt } from "../shared/shop.js";
 import { isPickupGridOpen, openPickupGrid } from "./pickup-grid.js";
 import { flash } from "./client-actions.js";
@@ -75,7 +80,7 @@ export function selectPickupSource(ctx, source) {
 /** Interact with the grid open. @param {Context} ctx */
 export function confirmPickupGrid(ctx) {
   const grid = ctx.pickupGrid;
-  if (!grid.tile) return;
+  if (!grid.tile || !canBrowseItemSources(heldDisplay(ctx))) return;
   if (grid.source === null) {
     if (pickupSources(ctx).some(({ id }) => id === grid.focus)) {
       selectPickupSource(ctx, grid.focus);
@@ -131,6 +136,7 @@ export function interact(ctx, aim) {
     shop.open(shopDirection(ctx), { id: trader.id, name: trader.name });
     return true;
   }
+  if (!canBrowseItemSources(heldDisplay(ctx))) return false;
   const sources = itemSourcesAt(ctx, target);
   if (sources.length) {
     const [source] = sources;

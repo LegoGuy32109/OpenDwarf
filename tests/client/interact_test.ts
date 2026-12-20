@@ -1,5 +1,5 @@
 import { test } from "bun:test";
-import { assert, assertEquals } from "@std/assert";
+import { assertEquals } from "@std/assert";
 import type { Context } from "../../src/client/context.js";
 import { interact } from "../../src/client/interact.js";
 import { talkRequest } from "../../src/client/client-actions.js";
@@ -7,13 +7,11 @@ import { createShopPanel } from "../../src/client/shop-panel.js";
 import { updateShopReach } from "../../src/client/panels.js";
 import { createPickupGrid } from "../../src/client/pickup-grid.js";
 import {
-  addStack,
   dropItem,
   droppedAt,
   type DroppedEntry,
   inventoryOf,
 } from "../../src/shared/items.js";
-import { setHeldItem } from "../../src/shared/held-item.js";
 import { miningActions, miningEntries } from "../../src/shared/mining.js";
 import { SHOPKEEPER_TILE as SHOP_TILE } from "../../src/shared/spawn-room.js";
 import { addTrader } from "../shared/fixtures.ts";
@@ -113,13 +111,10 @@ function fixture(guest = false) {
   };
 }
 
-test("interact picks up a single stack before placing or mining, without a grid", () => {
-  for (const held of ["pickaxe", "stone"]) {
+test("the pickaxe and empty hand both take a single stack without opening a grid", () => {
+  for (const held of ["pickaxe", ""]) {
     const f = fixture();
-    if (held === "stone") {
-      addStack(inventoryOf(f.player), "stone", 2);
-      assert(setHeldItem(f.world, "self", "stone").ok);
-    }
+    f.player.held = held;
     dropItem(f.world, EAST, "diamond", 3);
     f.act();
     assertEquals(droppedAt(f.world, EAST), []);

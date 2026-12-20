@@ -1,6 +1,6 @@
 // @ts-check
 
-import { CHAT_LIMIT } from "./ui-kit.js";
+import { CHAT_LIMIT, TERMINAL_CAPTION_ROWS } from "./ui-kit.js";
 
 /**
  * Draws a UI layout through a painter. The painter works in CSS pixels and
@@ -306,22 +306,49 @@ function paintPanel(ctx) {
   );
 }
 
+// The font atlas places the dash on row 8 and uses two-pixel stems.
+const CAPTION_DASH_ROW = 8;
+const TERMINAL_STROKE = 2;
+
 /** @param {ElementPaint} ctx */
-function paintTerminal({ paint, rect, bw }) {
+function paintTerminal({ paint, element, rect, ts }) {
   const { x, y, w, h } = rect;
+  const scale = element.scale ?? ts;
+  const stroke = TERMINAL_STROKE * scale;
+  const captionH = TERMINAL_CAPTION_ROWS * scale;
+  const top = (captionH - 16 * scale) / 2 + CAPTION_DASH_ROW * scale;
+  const bottom = h - captionH + top;
   paint.rect(x, y, w, h, PALETTE.terminal);
   outline(
     paint,
-    { x: x + 8, y: y + 6, w: w - 16, h: h - 12 },
-    bw,
+    { x: x + 8, y: y + top, w: w - 16, h: bottom - top + stroke },
+    stroke,
     PALETTE.lavender,
   );
 }
 
 /** @param {ElementPaint} ctx */
 function paintCaption({ paint, element, rect, ts, color }) {
+  const scale = element.scale ?? ts;
+  const text = element.text ?? "";
+  const x = rect.x + (rect.w - textWidth(text, scale)) / 2;
+  const y = rect.y + (rect.h - 16 * scale) / 2;
   paint.rect(rect.x, rect.y, rect.w, rect.h, PALETTE.terminal);
-  lines(paint, element, ts, color);
+  let cursor = x;
+  for (const [index, part] of text.split("-").entries()) {
+    if (index) {
+      paint.rect(
+        cursor,
+        y + CAPTION_DASH_ROW * scale,
+        7 * scale,
+        TERMINAL_STROKE * scale,
+        color,
+      );
+      cursor += 8 * scale;
+    }
+    if (part) paint.text(part, cursor, y, scale, color);
+    cursor += textWidth(part, scale);
+  }
 }
 
 /** @param {ElementPaint} ctx */

@@ -53,7 +53,8 @@ corner blocks the strike. Manual swings can also hit other dwarves and
 [bats](../../entities/bat.md). The [dummy](../../entities/training-dummy.md)
 accepts practice hits, and [Ulgar](../../entities/ulgar.md) is safe from swings.
 
-Directional aim pauses automatic attacks. Holding the action control fills
+Directional aim pauses automatic attacks. Loose items and containers leave
+sword aim available. Use a pickaxe or an empty hand to inspect them. Holding the action control fills
 a charge circle. Releasing during its brief amber flash adds one damage and
 knocks the target back up to half a tile. Walls and bodies can stop the push.
 Survivors are briefly stunned. A lethal critical hit leaves the defeated

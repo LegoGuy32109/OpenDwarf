@@ -27,6 +27,11 @@ export const DROP_SIZE = 0.625;
 export const PICKAXE = "pickaxe";
 export const STONE_SWORD = "stone sword";
 
+/** Manual pickup uses an empty hand or the pickaxe. @param {string} kind */
+export function canBrowseItemSources(kind) {
+  return kind === "" || kind === PICKAXE;
+}
+
 /**
  * Every item kind with its row in the item sprite sheet `public/assets/items.png`.
  * The sheet is one column of 16×16 frames; `frame` counts down from the top

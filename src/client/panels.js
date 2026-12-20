@@ -22,6 +22,8 @@ import {
   pickupSources,
   refreshGridFocus,
 } from "./pickup-grid-view.js";
+import { canBrowseItemSources } from "../shared/items.js";
+import { heldDisplay } from "./display.js";
 import { reachesTrader } from "../shared/shop.js";
 import { openLevel, stickDirection } from "./input-values.js";
 import { VOICES_LEVELS } from "./chatter.js";
@@ -193,6 +195,7 @@ export function updatePickupGrid(ctx) {
   const source = sources.find(({ id }) => id === pickupGrid.source);
   if (
     scene.viewMode !== "entity" || scene.chatOpen ||
+    !canBrowseItemSources(heldDisplay(ctx)) ||
     scene.viewZ !== pickupGrid.tile?.z ||
     player?.health === 0 ||
     closeReason(

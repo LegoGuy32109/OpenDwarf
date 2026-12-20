@@ -261,7 +261,7 @@ test("pointer cancellation, item changes, panels, missing player, and explicit i
 });
 
 test("a consumed pickup press cannot arm or repeat a terrain action", () => {
-  const f = fixture();
+  const f = fixture("pickaxe");
   f.ctx.scene.itemFeed = [{
     x: 6,
     y: 5,
@@ -280,6 +280,28 @@ test("a consumed pickup press cannot arm or repeat a terrain action", () => {
     kind: "coal",
     count: 1,
   }]);
+});
+
+test("items on the aimed tile do not interrupt sword aim or swing", () => {
+  const f = fixture("stone sword");
+  f.ctx.scene.itemFeed = [{
+    x: 6,
+    y: 5,
+    z: 1,
+    stacks: [{ kind: "coal", count: 1 }, { kind: "iron ore", count: 2 }],
+  }];
+  f.ctx.held.add("KeyL");
+  updateAction(f.ctx);
+  assertEquals(f.ctx.scene.tileAim, null);
+  assertEquals(f.ctx.scene.swordAim?.preview, true);
+  pressAction(f.ctx, "keyboard");
+  releaseAction(f.ctx, "keyboard");
+  assertEquals(f.ctx.pickupGrid.tile, null);
+  assertEquals(
+    f.messages.some((message) => message.type === "sword-release"),
+    true,
+  );
+  assertEquals(f.messages.some((message) => message.type === "pickup"), false);
 });
 
 test("a failed transport cancels held mining and does not retry on reconnect", () => {

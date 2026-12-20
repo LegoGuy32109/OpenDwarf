@@ -1,7 +1,7 @@
 // @ts-check
 // The panels: log, host list, inventory and shop. Each function adds its elements to `ctx`.
 
-import { ascii, clamp, wrapText } from "./ui-kit.js";
+import { ascii, clamp, TERMINAL_CAPTION_ROWS, wrapText } from "./ui-kit.js";
 import { itemInfo } from "../shared/items.js";
 import { TRADER_DESCRIPTION } from "../shared/npc-conversation.js";
 
@@ -274,8 +274,8 @@ function terminal(ctx, rect, id, title, scale) {
   const { add, box, touch } = ctx;
   const { x, y, w, h } = rect;
   const char = 8 * scale;
-  const glyph = 16 * scale;
-  add({ id: `panel:${id}`, kind: "terminal", rect, blocks: true });
+  const captionH = TERMINAL_CAPTION_ROWS * scale;
+  add({ id: `panel:${id}`, kind: "terminal", rect, scale, blocks: true });
   /**
    * @param {string} key @param {string} text @param {boolean} lower
    * @param {boolean} right @param {boolean} hit @param {string} [color]
@@ -293,9 +293,9 @@ function terminal(ctx, rect, id, title, scale) {
       act: "down",
       rect: box(
         right ? x + w - width - 2 * char : x + 2 * char,
-        (lower ? y + h - glyph : y) - 3 * scale,
+        lower ? y + h - captionH : y,
         width,
-        glyph + 6 * scale,
+        captionH,
       ),
     });
   }
@@ -578,7 +578,7 @@ function layoutTrade(ctx, area, shop) {
   const glyph = 16 * scale;
   const pad = 14;
   const controlH = touch ? 36 : 2 * glyph;
-  const overhead = 6 * glyph + controlH + 12;
+  const overhead = 6 * glyph + controlH + 12 + 3 * scale;
   const available = Math.max(0, rawHeight);
   const rowH = Math.max(
     30,
